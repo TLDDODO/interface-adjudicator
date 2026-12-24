@@ -114,6 +114,44 @@
           "final_after_rerank": 0.0
         }
       }
+    },
+    "allenai/specter2_base": {
+      "model": "allenai/specter2_base",
+      "dim": 768,
+      "scorable_cases": 4,
+      "vector": 0.0417,
+      "keyword": 0.0417,
+      "fused_before_rerank": 0.0417,
+      "final": 0.0833,
+      "seconds": 44.5,
+      "backend": "transformers",
+      "measured_at": "2026-12-24T20:27:48Z",
+      "per_case": {
+        "cdk2_ccna2": {
+          "vector": 0.0,
+          "keyword": 0.0,
+          "fused_before_rerank": 0.0,
+          "final_after_rerank": 0.0
+        },
+        "mdm2_p53": {
+          "vector": 0.16666666666666666,
+          "keyword": 0.16666666666666666,
+          "fused_before_rerank": 0.16666666666666666,
+          "final_after_rerank": 0.16666666666666666
+        },
+        "pcna_cdn1a": {
+          "vector": 0.0,
+          "keyword": 0.0,
+          "fused_before_rerank": 0.0,
+          "final_after_rerank": 0.16666666666666666
+        },
+        "rash_raf1": {
+          "vector": 0.0,
+          "keyword": 0.0,
+          "fused_before_rerank": 0.0,
+          "final_after_rerank": 0.0
+        }
+      }
     }
   },
   "corpus_built_at": "2026-12-24T20:21:19Z"
