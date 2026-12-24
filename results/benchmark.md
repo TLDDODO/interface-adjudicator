@@ -59,11 +59,11 @@ Measured from the run log (results/runs.jsonl), not estimated. Data API calls ar
 
 | queries | tool calls | databases reached | data API calls | LLM calls | records processed | median time s | mean cost |
 |---|---|---|---|---|---|---|---|
-| agent (benchmark pairs): 59 | 15.5 | 3.0 | 14.3 | 6.6 | 942 | 23.2 | $0.0047 |
+| agent (benchmark pairs): 99 | 13.4 | 2.7 | 12.4 | 5.9 | 930 | 18.6 | $0.0041 |
 | no-tool baseline: 60 | 0.0 | 0.0 | 0.0 | 1.0 | 0 | 0.7 | $0.0001 |
 | agent (non-benchmark: web app / CLI use): 9 | 8.3 | 2.8 | 3.3 | 4.2 | 39 | 24.3 | $0.0020 |
 | debate (no benchmark case recorded: web app / CLI use): 9 | 0.0 | 0.0 | 0.0 | 3.0 | 0 | 8.4 | $0.0010 |
 
 Means per query. Databases reached: agent (benchmark pairs): PDBe, PubMed, UniProt; no-tool baseline: none; agent (non-benchmark: web app / CLI use): PDBe, PubMed, UniProt; debate (no benchmark case recorded: web app / CLI use): none.
 
-Log composition: 149 of 174 lines carry a benchmark case id (the log does not record which program wrote them). The other 25 (9 agent, 9 debate, 7 flag_paraphrase) carry no benchmark case id, so they are treated as queries run through the web app or the CLI; they are reported separately and are not part of any benchmark score.
+Log composition: 189 of 214 lines carry a benchmark case id (the log does not record which program wrote them). The other 25 (9 agent, 9 debate, 7 flag_paraphrase) carry no benchmark case id, so they are treated as queries run through the web app or the CLI; they are reported separately and are not part of any benchmark score.

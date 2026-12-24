@@ -17,6 +17,23 @@ it ships with a benchmark against a no-tool baseline, an error-injection test su
 workload/cost report generated straight from logged runs (see "Key results" below), and it is
 reachable from a plain web page, an MCP client such as Claude Desktop, or Dify.
 
+## How it is built, and where to look
+
+**A hand-written ReAct loop — no LangChain, no LangGraph, no agent framework of any kind.**
+That is a deliberate choice, not an omission: the loop is ~200 lines in
+[`agent/run_agent.py`](agent/run_agent.py), so every tool call, retry and guard is readable
+and testable, and nothing decides anything on your behalf behind an abstraction. The tools
+and their JSON schema are in [`agent/tools.py`](agent/tools.py).
+
+The four mechanisms worth reading first, each with its file:
+
+| mechanism | where | what it does |
+|---|---|---|
+| **Trajectory logging** | [`agent/runlog.py`](agent/runlog.py) → [`results/runs.jsonl`](results/runs.jsonl) | one JSON line per run: model, tokens, cost, wall clock, the ordered tool list, and since T9 each call's own latency and result size. `agent/run_agent.py` also returns the full transcript (every tool call and result), which the web client and `analysis/` render. |
+| **Error injection** | [`agent/error_injection.py`](agent/error_injection.py) → [`scripts/run_error_injection.py`](scripts/run_error_injection.py) | deliberately corrupt inputs (shifted residue numbering, residues past the sequence end, fabricated MD scores, a wrong accession) and network faults (timeout, reset, 429, truncated JSON), counting what is caught versus what passes through — a miss is counted, never hidden. |
+| **Leakage prevention** | [`agent/leakage.py`](agent/leakage.py) | keeps a benchmark pair's own experimental complex out of everything the agent can see — PDBe entries, PubMed PMIDs, and a final `guard()` over tool output. [`docs/benchmark_design.md`](docs/benchmark_design.md) §5 has the method and the residual risks. |
+| **Abstention** | [`agent/tools.py`](agent/tools.py) (`_pending`), [`agent/cases.py`](agent/cases.py) (ipTM bands), [`analysis/build_report.py`](analysis/build_report.py) (`insufficient`) | no data returns `pending` with a reason, never a placeholder number; a low-ipTM model is routed to `unresolved` instead of being analysed; and a dossier line with no PDB ID or PMID is marked `pending` rather than asserted. The FAT10–MAD2 verdict itself abstains: the MD-versus-literature conflict is reported as a contradiction with no winner. |
+
 ## Screenshots
 
 <img src="docs/img/web_client.png" alt="The web client after a completed FAT10-MAD2 run: the step-by-step timeline, the conclusion with points to watch, and the evidence table with live/cited/pending labels." width="640">
@@ -47,7 +64,7 @@ don't want to use the web page or an MCP client directly.*
 | Literature answers whose every citation was verified | 100% of 6 | `python scripts/run_rag_eval.py` |
 | Retrieval recall@5 — keyword arm vs dense arm | 0.75 vs 0.00 (on 2 of 6 questions that had a scorable passage) | `python scripts/run_rag_eval.py` |
 | Effect of cross-encoder reranking on recall@5 | 0.75 without it, 0.25 with it (-0.50) | `python scripts/run_rag_eval.py` |
-| Per-tool and per-run budgets (enforced in CI) | all within budget: 9 recorded tool call(s) across 174 run(s) | `python scripts/check_budgets.py` |
+| Per-tool and per-run budgets (enforced in CI) | all within budget: 417 recorded tool call(s) across 214 run(s) | `python scripts/check_budgets.py` |
 | Cold start: steps from nothing to a demo answering on `/` | 3 steps, 3.1 s for the last one (local wheel (package not published); uv install and wheel build not timed) | `python scripts/measure_cold_start.py` |
 | Benchmark wall clock, sequential vs concurrent | 105.3 s -> 45.8 s (2.3x) | `python scripts/measure_concurrency.py` |
 

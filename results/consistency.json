@@ -1,0 +1,449 @@
+{
+  "status": "ok",
+  "dry_run": false,
+  "n": 5,
+  "model": "deepseek-chat",
+  "generated_at": "2026-12-24T13:11:26Z",
+  "wall_clock_total_s": 528.5,
+  "scoring": {
+    "recall_min": 0.5,
+    "max_span_ratio": 2.0
+  },
+  "cases": [
+    {
+      "case": "b2cl1_bak",
+      "n": 5,
+      "n1": {
+        "score": 0.5,
+        "per_protein": {
+          "Q07817": {
+            "hit": true,
+            "recall": 0.7931034482758621,
+            "predicted_length": 54,
+            "true_span": 112,
+            "f1": 0.5542168674698795,
+            "jaccard": 0.38333333333333336
+          },
+          "Q16611": {
+            "hit": false,
+            "recall": 1.0,
+            "predicted_length": 65,
+            "true_span": 16,
+            "f1": 0.375,
+            "jaccard": 0.23076923076923078
+          }
+        },
+        "cost_usd": 0.005294128,
+        "latency_s": 22.788,
+        "error": null
+      },
+      "nN": {
+        "score": 0.5,
+        "per_protein": {
+          "Q07817": {
+            "hit": true,
+            "recall": 0.7931034482758621,
+            "predicted_length": 54,
+            "true_span": 112,
+            "f1": 0.5542168674698795,
+            "jaccard": 0.38333333333333336
+          },
+          "Q16611": {
+            "hit": false,
+            "recall": 1.0,
+            "predicted_length": 67,
+            "true_span": 16,
+            "f1": 0.36585365853658536,
+            "jaccard": 0.22388059701492538
+          }
+        },
+        "cost_usd": 0.023697,
+        "latency_s": 95.016,
+        "errors": []
+      },
+      "sample_scores": [
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "consensus_regions": [
+        {
+          "uniprot": "Q07817",
+          "start": 93,
+          "end": 146
+        },
+        {
+          "uniprot": "Q16611",
+          "start": 71,
+          "end": 137
+        }
+      ],
+      "agreement": {
+        "Q07817": {
+          "samples_answering": 5,
+          "consensus_span": 54,
+          "unanimous_residues": 54,
+          "unanimous_fraction": 1.0
+        },
+        "Q16611": {
+          "samples_answering": 5,
+          "consensus_span": 67,
+          "unanimous_residues": 57,
+          "unanimous_fraction": 0.8507462686567164
+        }
+      }
+    },
+    {
+      "case": "cdk2_ccna2",
+      "n": 5,
+      "n1": {
+        "score": 1.0,
+        "per_protein": {
+          "P24941": {
+            "hit": true,
+            "recall": 0.8653846153846154,
+            "predicted_length": 147,
+            "true_span": 243,
+            "f1": 0.45226130653266333,
+            "jaccard": 0.2922077922077922
+          },
+          "P20248": {
+            "hit": true,
+            "recall": 0.5476190476190477,
+            "predicted_length": 259,
+            "true_span": 145,
+            "f1": 0.15282392026578073,
+            "jaccard": 0.08273381294964029
+          }
+        },
+        "cost_usd": 0.010074456000000002,
+        "latency_s": 24.686,
+        "error": null
+      },
+      "nN": {
+        "score": 1.0,
+        "per_protein": {
+          "P24941": {
+            "hit": true,
+            "recall": 1.0,
+            "predicted_length": 243,
+            "true_span": 243,
+            "f1": 0.3525423728813559,
+            "jaccard": 0.2139917695473251
+          },
+          "P20248": {
+            "hit": true,
+            "recall": 0.5476190476190477,
+            "predicted_length": 115,
+            "true_span": 145,
+            "f1": 0.29299363057324845,
+            "jaccard": 0.17164179104477612
+          }
+        },
+        "cost_usd": 0.036419,
+        "latency_s": 110.077,
+        "errors": []
+      },
+      "sample_scores": [
+        1.0,
+        1.0,
+        0.5,
+        1.0,
+        1.0
+      ],
+      "consensus_regions": [
+        {
+          "uniprot": "P20248",
+          "start": 171,
+          "end": 285
+        },
+        {
+          "uniprot": "P24941",
+          "start": 37,
+          "end": 279
+        }
+      ],
+      "agreement": {
+        "P20248": {
+          "samples_answering": 5,
+          "consensus_span": 115,
+          "unanimous_residues": 76,
+          "unanimous_fraction": 0.6608695652173913
+        },
+        "P24941": {
+          "samples_answering": 5,
+          "consensus_span": 243,
+          "unanimous_residues": 147,
+          "unanimous_fraction": 0.6049382716049383
+        }
+      }
+    },
+    {
+      "case": "mdm2_p53",
+      "n": 5,
+      "n1": {
+        "score": 1.0,
+        "per_protein": {
+          "Q00987": {
+            "hit": true,
+            "recall": 0.9615384615384616,
+            "predicted_length": 84,
+            "true_span": 80,
+            "f1": 0.45454545454545453,
+            "jaccard": 0.29411764705882354
+          },
+          "P04637": {
+            "hit": true,
+            "recall": 1.0,
+            "predicted_length": 13,
+            "true_span": 13,
+            "f1": 0.9600000000000001,
+            "jaccard": 0.9230769230769231
+          }
+        },
+        "cost_usd": 0.004457964,
+        "latency_s": 14.85,
+        "error": null
+      },
+      "nN": {
+        "score": 1.0,
+        "per_protein": {
+          "Q00987": {
+            "hit": true,
+            "recall": 0.9615384615384616,
+            "predicted_length": 84,
+            "true_span": 80,
+            "f1": 0.45454545454545453,
+            "jaccard": 0.29411764705882354
+          },
+          "P04637": {
+            "hit": true,
+            "recall": 1.0,
+            "predicted_length": 13,
+            "true_span": 13,
+            "f1": 0.9600000000000001,
+            "jaccard": 0.9230769230769231
+          }
+        },
+        "cost_usd": 0.030391,
+        "latency_s": 83.034,
+        "errors": []
+      },
+      "sample_scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "consensus_regions": [
+        {
+          "uniprot": "P04637",
+          "start": 17,
+          "end": 29
+        },
+        {
+          "uniprot": "Q00987",
+          "start": 26,
+          "end": 109
+        }
+      ],
+      "agreement": {
+        "P04637": {
+          "samples_answering": 5,
+          "consensus_span": 13,
+          "unanimous_residues": 13,
+          "unanimous_fraction": 1.0
+        },
+        "Q00987": {
+          "samples_answering": 5,
+          "consensus_span": 84,
+          "unanimous_residues": 84,
+          "unanimous_fraction": 1.0
+        }
+      }
+    },
+    {
+      "case": "pcna_cdn1a",
+      "n": 5,
+      "n1": {
+        "score": 1.0,
+        "per_protein": {
+          "P12004": {
+            "hit": true,
+            "recall": 0.5,
+            "predicted_length": 27,
+            "true_span": 229,
+            "f1": 0.5846153846153846,
+            "jaccard": 0.41304347826086957
+          },
+          "P38936": {
+            "hit": true,
+            "recall": 0.7647058823529411,
+            "predicted_length": 16,
+            "true_span": 18,
+            "f1": 0.787878787878788,
+            "jaccard": 0.65
+          }
+        },
+        "cost_usd": 0.006326824000000001,
+        "latency_s": 18.912,
+        "error": null
+      },
+      "nN": {
+        "score": 1.0,
+        "per_protein": {
+          "P12004": {
+            "hit": true,
+            "recall": 0.631578947368421,
+            "predicted_length": 143,
+            "true_span": 229,
+            "f1": 0.26519337016574585,
+            "jaccard": 0.15286624203821655
+          },
+          "P38936": {
+            "hit": true,
+            "recall": 0.7647058823529411,
+            "predicted_length": 16,
+            "true_span": 18,
+            "f1": 0.787878787878788,
+            "jaccard": 0.65
+          }
+        },
+        "cost_usd": 0.036899,
+        "latency_s": 93.197,
+        "errors": [
+          "no predicted_regions submitted"
+        ]
+      },
+      "sample_scores": [
+        1.0,
+        0.5,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "consensus_regions": [
+        {
+          "uniprot": "P12004",
+          "start": 119,
+          "end": 261
+        },
+        {
+          "uniprot": "P38936",
+          "start": 141,
+          "end": 156
+        }
+      ],
+      "agreement": {
+        "P12004": {
+          "samples_answering": 4,
+          "consensus_span": 143,
+          "unanimous_residues": 15,
+          "unanimous_fraction": 0.1048951048951049
+        },
+        "P38936": {
+          "samples_answering": 4,
+          "consensus_span": 16,
+          "unanimous_residues": 15,
+          "unanimous_fraction": 0.9375
+        }
+      }
+    },
+    {
+      "case": "rash_raf1",
+      "n": 5,
+      "n1": {
+        "score": 1.0,
+        "per_protein": {
+          "P01112": {
+            "hit": true,
+            "recall": 0.9375,
+            "predicted_length": 39,
+            "true_span": 36,
+            "f1": 0.5454545454545454,
+            "jaccard": 0.375
+          },
+          "P04049": {
+            "hit": true,
+            "recall": 1.0,
+            "predicted_length": 36,
+            "true_span": 34,
+            "f1": 0.6415094339622641,
+            "jaccard": 0.4722222222222222
+          }
+        },
+        "cost_usd": 0.007395555999999999,
+        "latency_s": 22.99,
+        "error": null
+      },
+      "nN": {
+        "score": 1.0,
+        "per_protein": {
+          "P01112": {
+            "hit": true,
+            "recall": 0.5625,
+            "predicted_length": 11,
+            "true_span": 36,
+            "f1": 0.6666666666666666,
+            "jaccard": 0.5
+          },
+          "P04049": {
+            "hit": true,
+            "recall": 1.0,
+            "predicted_length": 35,
+            "true_span": 34,
+            "f1": 0.6538461538461539,
+            "jaccard": 0.4857142857142857
+          }
+        },
+        "cost_usd": 0.065316,
+        "latency_s": 146.047,
+        "errors": []
+      },
+      "sample_scores": [
+        1.0,
+        0.5,
+        1.0,
+        0.5,
+        1.0
+      ],
+      "consensus_regions": [
+        {
+          "uniprot": "P01112",
+          "start": 31,
+          "end": 41
+        },
+        {
+          "uniprot": "P04049",
+          "start": 56,
+          "end": 90
+        }
+      ],
+      "agreement": {
+        "P01112": {
+          "samples_answering": 5,
+          "consensus_span": 11,
+          "unanimous_residues": 10,
+          "unanimous_fraction": 0.9090909090909091
+        },
+        "P04049": {
+          "samples_answering": 5,
+          "consensus_span": 35,
+          "unanimous_residues": 35,
+          "unanimous_fraction": 1.0
+        }
+      }
+    }
+  ],
+  "overall": {
+    "n1_mean_score": 0.9,
+    "nN_mean_score": 0.9,
+    "n1_total_cost_usd": 0.033549,
+    "nN_total_cost_usd": 0.192722,
+    "verdict": "no change",
+    "verdict_detail": "N=5 scores exactly the same as a single sample, for 5.7x the cost. Sampling bought nothing measurable here."
+  }
+}

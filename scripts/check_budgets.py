@@ -41,6 +41,37 @@ def show_observed(runs, budget_data) -> int:
     return 0
 
 
+def suggest(runs, budget_data, factor: float) -> int:
+    """Print a `tools:` block derived from the observed maxima, so budgets are calibrated by
+    arithmetic on the log rather than transcribed by hand. The factor is the headroom, stated
+    in the output and in config/budgets.yaml."""
+    import math
+    obs = B.observe(runs)
+    if not obs:
+        print("No per-call records in the run log yet; nothing to suggest from.")
+        return 0
+    print(f"# Suggested budgets: observed maximum x {factor:g}, rounded up, with a floor of "
+          f"2 s / 300 approx tokens. Never below the current budget - see the comment in "
+          f"scripts/check_budgets.py:suggest.")
+    print(f"# From {sum(o.calls for o in obs.values())} recorded calls in "
+          f"{len(runs)} run(s). Regenerate with: "
+          f"python scripts/check_budgets.py --suggest --factor {factor:g}")
+    print("tools:")
+    for name, o in sorted(obs.items()):
+        secs = max(2.0, math.ceil((o.max_seconds or 0.0) * factor * 10) / 10)
+        toks = max(300, int(math.ceil((o.max_approx_out_tokens or 0) * factor / 100) * 100))
+        keep = B.budget_for(budget_data, name)
+        # Never propose lowering a budget that was set deliberately higher than the observed
+        # maximum. A network tool's budget covers the retry ladder, which this log may not
+        # contain, and a log is always a sample: tightening on it would turn a budget into a
+        # tripwire for traffic that simply has not been seen yet. Tightening stays a
+        # deliberate act - pass a smaller --factor to see what a tighter calibration implies.
+        secs = max(secs, float(keep.get("max_seconds") or 0.0))
+        toks = max(toks, int(keep.get("max_approx_out_tokens") or 0))
+        print(f"  {name + ':':32s} {{max_seconds: {secs:g}, max_approx_out_tokens: {toks}}}")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -49,6 +80,10 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "budgets.json")
     ap.add_argument("--strict", action="store_true",
                     help="fail if a tool that was called has no budget entry")
+    ap.add_argument("--suggest", action="store_true",
+                    help="print a tools: block calibrated from the observed maxima, and exit 0")
+    ap.add_argument("--factor", type=float, default=2.5,
+                    help="headroom over the observed maximum for --suggest (default 2.5)")
     ap.add_argument("--show-observed", action="store_true",
                     help="print what the log shows next to each budget, and exit 0")
     args = ap.parse_args(argv)
@@ -57,6 +92,8 @@ def main(argv=None) -> int:
     runs = B.read_runs(args.runs)
     if args.show_observed:
         return show_observed(runs, budget_data)
+    if args.suggest:
+        return suggest(runs, budget_data, args.factor)
 
     report = B.check(runs, budget_data, strict=args.strict)
     args.out.parent.mkdir(parents=True, exist_ok=True)

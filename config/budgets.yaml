@@ -33,33 +33,40 @@ defaults:
 
 tools:
   # Local lookups: a committed file or an in-process computation.
-  get_expected_interface_region: {max_seconds: 2.0, max_approx_out_tokens: 300}
-  list_interface_tools:          {max_seconds: 2.0, max_approx_out_tokens: 300}
+  get_expected_interface_region: {max_seconds: 2, max_approx_out_tokens: 2600}
+  list_interface_tools:          {max_seconds: 2, max_approx_out_tokens: 300}
   get_tool_prediction:           {max_seconds: 2.0, max_approx_out_tokens: 800}
-  get_md_interface_scores:       {max_seconds: 2.0, max_approx_out_tokens: 1500}
-  map_residues:                  {max_seconds: 2.0, max_approx_out_tokens: 1200}
-  submit_adjudication:           {max_seconds: 2.0, max_approx_out_tokens: 2000}
+  get_md_interface_scores:       {max_seconds: 2, max_approx_out_tokens: 1500}
+  map_residues:                  {max_seconds: 2, max_approx_out_tokens: 4600}
+  submit_adjudication:           {max_seconds: 2, max_approx_out_tokens: 2800}
 
   # Network-bound: PDBe, UniProt, PubMed. The retry ladder in agent/net.py can spend up to
   # ~60 s on an upstream that keeps failing before it degrades to `pending`, and that is a
   # pass, not a failure - the budget is set above it so a clean degradation does not break
   # the build.
-  fetch_structures:              {max_seconds: 75.0, max_approx_out_tokens: 3000}
-  search_literature:             {max_seconds: 75.0, max_approx_out_tokens: 3000}
-  validate_residues:             {max_seconds: 75.0, max_approx_out_tokens: 2000}
-  get_partner_interfaces:        {max_seconds: 75.0, max_approx_out_tokens: 2000}
+  fetch_structures:              {max_seconds: 75, max_approx_out_tokens: 3000}
+  search_literature:             {max_seconds: 75, max_approx_out_tokens: 3000}
+  validate_residues:             {max_seconds: 75, max_approx_out_tokens: 4000}
+  get_partner_interfaces:        {max_seconds: 75, max_approx_out_tokens: 11000}
 
   # A debate is several LLM calls inside one tool call, so it is in a class of its own.
-  convene_debate:                {max_seconds: 120.0, max_approx_out_tokens: 6000}
+  convene_debate:                {max_seconds: 120, max_approx_out_tokens: 6000}
 
-# Observed maxima at the time these were set (one instrumented FAT10-MAD2 run, warm HTTP
-# cache - print the current ones with `python scripts/check_budgets.py --show-observed`):
-#   convene_debate 8.05 s / 565 tok    fetch_structures 2.33 s / 483 tok
-#   search_literature 0.19 s / 33 tok  get_partner_interfaces <0.01 s / 885 tok
-#   everything else <0.01 s, under 800 approx tokens
-# The gap between those and the budgets above is deliberate: a cold cache, a slow upstream
-# and the retry ladder all cost time that is not a regression. A budget tight enough to fire
-# on a slow network would fail the build for a working system.
+# These were calibrated by arithmetic on the log, not typed:
+#   python scripts/check_budgets.py --suggest --factor 2.5
+# which takes each tool's observed maximum, multiplies by 2.5, rounds up, applies a floor of
+# 2 s / 300 approximate tokens, and never proposes a value below the current budget (a log is
+# always a sample; tightening on it would turn a budget into a tripwire for traffic that has
+# not been seen yet). `--show-observed` prints the current observed maximum beside each
+# budget, which is how you decide to tighten one deliberately.
+#
+# The history is worth keeping, because it is the argument for calibrating this way at all.
+# The first draft was written from intuition against one run, and the checker rejected it
+# three times against real traffic: a per-run prompt budget of 150000 against an observed
+# 184303; 400 approximate tokens for map_residues against 561; then, once all five benchmark
+# pairs had run, 2000 for get_partner_interfaces against 4363 and 300 for
+# get_expected_interface_region against 1024. Every one of those was a budget guessed too
+# tight, never a regression in the code.
 
 # Per run, from the API's own usage field - these are exact token counts, not estimates.
 # Set from the 172 runs in results/runs.jsonl: observed maxima were prompt 184303,
