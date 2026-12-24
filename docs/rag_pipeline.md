@@ -143,6 +143,31 @@ The best measured configuration is vector + keyword + rerank (current default) a
 
 <!-- GENERATED:DIAGNOSIS:END -->
 
+## The embedding model: a domain model was tried, and it lost
+
+An earlier version of this document said no biomedical embedding model could be used here,
+because fastembed ships none. **That was wrong and is withdrawn.** The models need `torch`
+and `transformers`, which install from PyPI in this environment; `agent/rag.py` now has a
+small transformers backend beside the fastembed one, with the pooling each model's card
+specifies (CLS for MedCPT and SPECTER2, mean for the PubMedBERT sentence model) and MedCPT's
+two-tower query/article split.
+
+Five models were then measured on one corpus with one set of labels. The table, the per-case
+numbers and the reproduction command are in
+[`results/retrieval_v2.md`](../results/retrieval_v2.md); the short version is that **all
+three biomedical or scientific encoders scored below both general-purpose models**, and the
+two weakest also dragged the end-to-end figure down where reranking could not recover it.
+
+Why that is less surprising than it looks: what this pipeline retrieves is *a passage that
+states a residue range*. That is a numeric-pattern question, not the topical-similarity
+question a domain encoder is trained for. A model that better understands that two papers are
+both about MDM2 does not thereby rank the one containing "residues 15-29" higher. With 4
+scorable cases the differences are also one or two passages wide, so the ordering between the
+two general models is not something to act on.
+
+**No default was changed on this evidence.** Switching the default to the model that leads by
+one passage would be fitting the default to the corpus.
+
 ## What the measurement actually said
 
 Every number in this section is written by `python scripts/generate_docs.py` from
