@@ -506,3 +506,52 @@ Reviewer verdict on 570e848: **PASS** with five notes. All five addressed:
   并写明被豁免的那一条（原因、修法、对应测试），`check_budgets.py` 在通过时也照样打印被豁免的
   超标，不让它变成看不见的东西。调低任一预算仍然会让 CI 失败。
 - 573 passed, 3 skipped（离线）。
+
+---
+
+## 续跑状态 · 2026-12-24 · commit 2415f14
+
+**读这一段就能接着干，不需要重跑任何已完成的测量。**
+
+### 已完成（数字直接写在这里）
+
+| 项目 | 数字 | 复现命令 |
+|---|---|---|
+| 离线测试 | 575 passed, 3 skipped | `python -m pytest -q` |
+| benchmark（自主循环） | agent 0.733 / baseline 0.667 | `python scripts/run_benchmark.py --runs 3` |
+| 自主 vs 脚本循环 | 0.700 vs 0.767（自主**低** 0.067） | `python scripts/run_loop_comparison.py --runs 3` |
+| 检索归因（旧语料 / 新语料） | vector 0.00 → 0.21 | `python scripts/diagnose_retrieval.py` |
+| 最终 recall@5（摘要语料） | vector 0.2083 / keyword 0.0417 / 混合未重排 0.0417 / 最终 0.25 | 同上 |
+| 嵌入模型对比（**早先跑过，但当前 JSON 里没有**） | all-MiniLM-L6-v2 0.25 > bge-small-en-v1.5 0.2083 > snowflake-arctic-embed-s 0.00 | `python scripts/diagnose_retrieval.py --models` |
+
+reviewer 对 R1–R4 的 BLOCK（9 条）已全部修完，见 commit 2415f14。
+
+### 正在跑
+
+- `python scripts/diagnose_retrieval.py --models`（后台，约 25–40 分钟，日志
+  `/tmp/claude-0/s/725035146140/scratchpad/probe4.log`）。目的：把探针 4（嵌入模型对比）写回
+  `results/retrieval_diagnosis.json`——当前提交的 JSON 里没有它，这正是 reviewer 的第 8 条。
+  **如果中断：直接重跑这条命令即可，它不依赖别的步骤。**
+
+### 下一步（本轮新任务，用户 2026-12-24 给的）
+
+**任务一：换生物医学嵌入模型。** 当前模型 `BAAI/bge-small-en-v1.5`（见
+`agent/rag.py` 的 `RagConfig.embed_model`）。要做的：
+1. 打印当前模型、维度、是否归一化 —— 代码在 `agent/rag.py` 的 `_embedder` / `embed`。
+2. 确认 MedCPT / SPECTER2 / PubMedBERT 句向量模型在 **fastembed** 下是否可用
+   （已知：fastembed 不带生物医学模型，PubMedBERT 系需要 torch + sentence-transformers；
+   本轮必须先核实能不能装 torch，而不是直接下结论）。
+3. 逐个模型在同一批可计分 query、同一语料上报 recall@5，并列成表，写进
+   `results/retrieval_v2.md`。**每测完一个模型就 commit + push，并回来更新这一段。**
+
+**任务二：语料换全文。** `agent/literature.py` 增加 Europe PMC 全文源（PMC 开放获取，REST，
+免 key），与摘要源并存可配置；优先全文、无全文回落摘要；证据条目标明全文/摘要。切块参数按全文
+重调并打印分块统计。摘要语料 vs 全文语料在最优模型下并排报 recall@5。
+- **红线：全文必须过 `agent/leakage.py` 现有过滤，并加测试证明该配对自身的实验复合物论文仍被挡住。
+  不改 leakage.py 本身。**
+- Europe PMC 的域名 `www.ebi.ac.uk` 已在本环境允许名单内（PDBe 用的同一个域名）。
+- 嵌入结果要落盘缓存，中断后可复用，不要每次从头嵌入。
+
+**收尾：** 四路（vector / keyword / 混合 / 重排）最终 recall@5、默认开关按数据定、依据写进
+`docs/rag_pipeline.md`；recall 上去后重跑 benchmark 报 agent 与 baseline；
+`results/retrieval_v2.md` 出嵌入模型对比表、语料对比表、最终配置与理由。
