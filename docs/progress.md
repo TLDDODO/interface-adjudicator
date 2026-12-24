@@ -372,3 +372,30 @@ Reviewer verdict on 570e848: **PASS** with five notes. All five addressed:
 - Process note: `.gitignore`'s `build/` and `dist/` lines belong to T8 and were committed in
   the T7 fix commit 49f8702 by the same `git add -A` habit that mis-scoped `agent/rag.py`
   earlier. Recorded rather than rewritten; the T8 work itself was kept out of that commit.
+
+### T8 — zero install and discoverability · 2026-12-24
+- `pyproject.toml` packages the project with two console scripts: `interface-adjudicator`
+  (MCP server, stdio by default, `--transport http` for Dify) and
+  `interface-adjudicator-web` (the web client, binding localhost unless told otherwise).
+  `fastembed`/`faiss-cpu` are an optional `rag` extra, not core dependencies.
+- `server.json` follows the MCP registry schema `2025-12-11` under
+  `io.github.TLDDODO/interface-adjudicator`, declaring the PyPI stdio package (runtime hint
+  `uvx`) and the streamable-HTTP remote on localhost. No secret value is in the file.
+- `scripts/start_demo.sh` and `stop_demo.sh` mirror the `.bat` pair, which is what the step
+  asked for — note that **neither `.bat` was missing nor present as the step assumed: both
+  Windows scripts existed, and only the POSIX ones were absent**, so Linux and macOS could
+  not run the demo. The POSIX start script treats Dify as optional and cannot start the
+  Docker daemon the way the `.bat` starts Docker Desktop; it prints the platform's command.
+- A real packaging bug was found by measuring rather than assuming: `api/index.html` was not
+  in the wheel, so a `uvx`-started server answered 200 on `/health` and **500 on `/`**. It is
+  packaged now, and a test guards it.
+- `scripts/measure_cold_start.py` empties a uv cache, runs the one command a new user runs,
+  and stops the clock when `GET /` actually answers 200 — written to
+  `results/cold_start.json` with what is and is not timed. Measured: **3 steps, 2.6 s for the
+  final command** (local wheel; installing uv and building the wheel are not timed).
+- **Not done, deliberately: the package is not published to PyPI and `server.json` is not
+  submitted to the MCP registry.** Both are public, irreversible actions taken in the owner's
+  name, and the registry namespace must be claimed through GitHub authentication that this
+  session cannot perform. Everything up to the upload is built and tested;
+  `docs/zero_install.md` gives the two commands to finish it.
+- 24 new tests (`tests/test_t8_packaging.py`); 477 passed, 3 skipped offline.

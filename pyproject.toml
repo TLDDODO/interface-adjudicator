@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "interface-adjudicator"
+version = "2.0.0"
+description = "Adjudicates protein-protein interfaces from real evidence, reporting contradictions instead of inventing a winner"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+keywords = ["bioinformatics", "protein-interface", "mcp", "agent", "structural-biology"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+    "openai>=1.30",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "pydantic>=2.6",
+    "pyyaml>=6",
+    "mcp>=2.0",
+]
+
+[project.optional-dependencies]
+# The retrieval pipeline in agent/rag.py (T7). Without these the vector and rerank stages
+# switch themselves off and the keyword arm carries the query - see docs/rag_pipeline.md.
+rag = ["fastembed>=0.10", "faiss-cpu>=1.8"]
+dev = ["pytest>=8"]
+
+[project.urls]
+Homepage = "https://github.com/TLDDODO/sv-agent-poc"
+Repository = "https://github.com/TLDDODO/sv-agent-poc"
+
+[project.scripts]
+# `uvx interface-adjudicator` starts the MCP server on stdio, which is what Claude Desktop
+# expects. `--transport http` switches to streamable HTTP for Dify.
+interface-adjudicator = "mcp_server.server:main"
+# The web client and REST API (api/main.py), for a browser.
+interface-adjudicator-web = "api.cli:main"
+
+[tool.setuptools]
+packages = ["agent", "analysis", "api", "mcp_server"]
+include-package-data = true
+
+[tool.setuptools.package-data]
+# The agent reads its role prompts and case files from paths resolved relative to the
+# repository root, so a wheel has to carry them next to the packages. They land as
+# top-level skills/, cases/, benchmark/ and config/ directories in site-packages - not tidy,
+# but it is what the current path resolution needs and it is verified by
+# scripts/measure_cold_start.py rather than assumed.
+agent = ["../skills/*.md", "../cases/*.yaml", "../benchmark/*.yaml", "../config/*.yaml"]
+# Without this the web client's page is missing from the wheel and GET / answers 500 while
+# /health answers 200 - which is exactly how it was found.
+api = ["index.html"]

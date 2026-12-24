@@ -1,0 +1,30 @@
+{
+  "status": "ok",
+  "timed": "the final command only: resolving and installing the package into a fresh environment, starting the server, and polling until GET / answers 200",
+  "not_timed": [
+    "installing uv itself",
+    "building the wheel (not needed once the package is published)",
+    "docker image builds (the container demo is a separate path)"
+  ],
+  "caveats": [
+    "measured on one Linux cloud container with a fast network; a slower link will dominate this figure",
+    "uv was already installed on the measuring machine",
+    "the package is not published yet, so the PyPI path in `steps` is untested and only the local-wheel path has a measured number"
+  ],
+  "measured_at": "2026-12-24T11:43:24Z",
+  "source": "local wheel (package not published)",
+  "uv_cache": "emptied before the run",
+  "steps": [
+    "install uv (curl -LsSf https://astral.sh/uv/install.sh | sh)",
+    "git clone + python -m build --wheel (not needed once published)",
+    "uvx --from ./dist/*.whl interface-adjudicator-web"
+  ],
+  "step_count": 3,
+  "command": "uvx --from /home/user/sv-agent-poc/dist/interface_adjudicator-2.0.0-py3-none-any.whl interface-adjudicator-web --port 8151",
+  "served_index_status": 200,
+  "served_health_status": 200,
+  "reached_200": true,
+  "seconds_to_first_200": 2.6,
+  "process_output_tail": [],
+  "process_exit_code": 143
+}

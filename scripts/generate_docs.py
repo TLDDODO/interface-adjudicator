@@ -231,6 +231,12 @@ def key_results_block(data: dict) -> str:
             L.append(f"| Effect of cross-encoder reranking on recall@5 | "
                      f"{no_rr['recall_after_rerank']:.2f} without it, "
                      f"{full['recall_after_rerank']:.2f} with it ({delta:+.2f}) | {RAGCMD} |")
+    cold = _side_file("cold_start.json")
+    if cold.get("status") == "ok" and cold.get("seconds_to_first_200") is not None:
+        L.append(f"| Cold start: steps from nothing to a demo answering on `/` | "
+                 f"{cold['step_count']} steps, {cold['seconds_to_first_200']:.1f} s for the "
+                 f"last one ({cold['source']}; uv install and wheel build not timed) | "
+                 f"`python scripts/measure_cold_start.py` |")
     if conc.get("status") == "ok" and conc.get("speedup_from_concurrency"):
         L.append(f"| Benchmark wall clock, sequential vs concurrent | "
                  f"{_f(conc['sequential_wall_clock_s'], '{:.1f}')} s -> "
