@@ -166,3 +166,40 @@ Known limits, stated plainly:
 - `pytest -q`: 194 passed, 3 skipped (2 tests adjusted for the `BLOCKS` shape change, none weakened; `python scripts/generate_docs.py` run and idempotent).
 - Reviewer: BLOCK (attempt 1) — the "5 protein pairs" count in `key_results_block()` was a hand-typed string literal, not read from `results/benchmark.json`, so it would go stale if the case set changed even though it happens to be correct today. Fixed: `len(data['cases'])`. Re-ran the generator: output byte-identical (still 5), confirming the fix changes nothing observable today while removing the staleness risk. `pytest -q`: 194 passed, 3 skipped.
 - Reviewer: PASS (attempt 2). Its non-blocking note (the "no live results yet" fallback of `key_results_block` was only covered indirectly) addressed anyway: `test_no_numbers_from_dry_run_blocked_or_missing_results` now also checks README's `KEYRESULTS` block (alongside `BENCHMARK` and `BUSINESS`) contains no numbers under dry-run/blocked/missing results. `pytest -q`: 194 passed, 3 skipped.
+
+---
+
+## Agent 3.0 — T-series (2026-12-24)
+
+Plan and red lines: `CLAUDE.md`, section "Agent 3.0 — T-series". No metric is typed in
+this file; see `results/baseline_snapshot.md`, `results/failure_analysis.md`,
+`results/terminal_proximity.json` and `results/benchmark.json` (all script-generated).
+
+- [x] **T0 — Baseline snapshot** — `scripts/baseline_snapshot.py` -> `results/baseline_snapshot.md`
+  (test counts from a pytest run the script makes; benchmark numbers from
+  `results/benchmark.json` and from that file at `141fde8`). Reported finding: on a fresh
+  live run the no-tool baseline now scores above the agent, reversing the committed run,
+  and the snapshot shows the reversal comes from wide predictions that the span guard
+  admits. Scoring rule left unchanged as instructed. Two pre-existing failures fixed to
+  reach green: `agent/workload.py` float rounding (committed JSON did not match a
+  recomputation across platforms) and `api/webview.py`'s paraphrase cap (a 397-character
+  flag could never be paraphrased). Reviewer: see below.
+- [x] **T1 — Terminal-proximity trap check** — `agent/structures.py` ->
+  `terminal_proximity_check`; recorded by `scripts/run_terminal_check.py` into
+  `results/terminal_proximity.json`. The FAT10-MAD2 MD interface triggers the caution. The
+  check never rejects; unanswerable inputs report `pending`. Reviewer: PASS (attempt 1);
+  its two non-blocking notes applied afterwards - the recorded inputs are now pinned to
+  `analysis/md_interface_scores.json` and `results/error_injection.json` by test, so editing
+  the record cannot make it agree with itself.
+- [x] **T2 — ipTM triage** — `agent/cases.py` -> `iptm_triage`, `Case.iptm`. Thresholds are
+  the community convention, stated as such in code, in the returned `basis` field and in
+  README. No ipTM keeps v1 behaviour. Reviewer: PASS (attempt 1); its non-blocking note
+  applied afterwards - `bool` is now rejected explicitly, because `float(True)` is 1.0 and
+  would have read as the top band.
+- [x] **T4 — Failure classification** — `scripts/run_failure_analysis.py` ->
+  `results/failure_analysis.{json,md}`. Analysis only; no behaviour and no score changed.
+  All 30 protein-level verdicts are attributed. Note on the acceptance wording: the four
+  failure classes sum to the number of misses, not to 30, because not every verdict is a
+  failure; the report adds a `none` row for hits so that the rows account for all 30, and a
+  test pins both sums.
+

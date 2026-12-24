@@ -39,9 +39,16 @@ _IPTM_ACTIONS = {
 
 
 def _check_iptm(value):
-    """None, or a float in [0, 1]. Raises ValueError on anything else."""
+    """None, or a float in [0, 1]. Raises ValueError on anything else.
+
+    bool is rejected explicitly: float(True) is 1.0, which would silently turn a stray
+    boolean into a perfect ipTM. A numeric string is accepted, so a value typed into a
+    form does not have to be converted by the caller.
+    """
     if value is None:
         return None
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise ValueError(f"ipTM must be a number between 0 and 1, got {value!r}")
     try:
         v = float(value)
     except (TypeError, ValueError):

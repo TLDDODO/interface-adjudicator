@@ -107,11 +107,24 @@ def test_fat10_mad2_md_interface_is_flagged_as_terminal():
 
 
 def test_recorded_result_matches_a_fresh_run():
-    """results/terminal_proximity.json is script output, not a hand-written file."""
+    """results/terminal_proximity.json is script output, not a hand-written file.
+
+    The recorded inputs are pinned to their sources first, so editing the inputs inside
+    the record cannot make the recomputation agree with itself.
+    """
     path = ROOT / "results" / "terminal_proximity.json"
     if not path.exists():
         pytest.skip("results/terminal_proximity.json not generated yet")
     rec = json.loads(path.read_text(encoding="utf-8"))
+
+    # inputs must match the committed MD scores and the recorded sequence length
+    occupancy = next(iter(json.loads(
+        (ROOT / "analysis" / "md_interface_scores.json").read_text(encoding="utf-8")).values()))
+    assert rec["interface_residues"] == list(occupancy)
+    assert rec["check"]["sequence_length"] == json.loads(
+        (ROOT / "results" / "error_injection.json").read_text(
+            encoding="utf-8"))["control"]["evidence"]["sequence_length"]
+
     fresh = terminal_proximity_check(rec["interface_residues"],
                                      rec["check"]["sequence_length"],
                                      window=rec["check"]["window"])

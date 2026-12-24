@@ -60,10 +60,21 @@ def test_no_iptm_keeps_the_existing_flow():
     assert cases.default_case().triage()["band"] == "unscored"
 
 
-@pytest.mark.parametrize("bad", ["high", "", [], {}, 1.5, -0.1, 42])
+@pytest.mark.parametrize("bad", ["high", "", [], {}, 1.5, -0.1, 42, True, False, None.__class__])
 def test_a_malformed_iptm_is_rejected_loudly(bad):
     with pytest.raises(ValueError):
         iptm_triage(bad)
+
+
+def test_a_boolean_is_not_silently_a_perfect_iptm():
+    """float(True) is 1.0, which would read as the top band. It must be rejected."""
+    with pytest.raises(ValueError):
+        iptm_triage(True)
+
+
+def test_a_numeric_string_is_accepted_so_form_input_need_not_be_converted():
+    assert iptm_triage("0.72")["band"] == "caution"
+    assert load_case.__module__                      # keep the import used
 
 
 def test_a_case_file_can_carry_an_iptm(tmp_path):
