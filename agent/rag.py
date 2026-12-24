@@ -397,6 +397,40 @@ def spans(text: str, *, require_context: bool = False) -> set[tuple[int, int]]:
     return found
 
 
+def relevant_ids(chunks: list[dict], reference_spans, *, require_context: bool = True,
+                 width_cap: float | None = 2.0) -> list[str]:
+    """Passages that count as relevant to an interface question, by residue spans alone.
+
+    One definition, used by both `scripts/run_rag_eval.py` and
+    `scripts/diagnose_retrieval.py`, because two copies of a labelling rule drift apart and
+    this one had already produced a measurement that was wrong in two ways:
+
+      * `require_context` - the range must be introduced as residues. Without it a
+        percentage ("45-50% of CRC") and a journal page range ("Cell 74, 205-214") labelled
+        passages relevant.
+      * `width_cap` - a range more than N times wider than the reference interface is a
+        construct boundary, not an interface: "residues 1-147 of raf-1" overlaps the 21-56
+        effector region arithmetically while saying nothing about it.
+
+    Both are lower-bound rules: a passage naming the right region in words and no numbers
+    counts as not relevant.
+    """
+    spans_ref = [tuple(s) for s in reference_spans]
+    out = []
+    for chunk in chunks:
+        for a, b in spans(chunk["text"], require_context=require_context):
+            overlapping = [(lo, hi) for lo, hi in spans_ref if a <= hi and lo <= b]
+            if not overlapping:
+                continue
+            if width_cap is not None:
+                widest = max(hi - lo + 1 for lo, hi in overlapping)
+                if (b - a + 1) > width_cap * widest:
+                    continue
+            out.append(chunk["id"])
+            break
+    return out
+
+
 def score_answer(answer: dict, retrieved: list[dict]) -> dict:
     """Count the two hallucination kinds separately, mechanically.
 

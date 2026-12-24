@@ -218,9 +218,19 @@ def key_results_block(data: dict) -> str:
             named = full.get("answers_naming_a_residue_span")
             # A 0% rate over answers that named no span at all would read as a result it is
             # not. The caveat travels with the number, in the same cell.
-            caveat = (f" — but {'none' if named == 0 else f'only {named}'} of them named a "
-                      f"residue span, so the span check had nothing to contradict"
-                      if named is not None and named < full["generated"] else "")
+            # A 0% rate over answers that named no span would read as a result it is not,
+            # and "nothing to contradict" would be false once some of them do. The caveat
+            # follows the data either way, in the same cell.
+            if named is None or named >= full["generated"]:
+                caveat = ""
+            elif named == 0:
+                caveat = (" — but none of them named a residue span, so the span check had "
+                          "nothing to contradict")
+            else:
+                caveat = (f" — {named} of them named a residue span, so the span check "
+                          f"applied to {named}; the other "
+                          f"{full['generated'] - named} reported no numbers and could not be "
+                          "contradicted")
             L.append(f"| Literature answers with an *intrinsic* hallucination (contradicts the "
                      f"passage they cite) | {full['intrinsic_hallucination_rate']:.0%} of "
                      f"{full['generated']}{caveat} | {RAGCMD} |")
@@ -239,6 +249,27 @@ def key_results_block(data: dict) -> str:
             L.append(f"| Effect of cross-encoder reranking on recall@5 | "
                      f"{no_rr['recall_after_rerank']:.2f} without it, "
                      f"{full['recall_after_rerank']:.2f} with it ({delta:+.2f}) | {RAGCMD} |")
+    diag = _side_file("retrieval_diagnosis.json")
+    if diag.get("summary"):
+        ds = diag["summary"]
+        L.append(f"| Relevance labels the loose rule produced, and what survives the fixed "
+                 f"rule | {ds['labels_loose']} → {ds['labels_fixed_rule']} over "
+                 f"{ds['cases']} cases (a percentage and a journal page range were among "
+                 f"those removed) | `python scripts/diagnose_retrieval.py` |")
+        configs = ds.get("configurations") or {}
+        if configs:
+            best = max((v for v in configs.values() if v is not None), default=None)
+            winners = [n for n, v in configs.items() if v == best]
+            L.append(f"| Best measured retrieval configuration | {best:.2f} — "
+                     f"{'; '.join(winners)} | `python scripts/diagnose_retrieval.py` |")
+        models = ds.get("models") or {}
+        if models:
+            ranked = sorted(((v, m) for m, v in models.items() if v is not None), reverse=True)
+            if ranked:
+                L.append("| Embedding models compared (no biomedical-domain model is "
+                         "available in the installed backend) | "
+                         + ", ".join(f"`{m.split('/')[-1]}` {v:.2f}" for v, m in ranked)
+                         + " | `python scripts/diagnose_retrieval.py --models` |")
     cons = _side_file("consistency.json")
     if cons.get("status") == "ok" and not cons.get("dry_run"):
         o = cons["overall"]
@@ -286,6 +317,74 @@ def t6_effect_block(_data: dict) -> str:
     return t6_effect.render(t6_effect.analyse())
 
 
+def diagnosis_block(data: dict) -> str:
+    """What the retrieval diagnosis measured, inside docs/rag_pipeline.md."""
+    d = _side_file("retrieval_diagnosis.json")
+    if not d or "summary" not in d:
+        return "No measurement available: results/retrieval_diagnosis.json missing."
+    s = d["summary"]
+    k, scored, total = s["k"], s["cases_with_a_relevant_passage"], s["cases"]
+    on, off = s["recall_with_query_prefix"], s["recall_without_query_prefix"]
+    no_rr = s["recall_without_rerank"]
+    L = [f"Measured by `{d['command']}` at {d['generated_at']} over {total} cases, of which "
+         f"**{scored} have any passage that counts as relevant**. Three defects, only the "
+         "third of them about retrieval quality:", "",
+         f"1. **The labels counted any number range as a residue range.** The loose rule "
+         f"produced {s['labels_loose']} labels across these cases; requiring residue context "
+         f"leaves {s['labels_residue_context_only']}, and dropping construct-width ranges "
+         f"leaves {s['labels_fixed_rule']}. Every removed label is listed in the JSON under "
+         "`label_audit`.",
+         "2. **The corpus was fetched newest-first and was too small.** `search_pubmed` sent "
+         "no `sort`, so PubMed returned the newest papers naming both proteins and the "
+         f"structural papers that state residues never arrived. With `sort=relevance` and "
+         f"{s['retmax']} abstracts they do.",
+         "3. **The query was embedded without the model's instruction prefix**, which "
+         "`BAAI/bge-small-en-v1.5` is trained to expect on the query side only.", ""]
+    L += [f"| arm | recall@{k} | without the query prefix | with rerank off |", "|---|---|---|---|"]
+    for arm in ("vector", "keyword", "fused_before_rerank", "final_after_rerank"):
+        fmt = lambda v: "n/a" if v is None else f"{v:.2f}"      # noqa: E731
+        L.append(f"| {arm.replace('_', ' ')} | {fmt(on[arm])} | {fmt(off[arm])} | "
+                 f"{fmt(no_rr[arm])} |")
+    L.append("")
+    same_prefix = on["vector"] == off["vector"]
+    L.append(f"**The query prefix changed nothing measurable here** "
+             f"({on['vector']:.2f} either way)." if same_prefix else
+             f"The query prefix moved dense recall from {off['vector']:.2f} to "
+             f"{on['vector']:.2f}.")
+    L.append("It was fixed because the model is asymmetric and embedding both sides bare is "
+             "wrong whatever the metric says, not because it bought anything on these cases.")
+    L.append("")
+    configs = s.get("configurations") or {}
+    if configs:
+        best = max((v for v in configs.values() if v is not None), default=None)
+        winners = [n for n, v in configs.items() if v == best]
+        L += [f"| configuration | recall@{k} |", "|---|---|"]
+        for name, value in configs.items():
+            mark = " **(best measured)**" if value is not None and value == best else ""
+            L.append(f"| {name} | {'n/a' if value is None else f'{value:.2f}'}{mark} |")
+        L += ["", f"The best measured configuration is {' and '.join(winners)}. "
+              "The keyword arm is the weak one on this corpus and reciprocal rank fusion "
+              "costs more than it adds — fusing a weak ranking with a better one drags the "
+              "better one down, which is why the fused row sits below the vector row. The "
+              "cross-encoder is what recovers it. **No arm is switched off**: the current "
+              "default is already tied for best end to end, and switching one off on "
+              f"{scored} scored cases would be over-fitting. What this does reverse is the "
+              "earlier conclusion that reranking hurt — that was measured against the labels "
+              "defect 1 produced.", ""]
+    models = s.get("models") or {}
+    if models:
+        L += ["fastembed, the installed backend, ships **no biomedical-domain embedding "
+              "model**; PubMedBERT and its relatives need sentence-transformers and torch. "
+              "The domain question is therefore answered only by comparison between general "
+              "models, and the gap a domain model might close is not measured:", "",
+              f"| embedding model | recall@{k} |", "|---|---|"]
+        for name, value in models.items():
+            L.append(f"| `{name}` | {'n/a' if value is None else f'{value:.2f}'} |")
+        L += ["", "The default is left where it is: the spread between the two leading models "
+              "is a single passage on four cases, which is not evidence for a swap.", ""]
+    return "\n".join(L)
+
+
 def rag_findings_block(data: dict) -> str:
     """The measurement summary inside docs/rag_pipeline.md, so its numbers cannot go stale."""
     rag = _side_file("rag_metrics.json")
@@ -296,43 +395,94 @@ def rag_findings_block(data: dict) -> str:
     scored, total = full.get("questions_with_a_relevant_passage"), full.get("questions")
     gen_total = sum(r["summary"].get("generated", 0) for r in rag["runs"])
     named = sum(r["summary"].get("answers_naming_a_residue_span", 0) for r in rag["runs"])
+    k = full.get("top_k", 5)
+    vec, kw = full.get("recall_vector"), full.get("recall_keyword")
+    with_rr, without_rr = full.get("recall_after_rerank"), no_rr.get("recall_after_rerank")
     L = [f"Measured by `python scripts/run_rag_eval.py` at {rag['generated_at']} over "
          f"{total} questions, of which **{scored} had any passage that counts as relevant** "
          "under the numeric definition above. Every recall figure below rests on those "
          f"{scored}. They are reported because the alternative is reporting nothing, not "
          "because they settle anything.", "",
-         f"* **The keyword arm did the work; the dense arm contributed nothing.** Dense "
-         f"recall@{full.get('top_k', 5) if 'top_k' in full else 5} was "
-         f"{full['recall_vector']:.2f} against the keyword arm's {full['recall_keyword']:.2f}. "
-         "Not surprising once stated plainly: the target is a residue range, and exact numbers "
-         "are what embeddings are worst at and BM25 is best at. The dense arm is kept because "
-         "it is the half that finds paraphrases, which this evaluation cannot see - relevance "
-         "here is numeric, so a passage saying \"the first ubiquitin-like domain\" with no "
-         "numbers counts as irrelevant even when it is the answer.",
-         f"* **The cross-encoder reranker made retrieval worse**: recall@k "
-         f"{no_rr['recall_after_rerank']:.2f} without it, {full['recall_after_rerank']:.2f} "
-         f"with it. It changed the top-k on {full['rerank_changed_top_k']} of "
-         f"{full['questions']} questions, so it is doing something - the something is demoting "
-         f"the passages that carry the residue ranges. `{rag['rerank_model']}` is trained on "
-         "web-search relevance, where a passage dense with digits is usually not the answer; "
-         "here it is. **Recommendation: `RAG_RERANK=off` on this corpus.** The default is left "
-         f"on, because flipping a default on {scored} scored questions would be over-fitting a "
-         "configuration to almost no data, and because the stage is required to exist and be "
-         "measurable. If a larger question set confirms the direction, the right move is to "
-         "delete the stage and record it, not to keep it switched off quietly."]
+         "These numbers supersede the first measurement of this pipeline, which was taken "
+         "before `results/retrieval_diagnosis.md` found that the relevance labels counted any "
+         "number range as a residue range and that the corpus was fetched newest-first. The "
+         "earlier figures are not reinterpreted here; they were measuring something else.", ""]
+
+    # Which arm won is a fact in the data, not a story to be written around it.
+    if vec is not None and kw is not None:
+        if vec > kw:
+            lead = (f"* **The dense arm carried retrieval; the keyword arm did not.** Dense "
+                    f"recall@{k} was {vec:.2f} against the keyword arm's {kw:.2f}. The keyword "
+                    "arm is kept because it is what matches an exact identifier - an accession "
+                    "or a residue number written the way the question writes it - and because "
+                    "this evaluation cannot see a paraphrase at all.")
+        elif kw > vec:
+            lead = (f"* **The keyword arm carried retrieval; the dense arm did not.** Dense "
+                    f"recall@{k} was {vec:.2f} against the keyword arm's {kw:.2f}. The target "
+                    "is a residue range, and exact numbers are what embeddings are worst at "
+                    "and BM25 is best at. The dense arm is kept because it is the half that "
+                    "finds paraphrases, which this evaluation cannot see.")
+        else:
+            lead = (f"* **Neither arm led**: dense and keyword recall@{k} were both "
+                    f"{vec:.2f}, so this measurement does not separate them.")
+        L.append(lead)
+
+    if with_rr is not None and without_rr is not None:
+        changed = full.get("rerank_changed_top_k")
+        if with_rr > without_rr:
+            L.append(f"* **The cross-encoder reranker helped**: recall@{k} {without_rr:.2f} "
+                     f"without it, {with_rr:.2f} with it, changing the top-k on {changed} of "
+                     f"{total} questions. Note this reverses the first measurement of this "
+                     "stage, which was taken against the broken labels; the reversal is "
+                     "reported rather than quietly corrected.")
+        elif without_rr > with_rr:
+            L.append(f"* **The cross-encoder reranker made retrieval worse**: recall@{k} "
+                     f"{without_rr:.2f} without it, {with_rr:.2f} with it, changing the top-k "
+                     f"on {changed} of {total} questions - the something it does is demoting "
+                     f"the passages that carry the residue ranges. `{rag['rerank_model']}` is "
+                     "trained on web-search relevance, where a passage dense with digits is "
+                     "usually not the answer; here it is. **Recommendation: `RAG_RERANK=off` "
+                     f"on this corpus.** The default is left on, because flipping it on "
+                     f"{scored} scored questions would be over-fitting to almost no data.")
+        else:
+            L.append(f"* **Reranking changed nothing measurable**: recall@{k} {with_rr:.2f} "
+                     f"either way, on {changed} of {total} questions where it moved the top-k.")
     if gen_total:
         rate_i = f"{full['intrinsic_hallucination_rate']:.0%}"
         rate_e = f"{full['extrinsic_hallucination_rate']:.0%}"
         ver = f"{full['citations_verified_rate']:.0%}"
-        L.append(f"* **Both hallucination rates were {rate_i} intrinsic and {rate_e} extrinsic "
-                 f"over {full['generated']} answers, with {ver} of citations verified** - and "
-                 f"{'none' if named == 0 else f'only {named}'} of the {gen_total} answers "
-                 "generated across all configurations named a residue span at all. The check is "
-                 "span-based, so it had nothing to contradict: the rates say nothing was "
-                 "invented, not that a span-level claim survived checking. The citation figure "
-                 "is the part that was genuinely exercised. On the FAT10-MAD2 question the "
-                 "model reported that the passages give no residue numbers and left the region "
-                 "empty, which is the behaviour wanted and also the easiest case to get right.")
+        bullet = [f"* **Hallucination rates: {rate_i} intrinsic and {rate_e} extrinsic over "
+                  f"{full['generated']} answers, with {ver} of citations verified.** "
+                  f"{named} of the {gen_total} answers generated across all configurations "
+                  "named a residue span at all"]
+        if named == 0:
+            bullet.append(" - the check is span-based, so it had nothing to contradict. The "
+                          "rates say nothing was invented, not that a span-level claim "
+                          "survived checking.")
+        else:
+            bullet.append(", so unlike the first measurement of this pipeline the span check "
+                          "had something to check.")
+        # What the flagged answers actually did, when the run recorded the spans.
+        flagged = []
+        for run in rag["runs"]:
+            for q in run["per_question"]:
+                g = q.get("generation") or {}
+                if g.get("extrinsic_hallucination") and g.get("extrinsic_spans"):
+                    flagged.append((q["case"], g["extrinsic_spans"], g.get("retrieved_spans") or []))
+        if flagged:
+            case, bad, got = flagged[0]
+            pair = lambda xs: ", ".join(f"{a}-{b}" for a, b in xs) or "none"   # noqa: E731
+            bullet.append(f" The flagged answers are in the JSON with their spans: on "
+                          f"`{case}` the answer claimed {pair(bad)} while the retrieved "
+                          f"passages state {pair(got)}. Read the pair before reading the "
+                          "rate - an answer that moves a retrieved span by one residue and "
+                          "an answer that invents a region both count as one extrinsic "
+                          "hallucination here, and they are not the same failure.")
+        elif any((q.get("generation") or {}).get("extrinsic_hallucination")
+                 for run in rag["runs"] for q in run["per_question"]):
+            bullet.append(" This run predates the fields that record which spans were "
+                          "flagged, so the JSON has the verdict without the spans.")
+        L.append("".join(bullet))
     return "\n".join(L)
 
 
@@ -342,6 +492,7 @@ BLOCKS = [
     ("README.md", "BENCHMARK", readme_block),
     ("docs/business_case.md", "BUSINESS", business_block),
     ("docs/rag_pipeline.md", "RAGFINDINGS", rag_findings_block),
+    ("docs/rag_pipeline.md", "DIAGNOSIS", diagnosis_block),
 ]
 
 

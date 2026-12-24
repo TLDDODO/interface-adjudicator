@@ -141,3 +141,50 @@ def test_the_label_rule_still_drops_a_percentage():
     chunks = [{"id": "a#0", "text": "detected in 45-50% of CRC"}]
     assert diag.label(chunks, [(25, 104)], require_context=False, width_cap=None) == ["a#0"]
     assert diag.label(chunks, [(25, 104)], require_context=True, width_cap=2.0) == []
+
+
+def test_the_eval_script_can_actually_run_its_live_path(monkeypatch):
+    """It could not: `corpus_fingerprint` was referenced and never computed, so every live
+    run raised NameError and only --render-only worked."""
+    import run_rag_eval as ev
+    chunks = [{"id": "1#0", "pmid": "1", "year": "2001", "publication_types": [],
+               "text": "binds through residues 30-50 of HRAS"}]
+    monkeypatch.setattr(ev.rag, "build_corpus", lambda pmids, config: ([], chunks))
+    questions = [{"case": "x", "question": "Which residues?", "pmids": ["1"],
+                  "reference_spans": [[21, 56]], "reference_source": "test"}]
+    out = ev.evaluate(questions, generate_for=())
+    row = out["runs"][0]["per_question"][0]
+    assert row["status"] == "ok"
+    assert row["corpus_fingerprint"] == ev.rag.corpus_fingerprint(chunks)
+    assert row["n_relevant_passages"] == 1
+
+
+def test_the_eval_records_the_spans_behind_an_extrinsic_flag(monkeypatch):
+    """A flag says an answer was unsupported; the spans say whether it invented a region or
+    moved a retrieved one by one residue, which are different failures."""
+    import run_rag_eval as ev
+    chunks = [{"id": "1#0", "pmid": "1", "year": "2001", "publication_types": [],
+               "text": "binds the MDM2 amino-terminal domain (amino acids 1-101)"}]
+    monkeypatch.setattr(ev.rag, "build_corpus", lambda pmids, config: ([], chunks))
+
+    class FakeClient:
+        class chat:
+            class completions:
+                @staticmethod
+                def create(**kwargs):
+                    import types
+                    body = ('{"region": "1-100", "domain": "N-terminal domain", '
+                            '"pmids": ["1"], "answer": "Residues 1-100 [PMID 1]."}')
+                    return types.SimpleNamespace(
+                        choices=[types.SimpleNamespace(
+                            message=types.SimpleNamespace(content=body))],
+                        usage=types.SimpleNamespace(prompt_tokens=1, completion_tokens=1))
+
+    questions = [{"case": "mdm2_p53", "question": "Which residues?", "pmids": ["1"],
+                  "reference_spans": [[25, 104]], "reference_source": "test"}]
+    out = ev.evaluate(questions, generate_for=("full",), client=FakeClient())
+    gen = out["runs"][0]["per_question"][0]["generation"]
+    assert gen["answer_spans"] == [[1, 100]]
+    assert gen["retrieved_spans"] == [[1, 101]], "read strictly, from the residue context"
+    assert gen["extrinsic_spans"] == [[1, 100]]
+    assert gen["extrinsic_hallucination"] is True, "1-100 is not 1-101"

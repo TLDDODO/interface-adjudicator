@@ -1,0 +1,1755 @@
+{
+  "generated_at": "2026-12-24T15:00:52Z",
+  "command": "python scripts/diagnose_retrieval.py --models",
+  "summary": {
+    "cases": 6,
+    "cases_with_a_relevant_passage": 4,
+    "retmax": 25,
+    "k": 5,
+    "labels_loose": 21,
+    "labels_residue_context_only": 20,
+    "labels_fixed_rule": 15,
+    "recall_with_query_prefix": {
+      "vector": 0.2083,
+      "keyword": 0.0417,
+      "fused_before_rerank": 0.0417,
+      "final_after_rerank": 0.25
+    },
+    "recall_without_query_prefix": {
+      "vector": 0.2083,
+      "keyword": 0.0417,
+      "fused_before_rerank": 0.0417,
+      "final_after_rerank": 0.25
+    },
+    "recall_without_rerank": {
+      "vector": 0.2083,
+      "keyword": 0.0417,
+      "fused_before_rerank": 0.0417,
+      "final_after_rerank": 0.0417
+    },
+    "configurations": {
+      "vector + keyword + rerank (current default)": 0.25,
+      "vector + keyword, no rerank": 0.0417,
+      "vector only + rerank": 0.25,
+      "vector only, no rerank": 0.2083,
+      "keyword only + rerank": 0.2083,
+      "keyword only, no rerank": 0.0417
+    },
+    "models": {
+      "BAAI/bge-small-en-v1.5": 0.2083,
+      "sentence-transformers/all-MiniLM-L6-v2": 0.25,
+      "snowflake/snowflake-arctic-embed-s": 0.0
+    }
+  },
+  "cases": [
+    {
+      "case": "fat10_mad2",
+      "question": "Which residues or domain of FAT10 form its interface with MAD2?",
+      "pmids": [
+        "25422469"
+      ],
+      "reference_spans": [
+        [
+          6,
+          81
+        ]
+      ],
+      "probe_1_index": {
+        "passages": 3,
+        "chars_min": 339,
+        "chars_median": 498,
+        "chars_max": 614,
+        "empty_passages": 0
+      },
+      "labels": {
+        "loose_any_number_range": 0,
+        "residue_context_only": 0,
+        "and_width_capped": 0,
+        "relevant_ids": []
+      }
+    },
+    {
+      "case": "b2cl1_bak",
+      "question": "Which residues or domain of B2CL1 form its interface with BAK?",
+      "pmids": [
+        "17699158",
+        "11283018",
+        "16028929",
+        "9463381",
+        "15826183"
+      ],
+      "reference_spans": [
+        [
+          93,
+          204
+        ],
+        [
+          72,
+          87
+        ]
+      ],
+      "probe_1_index": {
+        "passages": 15,
+        "chars_min": 197,
+        "chars_median": 568,
+        "chars_max": 684,
+        "empty_passages": 0
+      },
+      "labels": {
+        "loose_any_number_range": 0,
+        "residue_context_only": 0,
+        "and_width_capped": 0,
+        "relevant_ids": []
+      }
+    },
+    {
+      "case": "cdk2_ccna2",
+      "question": "Which residues or domain of CDK2 form its interface with CCNA2?",
+      "pmids": [
+        "40836083",
+        "33550184",
+        "39314090",
+        "40827837",
+        "31889491",
+        "10856233",
+        "11278837",
+        "15649889",
+        "14657672",
+        "15702922",
+        "39868286",
+        "40549918",
+        "15609350",
+        "15185335",
+        "9118957",
+        "15649124",
+        "9495340",
+        "25423142",
+        "12697905",
+        "16209941",
+        "27198219",
+        "11463386",
+        "15468065",
+        "16374872"
+      ],
+      "reference_spans": [
+        [
+          37,
+          279
+        ],
+        [
+          173,
+          317
+        ]
+      ],
+      "probe_1_index": {
+        "passages": 79,
+        "chars_min": 272,
+        "chars_median": 572,
+        "chars_max": 696,
+        "empty_passages": 0
+      },
+      "labels": {
+        "loose_any_number_range": 1,
+        "residue_context_only": 1,
+        "and_width_capped": 1,
+        "relevant_ids": [
+          "15649889#1"
+        ]
+      },
+      "probe_2_dense_top20": [
+        {
+          "rank": 1,
+          "score": 0.7714,
+          "id": "11278837#1",
+          "relevant": false,
+          "text": "r Cdk2. We also screened for mutations in the C-terminal lobe of CDK that exhibited different binding affinities for the cyclin-CDK complex. These mutations wer"
+        },
+        {
+          "rank": 2,
+          "score": 0.7608,
+          "id": "15702922#1",
+          "relevant": false,
+          "text": "D1/cyclin B homology model is very similar to the high resolution CDK2/cyclin A crystal structure regarding secondary and tertiary features. However, minor disc"
+        },
+        {
+          "rank": 3,
+          "score": 0.7601,
+          "id": "11278837#0",
+          "relevant": false,
+          "text": "The N-terminal helix of Xenopus cyclins A and B contributes to binding specificity of the cyclin-CDK complex. Mitotic cyclins A and B contain a conserved N-term"
+        },
+        {
+          "rank": 4,
+          "score": 0.7566,
+          "id": "14657672#1",
+          "relevant": false,
+          "text": "nases are proving to harbour high affinity docking sites that may provide a potentially novel interface for the design of kinase-inhibitors. We examined whether"
+        },
+        {
+          "rank": 5,
+          "score": 0.7458,
+          "id": "11278837#2",
+          "relevant": false,
+          "text": "ic interactions with CDKs and that to interact with CDK, specific substrates Cdc6 and Cdc25C require the CDK to be associated with a cyclin. The interaction bet"
+        },
+        {
+          "rank": 6,
+          "score": 0.7444,
+          "id": "15185335#4",
+          "relevant": false,
+          "text": "This provides flexibility in inhibitor design when a certain net charge of the inhibitor is desired in addition to strong binding affinity. For the study of the"
+        },
+        {
+          "rank": 7,
+          "score": 0.7402,
+          "id": "15649889#1",
+          "relevant": true,
+          "text": "the molecular mechanism of CDK2-cyclin A activation were potential targets for the design of specific inhibitors of cell cycle progression. To this aim, we have"
+        },
+        {
+          "rank": 8,
+          "score": 0.7349,
+          "id": "15649889#0",
+          "relevant": false,
+          "text": "Design of a novel class of peptide inhibitors of cyclin-dependent kinase/cyclin activation. Cyclin dependent kinases (CDKs) are key regulators of the cell cycle"
+        },
+        {
+          "rank": 9,
+          "score": 0.7348,
+          "id": "14657672#2",
+          "relevant": false,
+          "text": "2058. A docking site for CDK2 was identified in the tetramerization domain of p53 at a site that is distinct from the phospho-acceptor site. Peptides derived fr"
+        },
+        {
+          "rank": 10,
+          "score": 0.7314,
+          "id": "15702922#0",
+          "relevant": false,
+          "text": "Homology model of the CDK1/cyclin B complex. We describe a refined homology model of a CDK1/cyclin B complex that was previously used for the structure-based op"
+        },
+        {
+          "rank": 11,
+          "score": 0.7291,
+          "id": "9118957#1",
+          "relevant": false,
+          "text": "One hundred and thirty-two out of the 217 C alpha atoms from the cyclin fold can be superposed with a root-mean-square difference of 1.8 A. The structural homol"
+        },
+        {
+          "rank": 12,
+          "score": 0.7256,
+          "id": "39314090#0",
+          "relevant": false,
+          "text": "Binding Modalities and Phase-Specific Regulation of Cyclin/Cyclin-Dependent Kinase Complexes in the Cell Cycle. Cyclin-dependent kinases (CDKs) are activated up"
+        },
+        {
+          "rank": 13,
+          "score": 0.7253,
+          "id": "14657672#0",
+          "relevant": false,
+          "text": "The development of a CDK2-docking site peptide that inhibits p53 and sensitizes cells to death. Cyclin-dependent protein kinases play important roles in cell cy"
+        },
+        {
+          "rank": 14,
+          "score": 0.7241,
+          "id": "15649124#1",
+          "relevant": false,
+          "text": "ion of S-Cdk1 for cell cycle control and genome instability, the molecular mechanism by which Sic1 inhibits S-Cdk1 activity remains obscure. In this paper, we s"
+        },
+        {
+          "rank": 15,
+          "score": 0.7237,
+          "id": "10856233#0",
+          "relevant": false,
+          "text": "Crystal structure of a gamma-herpesvirus cyclin-cdk complex. Several gamma-herpesviruses encode proteins related to the mammalian cyclins, regulatory subunits o"
+        },
+        {
+          "rank": 16,
+          "score": 0.7199,
+          "id": "40827837#2",
+          "relevant": false,
+          "text": "-Cyclin A2 PPI inhibitor LC-K2CAin-3, which fits the \"FOLP\" paradigm, was discovered with an IC50 of 32.1 nM for inhibiting the interaction. Molecular dynamics "
+        },
+        {
+          "rank": 17,
+          "score": 0.7176,
+          "id": "25423142#1",
+          "relevant": false,
+          "text": "und binds to the pocket distant from the active site and adjacent to the protein-protein interaction interface with CDK2/Cyclin A substrate. Furthermore, we dev"
+        },
+        {
+          "rank": 18,
+          "score": 0.7166,
+          "id": "11463386#1",
+          "relevant": false,
+          "text": "ure of KAP in association with pThr-160-CDK2, representing an example of a protein phosphatase in complex with its intact protein substrate. The major protein i"
+        },
+        {
+          "rank": 19,
+          "score": 0.7145,
+          "id": "39314090#3",
+          "relevant": false,
+          "text": "-B strongly activate CDK1, whereas CDK2 is only strongly activated by cyclin-A; and (iii) why cyclin-E normally activates CDK2 but not CDK1. Overall, this work "
+        },
+        {
+          "rank": 20,
+          "score": 0.709,
+          "id": "16374872#3",
+          "relevant": false,
+          "text": "partners. In particular, the residues relevant for PPI and for phosphate hydrolysis in the CDK2/Cyclin A and Ras/GAP complexes are analyzed. We find that the ev"
+        }
+      ],
+      "probe_3_symmetry": {
+        "model": "BAAI/bge-small-en-v1.5",
+        "dim_document": 384,
+        "dim_query": 384,
+        "document_vector_norm": 1.0,
+        "query_vector_norm": 1.0,
+        "metric": "faiss.IndexFlatIP over L2-normalised vectors, i.e. cosine",
+        "faiss_top1_score": 0.771358,
+        "same_score_computed_by_hand": 0.635905,
+        "dot_product_query_vs_first_passage": 0.635905,
+        "cosine_between_prefixed_and_bare_query": 0.969752,
+        "query_prefix_applied": "Represent this sentence for searching relevant passages: "
+      },
+      "probe_5_rerank": {
+        "before": [
+          {
+            "id": "14657672#1",
+            "relevant": false,
+            "text": "nases are proving to harbour high affinity docking sites that may provide a potentially novel interface for the design o"
+          },
+          {
+            "id": "11278837#0",
+            "relevant": false,
+            "text": "The N-terminal helix of Xenopus cyclins A and B contributes to binding specificity of the cyclin-CDK complex. Mitotic cy"
+          },
+          {
+            "id": "15702922#1",
+            "relevant": false,
+            "text": "D1/cyclin B homology model is very similar to the high resolution CDK2/cyclin A crystal structure regarding secondary an"
+          },
+          {
+            "id": "14657672#2",
+            "relevant": false,
+            "text": "2058. A docking site for CDK2 was identified in the tetramerization domain of p53 at a site that is distinct from the ph"
+          },
+          {
+            "id": "9118957#1",
+            "relevant": false,
+            "text": "One hundred and thirty-two out of the 217 C alpha atoms from the cyclin fold can be superposed with a root-mean-square d"
+          }
+        ],
+        "after": [
+          {
+            "id": "9118957#1",
+            "relevant": false,
+            "text": "One hundred and thirty-two out of the 217 C alpha atoms from the cyclin fold can be superposed with a root-mean-square d"
+          },
+          {
+            "id": "14657672#1",
+            "relevant": false,
+            "text": "nases are proving to harbour high affinity docking sites that may provide a potentially novel interface for the design o"
+          },
+          {
+            "id": "11463386#1",
+            "relevant": false,
+            "text": "ure of KAP in association with pThr-160-CDK2, representing an example of a protein phosphatase in complex with its intac"
+          },
+          {
+            "id": "11278837#0",
+            "relevant": false,
+            "text": "The N-terminal helix of Xenopus cyclins A and B contributes to binding specificity of the cyclin-CDK complex. Mitotic cy"
+          },
+          {
+            "id": "15702922#1",
+            "relevant": false,
+            "text": "D1/cyclin B homology model is very similar to the high resolution CDK2/cyclin A crystal structure regarding secondary an"
+          }
+        ],
+        "promoted": [
+          "11463386#1"
+        ],
+        "dropped": [
+          "14657672#2"
+        ],
+        "changed": true
+      },
+      "recall_with_query_prefix": {
+        "vector": 0.0,
+        "keyword": 0.0,
+        "fused_before_rerank": 0.0,
+        "final_after_rerank": 0.0
+      },
+      "recall_without_query_prefix": {
+        "vector": 0.0,
+        "keyword": 0.0,
+        "fused_before_rerank": 0.0,
+        "final_after_rerank": 0.0
+      },
+      "recall_without_rerank": {
+        "vector": 0.0,
+        "keyword": 0.0,
+        "fused_before_rerank": 0.0,
+        "final_after_rerank": 0.0
+      },
+      "configurations": {
+        "vector + keyword + rerank (current default)": 0.0,
+        "vector + keyword, no rerank": 0.0,
+        "vector only + rerank": 0.0,
+        "vector only, no rerank": 0.0,
+        "keyword only + rerank": 0.0,
+        "keyword only, no rerank": 0.0
+      },
+      "probe_4_models": {
+        "BAAI/bge-small-en-v1.5": {
+          "recall_at_k": 0.0,
+          "best_rank_of_a_relevant_passage": 7
+        },
+        "sentence-transformers/all-MiniLM-L6-v2": {
+          "recall_at_k": 0.0,
+          "best_rank_of_a_relevant_passage": 11
+        },
+        "snowflake/snowflake-arctic-embed-s": {
+          "recall_at_k": 0.0,
+          "best_rank_of_a_relevant_passage": null
+        }
+      }
+    },
+    {
+      "case": "mdm2_p53",
+      "question": "Which residues or domain of MDM2 form its interface with P53?",
+      "pmids": [
+        "30988205",
+        "29696695",
+        "19106616",
+        "33579943",
+        "32156064",
+        "35780910",
+        "27114532",
+        "10781812",
+        "30455251",
+        "17302414",
+        "21454483",
+        "29581299",
+        "22038811",
+        "34863830",
+        "39789211",
+        "32497081",
+        "29123033",
+        "35314772",
+        "17297477",
+        "32337406",
+        "30679555",
+        "33503543",
+        "40427535",
+        "42793175",
+        "16159876"
+      ],
+      "reference_spans": [
+        [
+          25,
+          104
+        ],
+        [
+          17,
+          29
+        ]
+      ],
+      "probe_1_index": {
+        "passages": 77,
+        "chars_min": 161,
+        "chars_median": 602,
+        "chars_max": 700,
+        "empty_passages": 0
+      },
+      "labels": {
+        "loose_any_number_range": 6,
+        "residue_context_only": 6,
+        "and_width_capped": 6,
+        "relevant_ids": [
+          "22038811#0",
+          "22038811#1",
+          "30679555#0",
+          "16159876#0",
+          "16159876#1",
+          "16159876#2"
+        ]
+      },
+      "probe_2_dense_top20": [
+        {
+          "rank": 1,
+          "score": 0.8541,
+          "id": "16159876#0",
+          "relevant": true,
+          "text": "Structural details on mdm2-p53 interaction. Mdm2 is a cellular antagonist of p53 that keeps a balanced cellular level of p53. The two proteins are linked by a n"
+        },
+        {
+          "rank": 2,
+          "score": 0.8443,
+          "id": "10781812#1",
+          "relevant": false,
+          "text": "e in the BOX-I domain of p53 becomes concealed when either p53 binds to DNA or when the core domain of p53 is unfolded by missense mutation. This further sugges"
+        },
+        {
+          "rank": 3,
+          "score": 0.8217,
+          "id": "30455251#1",
+          "relevant": false,
+          "text": "he mutant p53-MDM2 complex, the mutant p53 core domain binds to the MDM2 acidic domain with significantly higher avidity than wild-type p53. The mutant p53-MDM2"
+        },
+        {
+          "rank": 4,
+          "score": 0.8186,
+          "id": "17302414#0",
+          "relevant": false,
+          "text": "Binding induced folding in p53-MDM2 complex. The MDM2 N-terminal domain can bind to the transactivation domain of p53 and downregulate its ability to activate t"
+        },
+        {
+          "rank": 5,
+          "score": 0.8182,
+          "id": "10781812#0",
+          "relevant": false,
+          "text": "Mdm2 binding to a conformationally sensitive domain on p53 can be modulated by RNA. Biochemical characterisation of the interaction of mdm2 protein with p53 pro"
+        },
+        {
+          "rank": 6,
+          "score": 0.8173,
+          "id": "21454483#0",
+          "relevant": false,
+          "text": "Inhibition of p53 DNA binding function by the MDM2 protein acidic domain. MDM2 regulates p53 predominantly by promoting p53 ubiquitination. However, ubiquitinat"
+        },
+        {
+          "rank": 7,
+          "score": 0.8164,
+          "id": "35780910#1",
+          "relevant": false,
+          "text": "action between p53 and either MDM2 or MDMX involves the p53 transactivation domain (p53TD) and the N-terminal domains (NTD) of MDM2 or MDMX. Recently, the acidi"
+        },
+        {
+          "rank": 8,
+          "score": 0.8127,
+          "id": "32337406#4",
+          "relevant": false,
+          "text": "ut the binding free energy calculations and the per residue energy decomposition analyses of the interface residues of the p53-MDM2 complex. We found that the b"
+        },
+        {
+          "rank": 9,
+          "score": 0.8105,
+          "id": "35780910#0",
+          "relevant": false,
+          "text": "The MDMX acidic domain competes with the p53 transactivation domain for MDM2 N-terminal domain binding. The tumor suppressor protein p53 governs many cellular p"
+        },
+        {
+          "rank": 10,
+          "score": 0.8016,
+          "id": "21454483#1",
+          "relevant": false,
+          "text": "DNA binding. Alternate reading frame binding to the MDM2 acidic domain restores p53 wild type conformation and rescues DNA binding activity. Furthermore, histon"
+        },
+        {
+          "rank": 11,
+          "score": 0.7977,
+          "id": "30679555#0",
+          "relevant": true,
+          "text": "Kinetic and thermodynamic effects of phosphorylation on p53 binding to MDM2. p53 is frequently mutated in human cancers. Its levels are tightly regulated by the"
+        },
+        {
+          "rank": 12,
+          "score": 0.7965,
+          "id": "30455251#0",
+          "relevant": false,
+          "text": "Mutant p53 Sequestration of the MDM2 Acidic Domain Inhibits E3 Ligase Activity. Missense p53 mutants often accumulate in tumors and drive progression through ga"
+        },
+        {
+          "rank": 13,
+          "score": 0.7961,
+          "id": "16159876#2",
+          "relevant": true,
+          "text": "show that the two nascent turn motifs in p53 TAD, turn I (residues 40-45) and turn II (residues 49-54), are also capable of binding to mdm2. In particular, the "
+        },
+        {
+          "rank": 14,
+          "score": 0.7961,
+          "id": "32497081#1",
+          "relevant": false,
+          "text": "reby reviving the p53 tumor suppressor capability. S100A1 has been revealed to associate with the N-terminal domain of MDM2 and p53 protein. We utilized NMR spe"
+        },
+        {
+          "rank": 15,
+          "score": 0.7955,
+          "id": "32337406#3",
+          "relevant": false,
+          "text": "lecular dynamics simulation to identify the interface surface area, interacting residues at the interface, and the stability of the complex. The simulation resu"
+        },
+        {
+          "rank": 16,
+          "score": 0.7939,
+          "id": "16159876#1",
+          "relevant": true,
+          "text": "f mdm2 (Kussie, P. H., Gorina, S., Marechal, V., Elenbaas, B., Moreau, J., Levine, A. J., and Pavletich, N. P. (1996) Science 274, 948-953). In a previous repor"
+        },
+        {
+          "rank": 17,
+          "score": 0.7922,
+          "id": "29123033#0",
+          "relevant": false,
+          "text": "Inactivation of the MDM2 RING domain enhances p53 transcriptional activity in mice. The MDM2 RING domain harbors E3 ubiquitin ligase activity critical for regul"
+        },
+        {
+          "rank": 18,
+          "score": 0.7903,
+          "id": "19106616#1",
+          "relevant": false,
+          "text": "binding the p53 mRNA and, interestingly, this interaction also suppresses Mdm2's capacity to promote p53 polyubiquitination and degradation. Another interesting"
+        },
+        {
+          "rank": 19,
+          "score": 0.79,
+          "id": "29581299#0",
+          "relevant": false,
+          "text": "MDMX acidic domain inhibits p53 DNA binding in vivo and regulates tumorigenesis. The MDM2 homolog MDMX oncoprotein is indispensable for inhibition of p53 during"
+        },
+        {
+          "rank": 20,
+          "score": 0.7873,
+          "id": "32337406#5",
+          "relevant": false,
+          "text": "]. The total binding energy obtained using the MM/PBSA method was noticed to be closer to the experimental values (-6.4 to -9.0 kcal mol-1). The p53-MDM2 comple"
+        }
+      ],
+      "probe_3_symmetry": {
+        "model": "BAAI/bge-small-en-v1.5",
+        "dim_document": 384,
+        "dim_query": 384,
+        "document_vector_norm": 1.0,
+        "query_vector_norm": 1.0,
+        "metric": "faiss.IndexFlatIP over L2-normalised vectors, i.e. cosine",
+        "faiss_top1_score": 0.854084,
+        "same_score_computed_by_hand": 0.732058,
+        "dot_product_query_vs_first_passage": 0.732058,
+        "cosine_between_prefixed_and_bare_query": 0.973254,
+        "query_prefix_applied": "Represent this sentence for searching relevant passages: "
+      },
+      "probe_5_rerank": {
+        "before": [
+          {
+            "id": "10781812#1",
+            "relevant": false,
+            "text": "e in the BOX-I domain of p53 becomes concealed when either p53 binds to DNA or when the core domain of p53 is unfolded b"
+          },
+          {
+            "id": "16159876#0",
+            "relevant": true,
+            "text": "Structural details on mdm2-p53 interaction. Mdm2 is a cellular antagonist of p53 that keeps a balanced cellular level of"
+          },
+          {
+            "id": "10781812#0",
+            "relevant": false,
+            "text": "Mdm2 binding to a conformationally sensitive domain on p53 can be modulated by RNA. Biochemical characterisation of the "
+          },
+          {
+            "id": "35780910#1",
+            "relevant": false,
+            "text": "action between p53 and either MDM2 or MDMX involves the p53 transactivation domain (p53TD) and the N-terminal domains (N"
+          },
+          {
+            "id": "32337406#3",
+            "relevant": false,
+            "text": "lecular dynamics simulation to identify the interface surface area, interacting residues at the interface, and the stabi"
+          }
+        ],
+        "after": [
+          {
+            "id": "16159876#0",
+            "relevant": true,
+            "text": "Structural details on mdm2-p53 interaction. Mdm2 is a cellular antagonist of p53 that keeps a balanced cellular level of"
+          },
+          {
+            "id": "30679555#0",
+            "relevant": true,
+            "text": "Kinetic and thermodynamic effects of phosphorylation on p53 binding to MDM2. p53 is frequently mutated in human cancers."
+          },
+          {
+            "id": "32497081#1",
+            "relevant": false,
+            "text": "reby reviving the p53 tumor suppressor capability. S100A1 has been revealed to associate with the N-terminal domain of M"
+          },
+          {
+            "id": "32337406#3",
+            "relevant": false,
+            "text": "lecular dynamics simulation to identify the interface surface area, interacting residues at the interface, and the stabi"
+          },
+          {
+            "id": "35780910#1",
+            "relevant": false,
+            "text": "action between p53 and either MDM2 or MDMX involves the p53 transactivation domain (p53TD) and the N-terminal domains (N"
+          }
+        ],
+        "promoted": [
+          "30679555#0",
+          "32497081#1"
+        ],
+        "dropped": [
+          "10781812#1",
+          "10781812#0"
+        ],
+        "changed": true
+      },
+      "recall_with_query_prefix": {
+        "vector": 0.16666666666666666,
+        "keyword": 0.16666666666666666,
+        "fused_before_rerank": 0.16666666666666666,
+        "final_after_rerank": 0.3333333333333333
+      },
+      "recall_without_query_prefix": {
+        "vector": 0.16666666666666666,
+        "keyword": 0.16666666666666666,
+        "fused_before_rerank": 0.16666666666666666,
+        "final_after_rerank": 0.3333333333333333
+      },
+      "recall_without_rerank": {
+        "vector": 0.16666666666666666,
+        "keyword": 0.16666666666666666,
+        "fused_before_rerank": 0.16666666666666666,
+        "final_after_rerank": 0.16666666666666666
+      },
+      "configurations": {
+        "vector + keyword + rerank (current default)": 0.3333333333333333,
+        "vector + keyword, no rerank": 0.16666666666666666,
+        "vector only + rerank": 0.3333333333333333,
+        "vector only, no rerank": 0.16666666666666666,
+        "keyword only + rerank": 0.3333333333333333,
+        "keyword only, no rerank": 0.16666666666666666
+      },
+      "probe_4_models": {
+        "BAAI/bge-small-en-v1.5": {
+          "recall_at_k": 0.16666666666666666,
+          "best_rank_of_a_relevant_passage": 1
+        },
+        "sentence-transformers/all-MiniLM-L6-v2": {
+          "recall_at_k": 0.3333333333333333,
+          "best_rank_of_a_relevant_passage": 1
+        },
+        "snowflake/snowflake-arctic-embed-s": {
+          "recall_at_k": 0.0,
+          "best_rank_of_a_relevant_passage": 9
+        }
+      }
+    },
+    {
+      "case": "pcna_cdn1a",
+      "question": "Which residues or domain of PCNA form its interface with CDN1A?",
+      "pmids": [
+        "39988732",
+        "40392971",
+        "41105927",
+        "11302688",
+        "11595739",
+        "24200966",
+        "9305916",
+        "10408173",
+        "10973963",
+        "27740454",
+        "11961668",
+        "10529385",
+        "19321391",
+        "7615495",
+        "9178907",
+        "15681588",
+        "9545252",
+        "9734782",
+        "8876181",
+        "15840769",
+        "9371766",
+        "8637717",
+        "7784076",
+        "10082561",
+        "8649992"
+      ],
+      "reference_spans": [
+        [
+          27,
+          255
+        ],
+        [
+          143,
+          160
+        ]
+      ],
+      "probe_1_index": {
+        "passages": 89,
+        "chars_min": 255,
+        "chars_median": 580,
+        "chars_max": 700,
+        "empty_passages": 0
+      },
+      "labels": {
+        "loose_any_number_range": 6,
+        "residue_context_only": 6,
+        "and_width_capped": 6,
+        "relevant_ids": [
+          "10973963#1",
+          "7615495#1",
+          "7615495#2",
+          "8637717#1",
+          "8637717#2",
+          "8637717#3"
+        ]
+      },
+      "probe_2_dense_top20": [
+        {
+          "rank": 1,
+          "score": 0.8251,
+          "id": "7784076#1",
+          "relevant": false,
+          "text": "cyclins A and D1, purified proliferating cell nuclear antigen (PCNA) and a set of human p21Cip1 mutants fused to glutathione S-transferase. Independent domains "
+        },
+        {
+          "rank": 2,
+          "score": 0.8071,
+          "id": "8637717#3",
+          "relevant": true,
+          "text": "spanning amino acids 139-164 was found to bind PCNA in a filter binding assay and this peptide suppressed recombinant p21-PCNA interaction. Conformational analy"
+        },
+        {
+          "rank": 3,
+          "score": 0.8037,
+          "id": "40392971#0",
+          "relevant": false,
+          "text": "Extreme multivalency and a composite short linear motif facilitate PCNA-binding, localisation and abundance of p21 (CDKN1A). Cyclin-dependent kinase inhibitor 1"
+        },
+        {
+          "rank": 4,
+          "score": 0.7977,
+          "id": "8637717#4",
+          "relevant": false,
+          "text": "cyclin E/Cdk2 and PCNA interaction. Our results also suggest that a potential p21 dimerization domain may lie in the amino-terminus of p21. Continued exploratio"
+        },
+        {
+          "rank": 5,
+          "score": 0.7908,
+          "id": "15681588#1",
+          "relevant": false,
+          "text": "A replication. We present the x-ray crystal structure of PCNA complexed with a 16-mer peptide related to p21 that binds with a Kd of 100 nM. Two additional crys"
+        },
+        {
+          "rank": 6,
+          "score": 0.7862,
+          "id": "8637717#0",
+          "relevant": false,
+          "text": "Characterization of p21Cip1/Waf1 peptide domains required for cyclin E/Cdk2 and PCNA interaction. The cyclin-dependent kinase inhibitor p21Cip1/Waf1 is responsi"
+        },
+        {
+          "rank": 7,
+          "score": 0.7735,
+          "id": "8649992#1",
+          "relevant": false,
+          "text": "is peptide can inhibit DNA replication in vitro and microinjection of a GST fusion protein containing this domain inhibited S phase in vivo. Despite its high af"
+        },
+        {
+          "rank": 8,
+          "score": 0.7734,
+          "id": "9545252#1",
+          "relevant": false,
+          "text": "e the sites and functions of some of these interactions, we constructed four mutants of human PCNA and analysed them in a variety of assays. By targeting loops "
+        },
+        {
+          "rank": 9,
+          "score": 0.7717,
+          "id": "9734782#1",
+          "relevant": false,
+          "text": "op-region mutants in which human PCNA sequences were substituted with the corresponding Saccharomyces cerevisiae PCNA regions were prepared. Analysis of their f"
+        },
+        {
+          "rank": 10,
+          "score": 0.7701,
+          "id": "11595739#1",
+          "relevant": false,
+          "text": "of PCNA, a region previously shown to be important for DNA polymerase delta activity and for binding of the cell cycle inhibitor p21(Cip1). In accordance with t"
+        },
+        {
+          "rank": 11,
+          "score": 0.7696,
+          "id": "15681588#0",
+          "relevant": false,
+          "text": "Structural and biochemical studies of human proliferating cell nuclear antigen complexes provide a rationale for cyclin association and inhibitor design. The in"
+        },
+        {
+          "rank": 12,
+          "score": 0.7656,
+          "id": "7615495#1",
+          "relevant": true,
+          "text": "ating cell nuclear antigen (PCNA), an auxiliary protein for DNA polymerase delta, and inhibited DNA replication but not DNA repair in vitro. To better understan"
+        },
+        {
+          "rank": 13,
+          "score": 0.7586,
+          "id": "9178907#2",
+          "relevant": false,
+          "text": "g, which contains an 8 amino acid conserved PCNA-binding motif. This motif shares critical residues with the PCNA-binding region of p21Cip1. A PCNA binding pept"
+        },
+        {
+          "rank": 14,
+          "score": 0.758,
+          "id": "11595739#0",
+          "relevant": false,
+          "text": "Mediation of proliferating cell nuclear antigen (PCNA)-dependent DNA replication through a conserved p21(Cip1)-like PCNA-binding motif present in the third subu"
+        },
+        {
+          "rank": 15,
+          "score": 0.7566,
+          "id": "15681588#2",
+          "relevant": false,
+          "text": "ing experiments described here, we show that a 20-mer sequence from p21 can be associated simultaneously with PCNA and CDK/cyclin complexes. A structural model "
+        },
+        {
+          "rank": 16,
+          "score": 0.7561,
+          "id": "7615495#2",
+          "relevant": true,
+          "text": "that deletion of either amino acids 142-147 or 149-154 resulted in loss of ability to bind a glutathione S-transferase-PCNA fusion protein. Site-directed mutage"
+        },
+        {
+          "rank": 17,
+          "score": 0.7459,
+          "id": "9371766#1",
+          "relevant": false,
+          "text": "hromatography resulted in the specific retention of a replication protein, proliferating cell nuclear antigen (PCNA), by the affinity resin. Subsequent experime"
+        },
+        {
+          "rank": 18,
+          "score": 0.7442,
+          "id": "9734782#0",
+          "relevant": false,
+          "text": "Functional sites of human PCNA which interact with p21 (Cip1/Waf1), DNA polymerase delta and replication factor C. PCNA, an eukaryotic DNA sliding clamp interac"
+        },
+        {
+          "rank": 19,
+          "score": 0.7434,
+          "id": "9734782#2",
+          "relevant": false,
+          "text": "of the mutant forms, found to be located within a distinct structure of the PCNA monomer, overlap with RFC- and pol delta-interaction sites. Competition between"
+        },
+        {
+          "rank": 20,
+          "score": 0.7432,
+          "id": "40392971#1",
+          "relevant": false,
+          "text": "d flanking regions of the SLiM, but the molecular details of their interaction as well as their roles for other p21 functions are not known. Using biophysics to"
+        }
+      ],
+      "probe_3_symmetry": {
+        "model": "BAAI/bge-small-en-v1.5",
+        "dim_document": 384,
+        "dim_query": 384,
+        "document_vector_norm": 1.0,
+        "query_vector_norm": 1.0,
+        "metric": "faiss.IndexFlatIP over L2-normalised vectors, i.e. cosine",
+        "faiss_top1_score": 0.82515,
+        "same_score_computed_by_hand": 0.613755,
+        "dot_product_query_vs_first_passage": 0.613755,
+        "cosine_between_prefixed_and_bare_query": 0.974838,
+        "query_prefix_applied": "Represent this sentence for searching relevant passages: "
+      },
+      "probe_5_rerank": {
+        "before": [
+          {
+            "id": "7784076#1",
+            "relevant": false,
+            "text": "cyclins A and D1, purified proliferating cell nuclear antigen (PCNA) and a set of human p21Cip1 mutants fused to glutath"
+          },
+          {
+            "id": "8649992#1",
+            "relevant": false,
+            "text": "is peptide can inhibit DNA replication in vitro and microinjection of a GST fusion protein containing this domain inhibi"
+          },
+          {
+            "id": "9178907#2",
+            "relevant": false,
+            "text": "g, which contains an 8 amino acid conserved PCNA-binding motif. This motif shares critical residues with the PCNA-bindin"
+          },
+          {
+            "id": "9545252#1",
+            "relevant": false,
+            "text": "e the sites and functions of some of these interactions, we constructed four mutants of human PCNA and analysed them in "
+          },
+          {
+            "id": "9734782#2",
+            "relevant": false,
+            "text": "of the mutant forms, found to be located within a distinct structure of the PCNA monomer, overlap with RFC- and pol delt"
+          }
+        ],
+        "after": [
+          {
+            "id": "7784076#1",
+            "relevant": false,
+            "text": "cyclins A and D1, purified proliferating cell nuclear antigen (PCNA) and a set of human p21Cip1 mutants fused to glutath"
+          },
+          {
+            "id": "8637717#4",
+            "relevant": false,
+            "text": "cyclin E/Cdk2 and PCNA interaction. Our results also suggest that a potential p21 dimerization domain may lie in the ami"
+          },
+          {
+            "id": "9305916#1",
+            "relevant": false,
+            "text": "direct physical interaction of PCNA with xeroderma pigmentosum (XP) G, a structure-specific repair endonuclease that is "
+          },
+          {
+            "id": "40392971#0",
+            "relevant": false,
+            "text": "Extreme multivalency and a composite short linear motif facilitate PCNA-binding, localisation and abundance of p21 (CDKN"
+          },
+          {
+            "id": "8637717#3",
+            "relevant": true,
+            "text": "spanning amino acids 139-164 was found to bind PCNA in a filter binding assay and this peptide suppressed recombinant p2"
+          }
+        ],
+        "promoted": [
+          "8637717#4",
+          "9305916#1",
+          "40392971#0",
+          "8637717#3"
+        ],
+        "dropped": [
+          "8649992#1",
+          "9178907#2",
+          "9545252#1",
+          "9734782#2"
+        ],
+        "changed": true
+      },
+      "recall_with_query_prefix": {
+        "vector": 0.16666666666666666,
+        "keyword": 0.0,
+        "fused_before_rerank": 0.0,
+        "final_after_rerank": 0.16666666666666666
+      },
+      "recall_without_query_prefix": {
+        "vector": 0.16666666666666666,
+        "keyword": 0.0,
+        "fused_before_rerank": 0.0,
+        "final_after_rerank": 0.16666666666666666
+      },
+      "recall_without_rerank": {
+        "vector": 0.16666666666666666,
+        "keyword": 0.0,
+        "fused_before_rerank": 0.0,
+        "final_after_rerank": 0.0
+      },
+      "configurations": {
+        "vector + keyword + rerank (current default)": 0.16666666666666666,
+        "vector + keyword, no rerank": 0.0,
+        "vector only + rerank": 0.16666666666666666,
+        "vector only, no rerank": 0.16666666666666666,
+        "keyword only + rerank": 0.0,
+        "keyword only, no rerank": 0.0
+      },
+      "probe_4_models": {
+        "BAAI/bge-small-en-v1.5": {
+          "recall_at_k": 0.16666666666666666,
+          "best_rank_of_a_relevant_passage": 2
+        },
+        "sentence-transformers/all-MiniLM-L6-v2": {
+          "recall_at_k": 0.16666666666666666,
+          "best_rank_of_a_relevant_passage": 1
+        },
+        "snowflake/snowflake-arctic-embed-s": {
+          "recall_at_k": 0.0,
+          "best_rank_of_a_relevant_passage": 6
+        }
+      }
+    },
+    {
+      "case": "rash_raf1",
+      "question": "Which residues or domain of RASH form its interface with RAF1?",
+      "pmids": [
+        "35522713",
+        "39894825",
+        "11179219",
+        "15710605",
+        "12704243",
+        "34757127",
+        "18952605",
+        "23995386",
+        "28177880",
+        "10234739",
+        "23967305",
+        "9636675",
+        "11042683",
+        "8530446",
+        "31606273",
+        "11313946",
+        "7809086",
+        "7852367",
+        "8011639",
+        "8626511",
+        "20395419",
+        "8144497",
+        "15211515",
+        "16569214",
+        "9001246"
+      ],
+      "reference_spans": [
+        [
+          21,
+          56
+        ],
+        [
+          57,
+          90
+        ]
+      ],
+      "probe_1_index": {
+        "passages": 78,
+        "chars_min": 234,
+        "chars_median": 598,
+        "chars_max": 697,
+        "empty_passages": 0
+      },
+      "labels": {
+        "loose_any_number_range": 8,
+        "residue_context_only": 7,
+        "and_width_capped": 2,
+        "relevant_ids": [
+          "9636675#0",
+          "8530446#0"
+        ]
+      },
+      "probe_2_dense_top20": [
+        {
+          "rank": 1,
+          "score": 0.7768,
+          "id": "8011639#0",
+          "relevant": false,
+          "text": "Chemical shift assignments and folding topology of the Ras-binding domain of human Raf-1 as determined by heteronuclear three-dimensional NMR spectroscopy. Raf-"
+        },
+        {
+          "rank": 2,
+          "score": 0.7675,
+          "id": "8144497#2",
+          "relevant": false,
+          "text": "1-130 of raf-1) was about 10-fold weaker, inferring that a 17-amino acid sequence represents a critical binding determinant in intact raf-1. These residues are "
+        },
+        {
+          "rank": 3,
+          "score": 0.7597,
+          "id": "8530446#0",
+          "relevant": true,
+          "text": "Cysteine-rich region of Raf-1 interacts with activator domain of post-translationally modified Ha-Ras. The interaction between \"switch I/effector domain\" of Ha-"
+        },
+        {
+          "rank": 4,
+          "score": 0.7563,
+          "id": "15211515#4",
+          "relevant": false,
+          "text": "le implications of the change of flexibility of the Ras-binding domain of Raf on the activation of Raf upon complex formation are discussed. Finally, the sensit"
+        },
+        {
+          "rank": 5,
+          "score": 0.7517,
+          "id": "7852367#0",
+          "relevant": false,
+          "text": "Quantitative analysis of the complex between p21ras and the Ras-binding domain of the human Raf-1 protein kinase. The Ras-binding domain (RBD) of human Raf-1 wa"
+        },
+        {
+          "rank": 6,
+          "score": 0.7448,
+          "id": "8144497#0",
+          "relevant": false,
+          "text": "The cysteine-rich region of raf-1 kinase contains zinc, translocates to liposomes, and is adjacent to a segment that binds GTP-ras. Different domains of the ser"
+        },
+        {
+          "rank": 7,
+          "score": 0.7339,
+          "id": "34757127#3",
+          "relevant": false,
+          "text": "C-Raf. We reveal that the interaction between the phosphorylated GPCR C terminus and βarr1 is necessary and sufficient for C-Raf activation. Interestingly, the "
+        },
+        {
+          "rank": 8,
+          "score": 0.7329,
+          "id": "15710605#0",
+          "relevant": false,
+          "text": "B-Raf and Raf-1 are regulated by distinct autoregulatory mechanisms. B-Raf is a key regulator of the ERK pathway and is mutationally activated in two-thirds of "
+        },
+        {
+          "rank": 9,
+          "score": 0.7305,
+          "id": "8530446#1",
+          "relevant": false,
+          "text": "that Raf-1 CRR interacts directly with Ha-Ras independently of RBD and that participation of CRR is necessary for efficient Ras-Raf binding. Furthermore, Ha-Ras"
+        },
+        {
+          "rank": 10,
+          "score": 0.7275,
+          "id": "8144497#1",
+          "relevant": false,
+          "text": "in kinase C. GST-fusion proteins, containing the cysteine-rich domain of raf-1, bound to liposomes in a phosphatidylserine-dependent manner. In contrast to prot"
+        },
+        {
+          "rank": 11,
+          "score": 0.7252,
+          "id": "31606273#0",
+          "relevant": false,
+          "text": "Distinct Binding Preferences between Ras and Raf Family Members and the Impact on Oncogenic Ras Signaling. The Ras GTPases are frequently mutated in human cance"
+        },
+        {
+          "rank": 12,
+          "score": 0.723,
+          "id": "9001246#1",
+          "relevant": false,
+          "text": "ever, the interaction of Rheb with Raf-1 is potentiated by growth factors in combination with agents that increase cyclic AMP (cAMP) levels. Protein kinase A-de"
+        },
+        {
+          "rank": 13,
+          "score": 0.7206,
+          "id": "8530446#2",
+          "relevant": false,
+          "text": "Raf-1. Ha-Ras without post-translational modifications, which lacks the ability to activate Raf-1, selectively lost the ability to bind CRR. These results sugge"
+        },
+        {
+          "rank": 14,
+          "score": 0.7158,
+          "id": "15211515#0",
+          "relevant": false,
+          "text": "Change in protein flexibility upon complex formation: analysis of Ras-Raf using molecular dynamics and a molecular framework approach. Changes in flexibility up"
+        },
+        {
+          "rank": 15,
+          "score": 0.7137,
+          "id": "15710605#2",
+          "relevant": false,
+          "text": "n for the catalytic domain and increased autoinhibition. Similarly, expression of constitutively active PAK1 also decreased auto-inhibition. B-Raf autoinhibitio"
+        },
+        {
+          "rank": 16,
+          "score": 0.709,
+          "id": "15211515#3",
+          "relevant": false,
+          "text": "tions in the bound state compared to the unbound state. Similarly, FIRST assigns the beta-sheet to the largest rigid cluster of the complex. Interestingly, FIRS"
+        },
+        {
+          "rank": 17,
+          "score": 0.7075,
+          "id": "11179219#1",
+          "relevant": false,
+          "text": "anner, comparable with the Ras-binding domain of Raf-1; however, the RA1 domain binds H-Ras with a low affinity in a GTP-independent manner. While G(alpha)q, Gb"
+        },
+        {
+          "rank": 18,
+          "score": 0.7072,
+          "id": "9636675#0",
+          "relevant": true,
+          "text": "In vitro inhibition of Ras-Raf association by short peptides. Seven amino acid peptides were tested as in vitro inhibitors of oncogenic Ras-Raf association. The"
+        },
+        {
+          "rank": 19,
+          "score": 0.7054,
+          "id": "15710605#3",
+          "relevant": false,
+          "text": "n V599E. However, these substitutions did not affect the ability of the regulatory domain to co-immunoprecipitate with the catalytic domain. These data demonstr"
+        },
+        {
+          "rank": 20,
+          "score": 0.704,
+          "id": "18952605#1",
+          "relevant": false,
+          "text": "idate to synthetic peptides derived from the sequences of the binding domains of Raf-1 and KSR was demonstrated by spectroscopic techniques. The specificity of "
+        }
+      ],
+      "probe_3_symmetry": {
+        "model": "BAAI/bge-small-en-v1.5",
+        "dim_document": 384,
+        "dim_query": 384,
+        "document_vector_norm": 1.0,
+        "query_vector_norm": 1.0,
+        "metric": "faiss.IndexFlatIP over L2-normalised vectors, i.e. cosine",
+        "faiss_top1_score": 0.776795,
+        "same_score_computed_by_hand": 0.661465,
+        "dot_product_query_vs_first_passage": 0.661465,
+        "cosine_between_prefixed_and_bare_query": 0.97343,
+        "query_prefix_applied": "Represent this sentence for searching relevant passages: "
+      },
+      "probe_5_rerank": {
+        "before": [
+          {
+            "id": "7852367#0",
+            "relevant": false,
+            "text": "Quantitative analysis of the complex between p21ras and the Ras-binding domain of the human Raf-1 protein kinase. The Ra"
+          },
+          {
+            "id": "8144497#2",
+            "relevant": false,
+            "text": "1-130 of raf-1) was about 10-fold weaker, inferring that a 17-amino acid sequence represents a critical binding determin"
+          },
+          {
+            "id": "8011639#0",
+            "relevant": false,
+            "text": "Chemical shift assignments and folding topology of the Ras-binding domain of human Raf-1 as determined by heteronuclear "
+          },
+          {
+            "id": "8144497#1",
+            "relevant": false,
+            "text": "in kinase C. GST-fusion proteins, containing the cysteine-rich domain of raf-1, bound to liposomes in a phosphatidylseri"
+          },
+          {
+            "id": "8530446#1",
+            "relevant": false,
+            "text": "that Raf-1 CRR interacts directly with Ha-Ras independently of RBD and that participation of CRR is necessary for effici"
+          }
+        ],
+        "after": [
+          {
+            "id": "8011639#0",
+            "relevant": false,
+            "text": "Chemical shift assignments and folding topology of the Ras-binding domain of human Raf-1 as determined by heteronuclear "
+          },
+          {
+            "id": "8144497#2",
+            "relevant": false,
+            "text": "1-130 of raf-1) was about 10-fold weaker, inferring that a 17-amino acid sequence represents a critical binding determin"
+          },
+          {
+            "id": "8530446#0",
+            "relevant": true,
+            "text": "Cysteine-rich region of Raf-1 interacts with activator domain of post-translationally modified Ha-Ras. The interaction b"
+          },
+          {
+            "id": "8144497#1",
+            "relevant": false,
+            "text": "in kinase C. GST-fusion proteins, containing the cysteine-rich domain of raf-1, bound to liposomes in a phosphatidylseri"
+          },
+          {
+            "id": "7852367#0",
+            "relevant": false,
+            "text": "Quantitative analysis of the complex between p21ras and the Ras-binding domain of the human Raf-1 protein kinase. The Ra"
+          }
+        ],
+        "promoted": [
+          "8530446#0"
+        ],
+        "dropped": [
+          "8530446#1"
+        ],
+        "changed": true
+      },
+      "recall_with_query_prefix": {
+        "vector": 0.5,
+        "keyword": 0.0,
+        "fused_before_rerank": 0.0,
+        "final_after_rerank": 0.5
+      },
+      "recall_without_query_prefix": {
+        "vector": 0.5,
+        "keyword": 0.0,
+        "fused_before_rerank": 0.0,
+        "final_after_rerank": 0.5
+      },
+      "recall_without_rerank": {
+        "vector": 0.5,
+        "keyword": 0.0,
+        "fused_before_rerank": 0.0,
+        "final_after_rerank": 0.0
+      },
+      "configurations": {
+        "vector + keyword + rerank (current default)": 0.5,
+        "vector + keyword, no rerank": 0.0,
+        "vector only + rerank": 0.5,
+        "vector only, no rerank": 0.5,
+        "keyword only + rerank": 0.5,
+        "keyword only, no rerank": 0.0
+      },
+      "probe_4_models": {
+        "BAAI/bge-small-en-v1.5": {
+          "recall_at_k": 0.5,
+          "best_rank_of_a_relevant_passage": 3
+        },
+        "sentence-transformers/all-MiniLM-L6-v2": {
+          "recall_at_k": 0.5,
+          "best_rank_of_a_relevant_passage": 4
+        },
+        "snowflake/snowflake-arctic-embed-s": {
+          "recall_at_k": 0.0,
+          "best_rank_of_a_relevant_passage": null
+        }
+      }
+    }
+  ],
+  "label_audit": [
+    {
+      "case": "cdk2_ccna2",
+      "passage": "15649889#1",
+      "kept_by_the_fixed_rule": true,
+      "ranges_without_residue_context": [],
+      "residue_ranges": [
+        [
+          285,
+          306
+        ]
+      ],
+      "text": "the molecular mechanism of CDK2-cyclin A activation were potential targets for the design of specific inhibitors of cell cycle progression. To this aim, we have designed and characterized a small pept"
+    },
+    {
+      "case": "mdm2_p53",
+      "passage": "22038811#0",
+      "kept_by_the_fixed_rule": true,
+      "ranges_without_residue_context": [],
+      "residue_ranges": [
+        [
+          11,
+          18
+        ],
+        [
+          50,
+          77
+        ]
+      ],
+      "text": "Modelling the interaction between the p53 DNA-binding domain and the p28 peptide fragment of Azurin. Recent experimental data reveal that the peptide fragment of Azurin called p28, constituted by the "
+    },
+    {
+      "case": "mdm2_p53",
+      "passage": "22038811#1",
+      "kept_by_the_fixed_rule": true,
+      "ranges_without_residue_context": [],
+      "residue_ranges": [
+        [
+          11,
+          18
+        ]
+      ],
+      "text": "n p53 down-regulator, with its anticancer potentiality being probably connected with the binding of its amino acid residues 11 to 18 to p53. However, the p28 mode of action has not been completely elu"
+    },
+    {
+      "case": "mdm2_p53",
+      "passage": "30679555#0",
+      "kept_by_the_fixed_rule": true,
+      "ranges_without_residue_context": [],
+      "residue_ranges": [
+        [
+          15,
+          29
+        ]
+      ],
+      "text": "Kinetic and thermodynamic effects of phosphorylation on p53 binding to MDM2. p53 is frequently mutated in human cancers. Its levels are tightly regulated by the E3 ubiquitin ligase MDM2. The complex b"
+    },
+    {
+      "case": "mdm2_p53",
+      "passage": "16159876#0",
+      "kept_by_the_fixed_rule": true,
+      "ranges_without_residue_context": [
+        [
+          948,
+          953
+        ]
+      ],
+      "residue_ranges": [
+        [
+          18,
+          26
+        ]
+      ],
+      "text": "Structural details on mdm2-p53 interaction. Mdm2 is a cellular antagonist of p53 that keeps a balanced cellular level of p53. The two proteins are linked by a negative regulatory feedback loop and phy"
+    },
+    {
+      "case": "mdm2_p53",
+      "passage": "16159876#1",
+      "kept_by_the_fixed_rule": true,
+      "ranges_without_residue_context": [
+        [
+          948,
+          953
+        ]
+      ],
+      "residue_ranges": [
+        [
+          40,
+          45
+        ],
+        [
+          49,
+          54
+        ]
+      ],
+      "text": "f mdm2 (Kussie, P. H., Gorina, S., Marechal, V., Elenbaas, B., Moreau, J., Levine, A. J., and Pavletich, N. P. (1996) Science 274, 948-953). In a previous report we demonstrated that p53 TAD in the md"
+    },
+    {
+      "case": "mdm2_p53",
+      "passage": "16159876#2",
+      "kept_by_the_fixed_rule": true,
+      "ranges_without_residue_context": [],
+      "residue_ranges": [
+        [
+          40,
+          45
+        ],
+        [
+          49,
+          54
+        ]
+      ],
+      "text": "show that the two nascent turn motifs in p53 TAD, turn I (residues 40-45) and turn II (residues 49-54), are also capable of binding to mdm2. In particular, the turn II motif has a higher mdm2 binding "
+    },
+    {
+      "case": "pcna_cdn1a",
+      "passage": "10973963#1",
+      "kept_by_the_fixed_rule": true,
+      "ranges_without_residue_context": [],
+      "residue_ranges": [
+        [
+          50,
+          76
+        ]
+      ],
+      "text": "kinase inhibitor p21(waf1). The ability of GADD45 to induce a G(2)/M arrest may be caused in part by the inhibition of Cdc2 kinase activity. Here, we report the identification of a region of GADD45 th"
+    },
+    {
+      "case": "pcna_cdn1a",
+      "passage": "7615495#1",
+      "kept_by_the_fixed_rule": true,
+      "ranges_without_residue_context": [
+        [
+          149,
+          154
+        ]
+      ],
+      "residue_ranges": [
+        [
+          142,
+          147
+        ]
+      ],
+      "text": "ating cell nuclear antigen (PCNA), an auxiliary protein for DNA polymerase delta, and inhibited DNA replication but not DNA repair in vitro. To better understand the function of this interaction in vi"
+    },
+    {
+      "case": "pcna_cdn1a",
+      "passage": "7615495#2",
+      "kept_by_the_fixed_rule": true,
+      "ranges_without_residue_context": [
+        [
+          149,
+          154
+        ]
+      ],
+      "residue_ranges": [
+        [
+          142,
+          147
+        ]
+      ],
+      "text": "that deletion of either amino acids 142-147 or 149-154 resulted in loss of ability to bind a glutathione S-transferase-PCNA fusion protein. Site-directed mutagenesis in this region led to the identifi"
+    },
+    {
+      "case": "pcna_cdn1a",
+      "passage": "8637717#1",
+      "kept_by_the_fixed_rule": true,
+      "ranges_without_residue_context": [],
+      "residue_ranges": [
+        [
+          15,
+          20
+        ],
+        [
+          15,
+          40
+        ],
+        [
+          58,
+          77
+        ]
+      ],
+      "text": "ing the entire p21 sequence and used them in in vitro assays with cyclin E/Cdk2-immune complexes and with recombinant p21 and PCNA proteins. One amino-terminal p21 peptide spanning amino acids 15-40, "
+    },
+    {
+      "case": "pcna_cdn1a",
+      "passage": "8637717#2",
+      "kept_by_the_fixed_rule": true,
+      "ranges_without_residue_context": [],
+      "residue_ranges": [
+        [
+          21,
+          45
+        ],
+        [
+          58,
+          77
+        ],
+        [
+          139,
+          164
+        ]
+      ],
+      "text": "eptide (amino acids 58-77) also antagonized p21-activity, but this peptide did not affect the ability of p21 to interact with cyclin E/Cdk2. A region of p21 larger than 26 amino acids is presumably re"
+    },
+    {
+      "case": "pcna_cdn1a",
+      "passage": "8637717#3",
+      "kept_by_the_fixed_rule": true,
+      "ranges_without_residue_context": [],
+      "residue_ranges": [
+        [
+          21,
+          45
+        ],
+        [
+          139,
+          164
+        ]
+      ],
+      "text": "spanning amino acids 139-164 was found to bind PCNA in a filter binding assay and this peptide suppressed recombinant p21-PCNA interaction. Conformational analysis revealed that peptides spanning amin"
+    },
+    {
+      "case": "rash_raf1",
+      "passage": "9636675#0",
+      "kept_by_the_fixed_rule": true,
+      "ranges_without_residue_context": [
+        [
+          40,
+          45
+        ]
+      ],
+      "residue_ranges": [
+        [
+          25,
+          51
+        ],
+        [
+          32,
+          37
+        ],
+        [
+          64,
+          105
+        ]
+      ],
+      "text": "In vitro inhibition of Ras-Raf association by short peptides. Seven amino acid peptides were tested as in vitro inhibitors of oncogenic Ras-Raf association. The sequences of these peptides were derive"
+    },
+    {
+      "case": "rash_raf1",
+      "passage": "9636675#1",
+      "kept_by_the_fixed_rule": false,
+      "ranges_without_residue_context": [
+        [
+          40,
+          45
+        ],
+        [
+          95,
+          101
+        ]
+      ],
+      "residue_ranges": [],
+      "text": "40 to 45. Of the Raf-1 peptides tested, only the 94-ECCAVFR-100 and 95-CCAVFRL-101 peptides were significant inhibitors of Ras-Raf binding. The 95-101 Raf peptide had an IC50 value of 7 microM and als"
+    },
+    {
+      "case": "rash_raf1",
+      "passage": "8530446#0",
+      "kept_by_the_fixed_rule": true,
+      "ranges_without_residue_context": [
+        [
+          40,
+          49
+        ]
+      ],
+      "residue_ranges": [
+        [
+          26,
+          28
+        ],
+        [
+          51,
+          131
+        ],
+        [
+          152,
+          184
+        ]
+      ],
+      "text": "Cysteine-rich region of Raf-1 interacts with activator domain of post-translationally modified Ha-Ras. The interaction between \"switch I/effector domain\" of Ha-Ras and the Ras-binding domain (RBD, ami"
+    },
+    {
+      "case": "rash_raf1",
+      "passage": "8011639#0",
+      "kept_by_the_fixed_rule": false,
+      "ranges_without_residue_context": [
+        [
+          205,
+          214
+        ]
+      ],
+      "residue_ranges": [
+        [
+          51,
+          131
+        ]
+      ],
+      "text": "Chemical shift assignments and folding topology of the Ras-binding domain of human Raf-1 as determined by heteronuclear three-dimensional NMR spectroscopy. Raf-1 is a 74-kDa serine-threonine kinase wh"
+    },
+    {
+      "case": "rash_raf1",
+      "passage": "8011639#1",
+      "kept_by_the_fixed_rule": false,
+      "ranges_without_residue_context": [
+        [
+          205,
+          214
+        ]
+      ],
+      "residue_ranges": [
+        [
+          55,
+          132
+        ]
+      ],
+      "text": "of the Raf sequence are sufficient to mediate this interaction [Vojtek, A. B., Hollenberg, S. M., & Cooper, J. A. (1993) Cell 74, 205-214]. We have expressed a corresponding segment of the human Raf s"
+    },
+    {
+      "case": "rash_raf1",
+      "passage": "8011639#2",
+      "kept_by_the_fixed_rule": false,
+      "ranges_without_residue_context": [],
+      "residue_ranges": [
+        [
+          55,
+          132
+        ]
+      ],
+      "text": "was studied by 2D homonuclear NMR, and uniformly 15N- and 13C/15N-labeled versions of Raf55-132 were studied by 2D and 3D heteronuclear NMR. Nearly complete sequence-specific assignments were made for"
+    },
+    {
+      "case": "rash_raf1",
+      "passage": "8144497#1",
+      "kept_by_the_fixed_rule": false,
+      "ranges_without_residue_context": [],
+      "residue_ranges": [
+        [
+          1,
+          130
+        ],
+        [
+          1,
+          147
+        ]
+      ],
+      "text": "in kinase C. GST-fusion proteins, containing the cysteine-rich domain of raf-1, bound to liposomes in a phosphatidylserine-dependent manner. In contrast to protein kinase C, the translocation of raf-1"
+    },
+    {
+      "case": "rash_raf1",
+      "passage": "8144497#2",
+      "kept_by_the_fixed_rule": false,
+      "ranges_without_residue_context": [],
+      "residue_ranges": [
+        [
+          1,
+          130
+        ],
+        [
+          139,
+          184
+        ]
+      ],
+      "text": "1-130 of raf-1) was about 10-fold weaker, inferring that a 17-amino acid sequence represents a critical binding determinant in intact raf-1. These residues are adjacent to the amino-terminal end of, a"
+    }
+  ]
+}

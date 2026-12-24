@@ -66,12 +66,31 @@ So read the two rates as a floor on hallucination, not a measurement of all of i
 
 ## How relevance is defined for the recall numbers
 
-A passage counts as relevant when it states a residue span overlapping the reference
+A passage counts as relevant when it states a **residue** span overlapping the reference
 interface for that pair, and the reference comes from a committed file — the benchmark
 ground truth from PDBe for the five benchmark pairs, or the cited UBL1 6–81 expectation for
-FAT10–MAD2 (an expectation, not ground truth; no experimental FAT10–MAD2 complex exists). A
-passage that describes the right region in words without numbers counts as **not** relevant,
-so every recall figure is a lower bound on what retrieval really found.
+FAT10–MAD2 (an expectation, not ground truth; no experimental FAT10–MAD2 complex exists).
+
+The rule is one function, `agent/rag.relevant_ids`, used by both measurement scripts so they
+cannot drift. It has two parts, and both were added after
+[`results/retrieval_diagnosis.md`](../results/retrieval_diagnosis.md) found the first version
+of this metric was not measuring retrieval at all:
+
+- **The range must be introduced as residues.** The first version matched any number range,
+  so `45-50% of CRC` and the journal page range `Cell 74, 205-214` labelled passages
+  relevant. Three forms count: `residues 15-29` and its variants, a name with the range
+  attached (`Raf55-132`), and the range followed by the protein (`1-130 of raf-1`).
+- **A range more than twice the width of the reference interface is dropped.** A construct
+  boundary — `residues 1-147 of raf-1` against the 21–56 effector region — overlaps
+  arithmetically while saying nothing about the interface.
+
+Two forms are deliberately **not** matched, with the reason recorded in `agent/rag.py`:
+`p21(141-160)`, because a rule for it also matched `IC50(20-30) nM`, and `95-CCAVFRL-101`,
+where the range is written around the sequence itself. A false positive corrupts the labels,
+which is what went wrong the first time; a false negative only makes recall a lower bound.
+
+A passage that describes the right region in words without numbers also counts as **not**
+relevant, so every recall figure is a lower bound on what retrieval really found.
 
 Leakage is applied before anything is indexed: for a benchmark pair the PMIDs of the papers
 reporting that pair's own complex are removed, by the same `agent/leakage.py` path the agent
@@ -86,15 +105,62 @@ failing, like every other upstream in this repository. `agent/rag.available()` r
 backends are installed. Model files are fetched from the Hugging Face hub on first use;
 `HF_HUB_DISABLE_XET=1` is set by default so the classic CDN path is used.
 
+## What was broken, and what fixed it
+
+Every number in this section is written by `python scripts/generate_docs.py` from
+`results/retrieval_diagnosis.json`.
+
+<!-- GENERATED:DIAGNOSIS:START -->
+Measured by `python scripts/diagnose_retrieval.py --models` at 2026-12-24T15:00:52Z over 6 cases, of which **4 have any passage that counts as relevant**. Three defects, only the third of them about retrieval quality:
+
+1. **The labels counted any number range as a residue range.** The loose rule produced 21 labels across these cases; requiring residue context leaves 20, and dropping construct-width ranges leaves 15. Every removed label is listed in the JSON under `label_audit`.
+2. **The corpus was fetched newest-first and was too small.** `search_pubmed` sent no `sort`, so PubMed returned the newest papers naming both proteins and the structural papers that state residues never arrived. With `sort=relevance` and 25 abstracts they do.
+3. **The query was embedded without the model's instruction prefix**, which `BAAI/bge-small-en-v1.5` is trained to expect on the query side only.
+
+| arm | recall@5 | without the query prefix | with rerank off |
+|---|---|---|---|
+| vector | 0.21 | 0.21 | 0.21 |
+| keyword | 0.04 | 0.04 | 0.04 |
+| fused before rerank | 0.04 | 0.04 | 0.04 |
+| final after rerank | 0.25 | 0.25 | 0.04 |
+
+**The query prefix changed nothing measurable here** (0.21 either way).
+It was fixed because the model is asymmetric and embedding both sides bare is wrong whatever the metric says, not because it bought anything on these cases.
+
+| configuration | recall@5 |
+|---|---|
+| vector + keyword + rerank (current default) | 0.25 **(best measured)** |
+| vector + keyword, no rerank | 0.04 |
+| vector only + rerank | 0.25 **(best measured)** |
+| vector only, no rerank | 0.21 |
+| keyword only + rerank | 0.21 |
+| keyword only, no rerank | 0.04 |
+
+The best measured configuration is vector + keyword + rerank (current default) and vector only + rerank. The keyword arm is the weak one on this corpus and reciprocal rank fusion costs more than it adds — fusing a weak ranking with a better one drags the better one down, which is why the fused row sits below the vector row. The cross-encoder is what recovers it. **No arm is switched off**: the current default is already tied for best end to end, and switching one off on 4 scored cases would be over-fitting. What this does reverse is the earlier conclusion that reranking hurt — that was measured against the labels defect 1 produced.
+
+fastembed, the installed backend, ships **no biomedical-domain embedding model**; PubMedBERT and its relatives need sentence-transformers and torch. The domain question is therefore answered only by comparison between general models, and the gap a domain model might close is not measured:
+
+| embedding model | recall@5 |
+|---|---|
+| `BAAI/bge-small-en-v1.5` | 0.21 |
+| `sentence-transformers/all-MiniLM-L6-v2` | 0.25 |
+| `snowflake/snowflake-arctic-embed-s` | 0.00 |
+
+The default is left where it is: the spread between the two leading models is a single passage on four cases, which is not evidence for a swap.
+
+<!-- GENERATED:DIAGNOSIS:END -->
+
 ## What the measurement actually said
 
 Every number in this section is written by `python scripts/generate_docs.py` from
 `results/rag_metrics.json`, so it cannot drift out of step with the measurement.
 
 <!-- GENERATED:RAGFINDINGS:START -->
-Measured by `python scripts/run_rag_eval.py` at 2026-12-24T11:14:22Z over 6 questions, of which **2 had any passage that counts as relevant** under the numeric definition above. Every recall figure below rests on those 2. They are reported because the alternative is reporting nothing, not because they settle anything.
+Measured by `python scripts/run_rag_eval.py` at 2026-12-24T15:06:48Z over 6 questions, of which **4 had any passage that counts as relevant** under the numeric definition above. Every recall figure below rests on those 4. They are reported because the alternative is reporting nothing, not because they settle anything.
 
-* **The keyword arm did the work; the dense arm contributed nothing.** Dense recall@5 was 0.00 against the keyword arm's 0.75. Not surprising once stated plainly: the target is a residue range, and exact numbers are what embeddings are worst at and BM25 is best at. The dense arm is kept because it is the half that finds paraphrases, which this evaluation cannot see - relevance here is numeric, so a passage saying "the first ubiquitin-like domain" with no numbers counts as irrelevant even when it is the answer.
-* **The cross-encoder reranker made retrieval worse**: recall@k 0.75 without it, 0.25 with it. It changed the top-k on 5 of 6 questions, so it is doing something - the something is demoting the passages that carry the residue ranges. `Xenova/ms-marco-MiniLM-L-6-v2` is trained on web-search relevance, where a passage dense with digits is usually not the answer; here it is. **Recommendation: `RAG_RERANK=off` on this corpus.** The default is left on, because flipping a default on 2 scored questions would be over-fitting a configuration to almost no data, and because the stage is required to exist and be measurable. If a larger question set confirms the direction, the right move is to delete the stage and record it, not to keep it switched off quietly.
-* **Both hallucination rates were 0% intrinsic and 0% extrinsic over 6 answers, with 100% of citations verified** - and none of the 18 answers generated across all configurations named a residue span at all. The check is span-based, so it had nothing to contradict: the rates say nothing was invented, not that a span-level claim survived checking. The citation figure is the part that was genuinely exercised. On the FAT10-MAD2 question the model reported that the passages give no residue numbers and left the region empty, which is the behaviour wanted and also the easiest case to get right.
+These numbers supersede the first measurement of this pipeline, which was taken before `results/retrieval_diagnosis.md` found that the relevance labels counted any number range as a residue range and that the corpus was fetched newest-first. The earlier figures are not reinterpreted here; they were measuring something else.
+
+* **The dense arm carried retrieval; the keyword arm did not.** Dense recall@5 was 0.21 against the keyword arm's 0.04. The keyword arm is kept because it is what matches an exact identifier - an accession or a residue number written the way the question writes it - and because this evaluation cannot see a paraphrase at all.
+* **The cross-encoder reranker helped**: recall@5 0.04 without it, 0.25 with it, changing the top-k on 5 of 6 questions. Note this reverses the first measurement of this stage, which was taken against the broken labels; the reversal is reported rather than quietly corrected.
+* **Hallucination rates: 0% intrinsic and 17% extrinsic over 6 answers, with 83% of citations verified.** 5 of the 18 answers generated across all configurations named a residue span at all, so unlike the first measurement of this pipeline the span check had something to check. This run predates the fields that record which spans were flagged, so the JSON has the verdict without the spans.
 <!-- GENERATED:RAGFINDINGS:END -->

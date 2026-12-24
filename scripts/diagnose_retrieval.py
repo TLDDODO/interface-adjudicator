@@ -63,25 +63,10 @@ def reference(case):
 
 
 def label(chunks, spans, *, require_context: bool, width_cap: float | None) -> list[str]:
-    """Passages counted as relevant.
-
-    `require_context` keeps only ranges the text introduces as residues. `width_cap` drops a
-    range more than N times wider than the reference: "residues 1-290" of a 290-residue
-    construct overlaps a 27-255 interface arithmetically while saying nothing about it.
-    """
-    out = []
-    for chunk in chunks:
-        for a, b in rag.spans(chunk["text"], require_context=require_context):
-            ref = [(lo, hi) for lo, hi in spans if a <= hi and lo <= b]
-            if not ref:
-                continue
-            if width_cap is not None:
-                widest = max(hi - lo + 1 for lo, hi in ref)
-                if (b - a + 1) > width_cap * widest:
-                    continue
-            out.append(chunk["id"])
-            break
-    return out
+    """One of the three labelling rules this diagnosis compares. The rule lives in
+    `agent/rag.py`; this is here so the probes can switch each half of it off."""
+    return rag.relevant_ids(chunks, spans, require_context=require_context,
+                            width_cap=width_cap)
 
 
 def corpus_for(case) -> tuple[list[dict], list[dict], list[str]]:

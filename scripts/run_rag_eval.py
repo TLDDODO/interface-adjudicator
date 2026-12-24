@@ -39,6 +39,7 @@ from agent.literature import search_pubmed  # noqa: E402
 from agent.llm_client import MODEL  # noqa: E402
 
 FAT10_EXPECTATION = (6, 81)           # UBL1, the literature expectation (not ground truth)
+RETMAX = 25                           # see results/retrieval_diagnosis.md, defect 2
 
 # One ablation per stage, so each stage has its own number.
 ABLATIONS = [
@@ -67,20 +68,17 @@ def reference_spans(case) -> tuple[list[tuple[int, int]], str]:
 
 
 def relevant_ids(chunks, spans) -> list[str]:
-    """Passages stating a residue span that overlaps a reference span."""
-    out = []
-    for chunk in chunks:
-        for a, b in rag.spans(chunk["text"]):
-            if any(a <= hi and lo <= b for lo, hi in spans):
-                out.append(chunk["id"])
-                break
-    return out
+    """Passages stating a residue span that overlaps a reference span. The rule itself lives
+    in `agent/rag.py` so this script and `scripts/diagnose_retrieval.py` cannot drift."""
+    return rag.relevant_ids(chunks, spans)
 
 
 def build_question(case) -> dict:
     """Fetch the corpus for one pair, with the pair's own complex papers filtered out."""
     exclude = leakage.co_complex_pmids(case) if case.benchmark else ()
-    pmids, _ = search_pubmed(case.literature_query, retmax=8, exclude_pmids=exclude)
+    # 25, not 8: with 8 the relevance-sorted corpus still held almost no passage stating a
+    # residue span, which is defect 2 in results/retrieval_diagnosis.md.
+    pmids, _ = search_pubmed(case.literature_query, retmax=RETMAX, exclude_pmids=exclude)
     spans, source = reference_spans(case)
     return {"case": case.id, "question": f"Which residues or domain of {case.name_a} form its "
                                          f"interface with {case.name_b}?",
@@ -100,6 +98,9 @@ def evaluate(questions, generate_for, client=None) -> dict:
                 per_question.append({"case": q["case"], "status": "pending",
                                      "reason": exc.last_error})
                 continue
+            # Was referenced below but never computed: the live path of this script has
+            # raised NameError since the fingerprint was added, so only --render-only ran.
+            fingerprint = rag.corpus_fingerprint(chunks)
             spans = [tuple(s) for s in q["reference_spans"]]
             gold = relevant_ids(chunks, spans)
             found = rag.retrieve(chunks, q["question"], config)
@@ -128,6 +129,12 @@ def evaluate(questions, generate_for, client=None) -> dict:
                     "extrinsic_hallucination": g.get("extrinsic_hallucination"),
                     "unsupported_citations": (g.get("citations") or {}).get("unsupported_citations"),
                     "all_citations_verified": (g.get("citations") or {}).get("all_citations_verified"),
+                    # The spans themselves, not just the verdict: a flag says an answer was
+                    # unsupported, these say whether it invented a region or moved a
+                    # retrieved one by a residue, which are not the same failure.
+                    "answer_spans": [list(x) for x in (g.get("answer_spans") or [])],
+                    "retrieved_spans": [list(x) for x in (g.get("retrieved_spans") or [])],
+                    "extrinsic_spans": [list(x) for x in (g.get("extrinsic_spans") or [])],
                 }
             per_question.append(row)
         runs.append({"ablation": name, "config": config.as_dict(),
