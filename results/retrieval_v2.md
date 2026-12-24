@@ -25,6 +25,7 @@ Rebuild the table: `python scripts/compare_embedders.py --render`
 | embedding model | backend | dim | cases | vector | keyword | fused | final |
 |---|---|---|---|---|---|---|---|
 | `BAAI/bge-small-en-v1.5` **(best dense)** | fastembed | 384 | 4 | 0.2083 | 0.0417 | 0.0417 | 0.2500 |
+| `ncbi/MedCPT-Query-Encoder` | transformers | 768 | 4 | 0.1250 | 0.0417 | 0.0417 | 0.2500 |
 
 recall@5, same corpus and same labels for every row (`results/corpus_cache.json`, built 2026-12-24T20:21:19Z). The keyword column does not depend on the embedding model and is shown only to confirm the corpus really is identical across rows.
 <!-- GENERATED:EMBEDDERS:END -->
