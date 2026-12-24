@@ -360,3 +360,24 @@ def test_the_committed_config_documents_every_waiver():
         for v in report["fixed_breaches"]:
             stamp = v["where"].split()[-1]
             assert stamp in text, f"waived breach at {stamp} is not explained in budgets.yaml"
+
+
+def test_a_violation_without_a_timestamp_is_never_waived():
+    """`--strict` violations carry where == "--strict", which sorts below any ISO date. The
+    waiver is about dates; it must not swallow anything else."""
+    data = {"enforced_from": "2026-12-24T16:30:00Z", "tools": {}}
+    runs = [{"kind": "agent", "case": "x", "timestamp": "2026-12-25T00:00:00Z",
+             "tool_calls": [{"tool": "a_tool_with_no_budget", "approx_output_tokens": 1}]}]
+    report = B.check(runs, data, strict=True)
+    assert report["status"] == "over_budget", "an unbudgeted tool was waived by the date rule"
+    assert not report["fixed_breaches"]
+    assert report["violations"][0]["where"] == "--strict"
+
+
+def test_a_malformed_timestamp_is_not_treated_as_before_the_line():
+    data = {"enforced_from": "2026-12-24T16:30:00Z",
+            "tools": {"validate_residues": {"max_approx_out_tokens": 4000}}}
+    runs = [{"kind": "agent", "case": "x", "timestamp": "not-a-date",
+             "tool_calls": [{"tool": "validate_residues", "approx_output_tokens": 99999}]}]
+    report = B.check(runs, data)
+    assert report["status"] == "over_budget" and not report["fixed_breaches"]

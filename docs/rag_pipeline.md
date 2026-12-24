@@ -139,7 +139,7 @@ It was fixed because the model is asymmetric and embedding both sides bare is wr
 | keyword only + rerank | 0.21 |
 | keyword only, no rerank | 0.04 |
 
-The best measured configuration is vector + keyword + rerank (current default) and vector only + rerank. The keyword arm is the weak one on this corpus and reciprocal rank fusion costs more than it adds — fusing a weak ranking with a better one drags the better one down, which is why the fused row sits below the vector row. The cross-encoder is what recovers it. **No arm is switched off**: the current default is already tied for best end to end, and switching one off on 4 scored cases would be over-fitting. What this does reverse is the earlier conclusion that reranking hurt — that was measured against the labels defect 1 produced.
+The best measured configuration is vector + keyword + rerank (current default) and vector only + rerank. The keyword arm is the weak one on this corpus and reciprocal rank fusion costs more than it adds — fusing a weak ranking with a better one drags the better one down, which is why the fused row sits below the vector row. The cross-encoder is what recovers it. **No arm is switched off**: the current default is already tied for best end to end, and switching one off on 4 scored cases would be over-fitting. What this does reverse is the earlier conclusion that reranking hurt, and the attribution table in `results/retrieval_diagnosis.md` says why: on the corpus that conclusion was measured on, reranking did lower recall under every labelling rule. It was right about its corpus, and the corpus is what changed under it.
 
 <!-- GENERATED:DIAGNOSIS:END -->
 

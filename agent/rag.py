@@ -326,9 +326,9 @@ GENERATE_PROMPT = (
 )
 CITATION = re.compile(r"\[?PMID[:\s]*([0-9]{4,9})\]?", re.I)
 SPAN = re.compile(r"(?<!\d)(\d{1,4})\s*(?:-|–|—|to)\s*(\d{1,4})(?!\d)")
-# The same range, but only where the text says it is a residue range. Three forms, all
-# found in this corpus; the third and fourth were added after the first pass reported real
-# residue ranges as "no residue context" (see results/retrieval_diagnosis.md).
+# The same range, but only where the text says it is a residue range. Three forms, all found
+# in this corpus; the second and third were added after the first pass reported real residue
+# ranges as "no residue context" (see results/retrieval_diagnosis.md).
 RESIDUE_SPAN = re.compile(
     r"(?:"
     # "residues 15-29", "amino acids 1-101", "aa 51-131", "positions 25 to 51"
@@ -404,9 +404,11 @@ def relevant_ids(chunks: list[dict], reference_spans, *, require_context: bool =
     `scripts/diagnose_retrieval.py`, because two copies of a labelling rule drift apart and
     this one had already produced a measurement that was wrong in two ways:
 
-      * `require_context` - the range must be introduced as residues. Without it a
-        percentage ("45-50% of CRC") and a journal page range ("Cell 74, 205-214") labelled
-        passages relevant.
+      * `require_context` - the range must be introduced as residues. Without it a journal
+        page range ("Cell 74, 205-214") labelled a passage relevant; that one is a real
+        audited label, listed in `results/retrieval_diagnosis.md`. ("45-50% of CRC" is an
+        illustrative example of the same failure, pinned in
+        tests/test_r1_retrieval_fix.py - not something this corpus produced.)
       * `width_cap` - a range more than N times wider than the reference interface is a
         construct boundary, not an interface: "residues 1-147 of raf-1" overlaps the 21-56
         effector region arithmetically while saying nothing about it.

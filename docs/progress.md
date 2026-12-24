@@ -494,8 +494,11 @@ Reviewer verdict on 570e848: **PASS** with five notes. All five addressed:
 - 报告里一并写明：15 次运行分不出这个量级的差别，benchmark 自己的臂在两次运行之间波动更大；而且
   **每一次自主运行都是 agent 自己提交结束的，预算上限从未触发**，所以新停机条件在这些案例上根本
   没机会起作用。
-- 因 `sort=relevance` 改变了喂给 agent 的文献，benchmark 重跑：agent **0.833 → 0.733**，baseline
-  0.667 不变。agent 这一臂是**降**的，照实记录。
+- benchmark 重跑：agent **0.833 → 0.733**，baseline 0.667 不变。agent 这一臂是**降**的。
+  **但这一跑同时变了两件事**：`sort=relevance` 改了喂给 agent 的文献，而且这是自主循环落地后的
+  第一次 benchmark（日志里那 15 次 agent 运行的 `stop.loop` 全是 `adaptive`），所以这 0.100
+  的降幅没有被拆开归因。能拆的只有一半：同一轮对比里的脚本臂（= 新语料 + 旧循环）是 **0.767**，
+  所以在那次对比的条件下，循环那一步对应 0.767 → 0.700。两次运行不是同一批，不能直接相减。
 - 这次 live 运行暴露一个真实的预算超标：`validate_residues` 在 rash_raf1 返回约 12161 tokens
   （255 次记录里第二大的是 3644）。**修工具而不是改预算**：`VALIDATED_CAP` 截断逐残基列表，但
   任何不匹配的残基永远不被截掉，被省略的合格残基数量照报。

@@ -12,6 +12,8 @@ API's own usage numbers and are exact.
 """
 from __future__ import annotations
 
+import datetime as dt
+
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -141,7 +143,23 @@ def check(runs: list[dict], budgets: dict, *, strict: bool = False) -> dict:
     # line. Nothing is dropped, and raising `enforced_from` to silence a current breach would
     # show up as a moved date in the diff.
     since = str(budgets.get("enforced_from") or "")
-    fixed = [v for v in violations if since and v.where and v.where.split()[-1] < since]
+
+    def _before(v: Violation) -> bool:
+        """Only a violation whose `where` ends in a real timestamp can be before the line.
+        A `--strict` violation has where == "--strict", which sorts below any ISO date, so
+        without this check the waiver would reclassify an unbudgeted tool as a pre-
+        enforcement breach and let the run pass. The waiver is about dates and nothing else.
+        """
+        if not since or not v.where:
+            return False
+        stamp = v.where.split()[-1]
+        try:
+            dt.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ")
+        except ValueError:
+            return False
+        return stamp < since
+
+    fixed = [v for v in violations if _before(v)]
     violations = [v for v in violations if v not in fixed]
 
     return {

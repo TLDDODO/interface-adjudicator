@@ -189,7 +189,8 @@ def key_results_block(data: dict) -> str:
     LOOP = "`python scripts/run_loop_comparison.py --runs 3`"
     INJECT = "`python scripts/run_error_injection.py`"
     L = ["| Metric | Value | Reproduce |", "|---|---|---|",
-         f"| Benchmark accuracy — agent (with tools) | {_f(o['agent']['mean_score'])} | {BENCH} |",
+         f"| Benchmark accuracy — agent (with tools, self-directed loop) | "
+         f"{_f(o['agent']['mean_score'])} | {BENCH} |",
          f"| Benchmark accuracy — no-tool baseline | {_f(o['baseline']['mean_score'])} | {BENCH} |",
          f"| Verdict stability across runs — agent | {_f(o['agent']['stability'])} | {BENCH} |"]
     if loop and not loop.get("dry_run"):
@@ -318,9 +319,20 @@ def key_results_block(data: dict) -> str:
     if bud.get("status") in ("ok", "over_budget"):
         verdict = ("all within budget" if bud["status"] == "ok"
                    else f"{len(bud['violations'])} over budget")
+        if bud.get("enforced_from"):
+            verdict += f" since {bud['enforced_from']}"
+        # A waived breach that the headline does not mention is a hidden one: the cell has to
+        # carry it, or "all within budget" reads as "no call ever breached".
+        waived = bud.get("fixed_breaches") or []
+        tail = ""
+        if waived:
+            each = "; ".join(f"{v['name']} {v['observed']:.0f} vs {v['budget']:.0f} "
+                             f"{v['metric']}" for v in waived[:3])
+            tail = (f", with {len(waived)} earlier breach(es) fixed in the code and still in "
+                    f"the log ({each})")
         L.append(f"| Per-tool and per-run budgets (enforced in CI) | {verdict}: "
                  f"{bud['tool_calls_checked']} recorded tool call(s) across "
-                 f"{bud['runs_checked']} run(s) | `python scripts/check_budgets.py` |")
+                 f"{bud['runs_checked']} run(s){tail} | `python scripts/check_budgets.py` |")
     cold = _side_file("cold_start.json")
     if cold.get("status") == "ok" and cold.get("seconds_to_first_200") is not None:
         L.append(f"| Cold start: steps from nothing to a demo answering on `/` | "
@@ -402,8 +414,10 @@ def diagnosis_block(data: dict) -> str:
               "cross-encoder is what recovers it. **No arm is switched off**: the current "
               "default is already tied for best end to end, and switching one off on "
               f"{scored} scored cases would be over-fitting. What this does reverse is the "
-              "earlier conclusion that reranking hurt — that was measured against the labels "
-              "defect 1 produced.", ""]
+              "earlier conclusion that reranking hurt, and the attribution table in "
+              "`results/retrieval_diagnosis.md` says why: on the corpus that conclusion was "
+              "measured on, reranking did lower recall under every labelling rule. It was "
+              "right about its corpus, and the corpus is what changed under it.", ""]
     models = s.get("models") or {}
     if models:
         L += ["fastembed, the installed backend, ships **no biomedical-domain embedding "
