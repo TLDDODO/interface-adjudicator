@@ -1,0 +1,322 @@
+{
+  "built_at": "2026-12-24T21:18:03Z",
+  "kind": "fulltext",
+  "retmax": 25,
+  "chunking": {
+    "chunk_size": 1600,
+    "chunk_overlap": 320
+  },
+  "cases": {
+    "fat10_mad2": {
+      "pmids": [
+        "42159595",
+        "42476261",
+        "41583390",
+        "38453895",
+        "22298658"
+      ],
+      "chunk_stats": {
+        "chunks": 175,
+        "chars_min": 628,
+        "chars_median": 1517,
+        "chars_max": 1598,
+        "residue_spans_in_chunks": 37,
+        "residue_spans_in_source": 30,
+        "none_cut_by_chunking": true,
+        "full_text_papers": 173
+      },
+      "relevant_ids": [
+        "42159595#4",
+        "42159595#5",
+        "42159595#9",
+        "42159595#12",
+        "42159595#15",
+        "42159595#16",
+        "42159595#17",
+        "42159595#18",
+        "42159595#23",
+        "42159595#24",
+        "42159595#25",
+        "42159595#26",
+        "42159595#27",
+        "42159595#29",
+        "42159595#31",
+        "42159595#33"
+      ],
+      "reference_spans": [
+        [
+          6,
+          81
+        ]
+      ],
+      "question": "Which residues or domain of FAT10 form its interface with MAD2?"
+    },
+    "b2cl1_bak": {
+      "pmids": [
+        "38001860"
+      ],
+      "chunk_stats": {
+        "chunks": 46,
+        "chars_min": 1316,
+        "chars_median": 1507,
+        "chars_max": 1600,
+        "residue_spans_in_chunks": 1,
+        "residue_spans_in_source": 1,
+        "none_cut_by_chunking": true,
+        "full_text_papers": 46
+      },
+      "relevant_ids": [],
+      "reference_spans": [
+        [
+          93,
+          204
+        ],
+        [
+          72,
+          87
+        ]
+      ],
+      "question": "Which residues or domain of B2CL1 form its interface with BAK?"
+    },
+    "cdk2_ccna2": {
+      "pmids": [
+        "43010992",
+        "42853814",
+        "42756742",
+        "41801818",
+        "42589257",
+        "43176227",
+        "41857027",
+        "42210102",
+        "40802510",
+        "42205534",
+        "41572699",
+        "40729009",
+        "42057184",
+        "42088829",
+        "42717364",
+        "42083788",
+        "42591592",
+        "39816318",
+        "40034037",
+        "42885357",
+        "42473783",
+        "41590709",
+        "42096035",
+        "40410732",
+        "41803560"
+      ],
+      "chunk_stats": {
+        "chunks": 1569,
+        "chars_min": 398,
+        "chars_median": 1517,
+        "chars_max": 1600,
+        "residue_spans_in_chunks": 71,
+        "residue_spans_in_source": 54,
+        "none_cut_by_chunking": true,
+        "full_text_papers": 1568
+      },
+      "relevant_ids": [
+        "42853814#10",
+        "42756742#38",
+        "42756742#39",
+        "42756742#40",
+        "41801818#9",
+        "42589257#6",
+        "42589257#10",
+        "41857027#12",
+        "41857027#13",
+        "41857027#15",
+        "41857027#17",
+        "41857027#18",
+        "41857027#19",
+        "41857027#22",
+        "41857027#23",
+        "41857027#25",
+        "41857027#31",
+        "41857027#32",
+        "41857027#33",
+        "41857027#34",
+        "41857027#35",
+        "42205534#83",
+        "42057184#44",
+        "42057184#45",
+        "42473783#10",
+        "42473783#11",
+        "42473783#12",
+        "42473783#13",
+        "42473783#14"
+      ],
+      "reference_spans": [
+        [
+          37,
+          279
+        ],
+        [
+          173,
+          317
+        ]
+      ],
+      "question": "Which residues or domain of CDK2 form its interface with CCNA2?"
+    },
+    "mdm2_p53": {
+      "pmids": [
+        "43204583",
+        "42940173",
+        "43027999",
+        "42676829",
+        "43088561",
+        "42104227",
+        "42769253",
+        "42515682",
+        "42621395",
+        "42087269",
+        "43160904",
+        "42997689",
+        "42958559",
+        "42793175",
+        "42441251",
+        "41749800",
+        "42977983",
+        "42275441",
+        "42943275",
+        "43203700",
+        "42529252",
+        "42589334",
+        "42602537",
+        "42247584",
+        "43167842"
+      ],
+      "chunk_stats": {
+        "chunks": 1447,
+        "chars_min": 435,
+        "chars_median": 1511,
+        "chars_max": 1600,
+        "residue_spans_in_chunks": 100,
+        "residue_spans_in_source": 79,
+        "none_cut_by_chunking": true,
+        "full_text_papers": 1443
+      },
+      "relevant_ids": [
+        "42940173#72",
+        "42940173#74",
+        "42940173#75",
+        "42676829#57",
+        "42104227#26",
+        "42515682#14",
+        "42621395#36",
+        "42958559#108",
+        "41749800#2",
+        "42275441#8",
+        "43203700#3",
+        "43203700#4",
+        "43203700#5",
+        "43203700#23",
+        "43203700#29",
+        "42247584#14",
+        "42247584#15",
+        "42247584#16"
+      ],
+      "reference_spans": [
+        [
+          25,
+          104
+        ],
+        [
+          17,
+          29
+        ]
+      ],
+      "question": "Which residues or domain of MDM2 form its interface with P53?"
+    },
+    "pcna_cdn1a": {
+      "pmids": [
+        "34068957",
+        "35545699"
+      ],
+      "chunk_stats": {
+        "chunks": 86,
+        "chars_min": 525,
+        "chars_median": 1516,
+        "chars_max": 1600,
+        "residue_spans_in_chunks": 66,
+        "residue_spans_in_source": 51,
+        "none_cut_by_chunking": true,
+        "full_text_papers": 86
+      },
+      "relevant_ids": [
+        "34068957#9",
+        "35545699#27"
+      ],
+      "reference_spans": [
+        [
+          27,
+          255
+        ],
+        [
+          143,
+          160
+        ]
+      ],
+      "question": "Which residues or domain of PCNA form its interface with CDN1A?"
+    },
+    "rash_raf1": {
+      "pmids": [
+        "42806361",
+        "41514664",
+        "42963543",
+        "41976235",
+        "38799634",
+        "41465413",
+        "36407105",
+        "35582307",
+        "41737211",
+        "40202089",
+        "37221195",
+        "38627602",
+        "38278874",
+        "37669923",
+        "34946644",
+        "36209184",
+        "35163066",
+        "32661235",
+        "27530388",
+        "38203214",
+        "41493844",
+        "33371888",
+        "22843693",
+        "20014119"
+      ],
+      "chunk_stats": {
+        "chunks": 1491,
+        "chars_min": 3,
+        "chars_median": 1512,
+        "chars_max": 1600,
+        "residue_spans_in_chunks": 49,
+        "residue_spans_in_source": 38,
+        "none_cut_by_chunking": true,
+        "full_text_papers": 1484
+      },
+      "relevant_ids": [
+        "37221195#8",
+        "37221195#9",
+        "37669923#103",
+        "37669923#104",
+        "32661235#53",
+        "32661235#66",
+        "32661235#94"
+      ],
+      "reference_spans": [
+        [
+          21,
+          56
+        ],
+        [
+          57,
+          90
+        ]
+      ],
+      "question": "Which residues or domain of RASH form its interface with RAF1?"
+    }
+  }
+}

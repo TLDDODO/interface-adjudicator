@@ -19,3 +19,10 @@ results/http_cache.sqlite*
 # Build artefacts from `python -m build` (T8 packaging).
 build/
 dist/
+
+# Cached corpora for scripts/compare_embedders.py. The abstract corpus is small and is
+# committed; the full-text corpus is ~7.5 MB of other people's papers and is rebuilt with
+# `python scripts/compare_embedders.py --corpus fulltext --build-corpus` (about an hour,
+# much faster with results/http_cache.sqlite warm). Its chunk statistics and every number
+# derived from it are committed in results/retrieval_v2.md.
+results/corpus_cache_fulltext.json

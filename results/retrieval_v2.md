@@ -61,7 +61,42 @@ would be the same class of error as dropping bge's query prefix.
 
 ## 3. Corpus: abstracts against full text
 
-_pending — not yet measured._
+Build it: `python scripts/compare_embedders.py --corpus fulltext --build-corpus`
+(about an hour cold; the HTTP cache makes a rebuild much faster). Statistics are committed in
+[`results/corpus_fulltext_stats.json`](corpus_fulltext_stats.json); the 7.5 MB of passage
+text itself is not committed, and is rebuilt by that command.
+
+Chunking: **1600 characters with 320 overlap** for full text, against 700/140 for abstracts.
+A 700-character window over a whole paper splits a Results paragraph across several passages.
+
+| case | chunks (abs) | chunks (full) | median chars | residue spans in source | in chunks | none cut | relevant (abs) | relevant (full) |
+|---|---|---|---|---|---|---|---|---|
+| `fat10_mad2` | 3 | 175 | 1517 | 30 | 37 | True | 0 | 16 |
+| `b2cl1_bak` | 15 | 46 | 1507 | 1 | 1 | True | 0 | 0 |
+| `cdk2_ccna2` | 79 | 1569 | 1517 | 54 | 71 | True | 1 | 29 |
+| `mdm2_p53` | 77 | 1447 | 1511 | 79 | 100 | True | 6 | 18 |
+| `pcna_cdn1a` | 89 | 86 | 1516 | 51 | 66 | True | 6 | 2 |
+| `rash_raf1` | 78 | 1491 | 1512 | 38 | 49 | True | 2 | 7 |
+
+**The premise holds, and by a wide margin.** Across these cases the abstract corpus yields
+**15** passages that state a residue range; the full-text corpus yields **72**, and
+5 of 6 cases become scorable instead of 4. `none cut` is the chunking check: the count of
+residue ranges found inside the chunks is at or above the count in the source text before
+chunking, for every case, so no range was split in half. (It can be higher: the 320-character
+overlap repeats some.)
+
+Two things this table also shows, which matter for reading the recall numbers below:
+
+- **Open-access coverage is uneven.** `b2cl1_bak` (46 chunks, 1 residue span) and
+  `pcna_cdn1a` (86) got very little open-access full text, while `cdk2_ccna2`,
+  `mdm2_p53` and `rash_raf1` got over 1400 chunks each. The corpus is not uniformly deeper -
+  it is much deeper for some pairs and barely changed for others.
+- **recall@5 is now scored against a far larger denominator.** With 29 relevant passages in a
+  case, recall@5 cannot exceed 5/29 = 0.17 however good the retriever is. The full-text
+  recall@5 figures below are therefore **not comparable with the abstract ones as raw
+  numbers**, and each is reported with the ceiling its case count allows.
+
+
 
 ## 4. Final configuration and why
 
