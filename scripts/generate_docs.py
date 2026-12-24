@@ -62,7 +62,7 @@ def readme_block(data: dict) -> str:
         L.append(f"| {c['pair']} | {c['ground_truth_pdb']} | {_f(c['agent']['mean_score'])} | "
                  f"{_f(c['baseline']['mean_score'])} |")
     L.append(f"| **overall** | | **{_f(o['agent']['mean_score'])}** | **{_f(o['baseline']['mean_score'])}** |")
-    L += ["", _ei_line(data), "",
+    L += ["", _ei_line(data), "", _comparison_sentence(data), "",
           "Full table (stability, latency, cost): [`results/benchmark.md`](results/benchmark.md)."]
     return "\n".join(L)
 
@@ -121,6 +121,31 @@ def business_block(data: dict) -> str:
     return "\n".join(L)
 
 
+def _comparison_sentence(data: dict) -> str:
+    """State the agent-vs-baseline outcome plainly, whichever way it went."""
+    o = data["overall"]
+    a, b = o["agent"]["mean_score"], o["baseline"]["mean_score"]
+    if a is None or b is None:
+        return "Agent and baseline cannot be compared: a score is missing."
+    delta = a - b
+    if delta > 0:
+        lead = (f"**The agent scores {delta:+.3f} above the no-tool baseline** "
+                f"({_f(a, '{:.3f}')} vs {_f(b, '{:.3f}')}).")
+    elif delta < 0:
+        lead = (f"**The no-tool baseline currently scores higher than the agent, by "
+                f"{-delta:.3f}** ({_f(b, '{:.3f}')} vs {_f(a, '{:.3f}')}). On this benchmark and this "
+                f"model the tools do not pay for themselves.")
+    else:
+        lead = f"**The agent and the no-tool baseline score the same** ({_f(a, '{:.3f}')})."
+    return (lead + " Read neither number as interface accuracy on its own: a prediction counts as a "
+            f"hit when it is no longer than {data['scoring']['max_span_ratio']:g}x the true interface "
+            "*span*, so for a spread-out interface that limit can exceed the whole protein and a "
+            "near-whole-chain guess passes. Which hits came from wide guesses, and how this run "
+            "compares with the previous one, are in "
+            "[`results/baseline_snapshot.md`](results/baseline_snapshot.md); the per-verdict "
+            "breakdown is in [`results/failure_analysis.md`](results/failure_analysis.md).")
+
+
 # --- README "Key results" block (short version, for the top of the file) --------------
 def key_results_block(data: dict) -> str:
     if not _live(data):
@@ -128,21 +153,23 @@ def key_results_block(data: dict) -> str:
         return f"_No live results yet ({why}). Run `python scripts/run_benchmark.py`._"
     o = data["overall"]
     ei = data.get("error_injection") or {}
-    w = data.get("workload") or {}
-    g = (w.get("groups") or {}).get("benchmark_agent") if w.get("status") == "ok" else None
+    # Latency and cost come from this benchmark run's own overall block, not from
+    # results/workload.json, which aggregates every run ever logged and so would not
+    # match the "N pairs, M runs each" caption under the table.
     L = ["| Metric | Value |", "|---|---|",
          f"| Benchmark accuracy — agent (with tools) | {_f(o['agent']['mean_score'])} |",
          f"| Benchmark accuracy — no-tool baseline | {_f(o['baseline']['mean_score'])} |"]
     if ei.get("status") == "ok":
-        s = ei["summary"]
-        L.append(f"| Injected errors caught | {s['caught']} / {s['injected']} ({s['intercept_rate']:.0%}) |")
-    if g:
-        L.append(f"| Time per query (median) | {_f(g['median_wall_clock_s'], '{:.1f}')} s |")
-        L.append(f"| Cost per query (mean) | {_cost(g['mean_cost_usd'])} |")
+        inj = ei["summary"]
+        L.append(f"| Injected errors caught | {inj['caught']} / {inj['injected']} ({inj['intercept_rate']:.0%}) |")
+    L.append(f"| Time per query (median, agent) | {_f(o['agent']['median_latency_s'], '{:.1f}')} s |")
+    L.append(f"| Cost per query (mean, agent) | {_cost(o['agent']['mean_cost_usd'])} |")
     L.append("")
-    L.append(f"{len(data['cases'])} protein pairs, {data['runs_per_case']} run(s) each, model `{data['model']}`. Full numbers, "
-             "scoring rule and the training-data caveat for the baseline: "
-             "[`results/benchmark.md`](results/benchmark.md), [`docs/benchmark_design.md`](docs/benchmark_design.md).")
+    L.append(f"{len(data['cases'])} protein pairs, {data['runs_per_case']} run(s) each, model `{data['model']}`, "
+             f"generated {data['generated_at']}. Full numbers, scoring rule and the training-data caveat for the "
+             "baseline: [`results/benchmark.md`](results/benchmark.md), "
+             "[`docs/benchmark_design.md`](docs/benchmark_design.md).")
+    L += ["", _comparison_sentence(data)]
     return "\n".join(L)
 
 

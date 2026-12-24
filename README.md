@@ -37,10 +37,12 @@ don't want to use the web page or an MCP client directly.*
 | Benchmark accuracy — agent (with tools) | 0.47 |
 | Benchmark accuracy — no-tool baseline | 0.70 |
 | Injected errors caught | 6 / 7 (86%) |
-| Time per query (median) | 27.6 s |
-| Cost per query (mean) | $0.0039 |
+| Time per query (median, agent) | 23.4 s |
+| Cost per query (mean, agent) | $0.0048 |
 
-5 protein pairs, 3 run(s) each, model `deepseek-chat`. Full numbers, scoring rule and the training-data caveat for the baseline: [`results/benchmark.md`](results/benchmark.md), [`docs/benchmark_design.md`](docs/benchmark_design.md).
+5 protein pairs, 3 run(s) each, model `deepseek-chat`, generated 2026-12-24T10:06:35Z. Full numbers, scoring rule and the training-data caveat for the baseline: [`results/benchmark.md`](results/benchmark.md), [`docs/benchmark_design.md`](docs/benchmark_design.md).
+
+**The no-tool baseline currently scores higher than the agent, by 0.233** (0.700 vs 0.467). On this benchmark and this model the tools do not pay for themselves. Read neither number as interface accuracy on its own: a prediction counts as a hit when it is no longer than 2x the true interface *span*, so for a spread-out interface that limit can exceed the whole protein and a near-whole-chain guess passes. Which hits came from wide guesses, and how this run compares with the previous one, are in [`results/baseline_snapshot.md`](results/baseline_snapshot.md); the per-verdict breakdown is in [`results/failure_analysis.md`](results/failure_analysis.md).
 <!-- GENERATED:KEYRESULTS:END -->
 
 ## Quick start
@@ -154,6 +156,8 @@ Model `deepseek-chat`, 3 run(s) per case and arm, generated 2026-12-24T10:06:35Z
 | **overall** | | **0.47** | **0.70** |
 
 Error injection (FAT10–MAD2): 6 of 7 injected errors caught (86%); passed through 1; inconclusive 0.
+
+**The no-tool baseline currently scores higher than the agent, by 0.233** (0.700 vs 0.467). On this benchmark and this model the tools do not pay for themselves. Read neither number as interface accuracy on its own: a prediction counts as a hit when it is no longer than 2x the true interface *span*, so for a spread-out interface that limit can exceed the whole protein and a near-whole-chain guess passes. Which hits came from wide guesses, and how this run compares with the previous one, are in [`results/baseline_snapshot.md`](results/baseline_snapshot.md); the per-verdict breakdown is in [`results/failure_analysis.md`](results/failure_analysis.md).
 
 Full table (stability, latency, cost): [`results/benchmark.md`](results/benchmark.md).
 <!-- GENERATED:BENCHMARK:END -->
