@@ -202,9 +202,26 @@ def main(argv=None) -> int:
     ap.add_argument("--build-corpus", action="store_true",
                     help="build and cache the corpus, print its chunk statistics, and stop")
     ap.add_argument("--refresh-corpus", action="store_true")
+    ap.add_argument("--refresh-meta", action="store_true",
+                    help="recompute ceiling and label counts from the cached corpora")
     ap.add_argument("--render", action="store_true", help="rebuild the table and exit")
     args = ap.parse_args(argv)
     store = load()
+    if args.refresh_meta:
+        # Ceiling and label count depend only on the corpus, not on the model, so they can be
+        # filled in for rows measured before those fields existed - without re-measuring.
+        for key, row in store["models"].items():
+            data = corpus(row.get("corpus", "abstract"))
+            row["recall_ceiling"] = ceiling(data, store["k"])
+            row["relevant_labels"] = sum(len(c["relevant_ids"])
+                                         for c in data["cases"].values())
+            vec, cap = row.get("vector"), row["recall_ceiling"]
+            row["vector_share_of_ceiling"] = (None if (vec is None or not cap)
+                                              else round(vec / cap, 4))
+        OUT.write_text(json.dumps(store, indent=2, ensure_ascii=False) + "\n",
+                       encoding="utf-8")
+        print(render(store))
+        return 0
     if args.build_corpus:
         print(f"building the {args.corpus} corpus:")
         data = corpus(args.corpus, refresh=args.refresh_corpus)

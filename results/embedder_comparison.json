@@ -5,16 +5,13 @@
       "model": "BAAI/bge-small-en-v1.5",
       "dim": 384,
       "scorable_cases": 4,
-      "recall_ceiling": 0.9167,
-      "relevant_labels": 15,
-      "vector_share_of_ceiling": 0.2272,
       "vector": 0.2083,
       "keyword": 0.0417,
       "fused_before_rerank": 0.0417,
       "final": 0.25,
-      "seconds": 109.8,
+      "seconds": 88.8,
       "backend": "fastembed",
-      "measured_at": "2026-12-24T22:23:04Z",
+      "measured_at": "2026-12-24T20:24:22Z",
       "per_case": {
         "cdk2_ccna2": {
           "vector": 0.0,
@@ -41,7 +38,9 @@
           "final_after_rerank": 0.5
         }
       },
-      "corpus": "abstract"
+      "recall_ceiling": 0.9167,
+      "relevant_labels": 15,
+      "vector_share_of_ceiling": 0.2272
     },
     "ncbi/MedCPT-Query-Encoder": {
       "model": "ncbi/MedCPT-Query-Encoder",
@@ -79,7 +78,10 @@
           "fused_before_rerank": 0.0,
           "final_after_rerank": 0.5
         }
-      }
+      },
+      "recall_ceiling": 0.9167,
+      "relevant_labels": 15,
+      "vector_share_of_ceiling": 0.1364
     },
     "NeuML/pubmedbert-base-embeddings": {
       "model": "NeuML/pubmedbert-base-embeddings",
@@ -117,7 +119,10 @@
           "fused_before_rerank": 0.0,
           "final_after_rerank": 0.0
         }
-      }
+      },
+      "recall_ceiling": 0.9167,
+      "relevant_labels": 15,
+      "vector_share_of_ceiling": 0.0455
     },
     "allenai/specter2_base": {
       "model": "allenai/specter2_base",
@@ -155,7 +160,10 @@
           "fused_before_rerank": 0.0,
           "final_after_rerank": 0.0
         }
-      }
+      },
+      "recall_ceiling": 0.9167,
+      "relevant_labels": 15,
+      "vector_share_of_ceiling": 0.0455
     },
     "sentence-transformers/all-MiniLM-L6-v2": {
       "model": "sentence-transformers/all-MiniLM-L6-v2",
@@ -193,7 +201,10 @@
           "fused_before_rerank": 0.0,
           "final_after_rerank": 0.5
         }
-      }
+      },
+      "recall_ceiling": 0.9167,
+      "relevant_labels": 15,
+      "vector_share_of_ceiling": 0.2727
     },
     "sentence-transformers/all-MiniLM-L6-v2 [fulltext]": {
       "model": "sentence-transformers/all-MiniLM-L6-v2",
@@ -238,12 +249,62 @@
           "final_after_rerank": 0.0
         }
       },
-      "corpus": "fulltext"
+      "corpus": "fulltext",
+      "recall_ceiling": 0.4954,
+      "relevant_labels": 72,
+      "vector_share_of_ceiling": 0.126
+    },
+    "BAAI/bge-small-en-v1.5 [fulltext]": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "dim": 384,
+      "scorable_cases": 5,
+      "vector": 0.0555,
+      "keyword": 0.0499,
+      "fused_before_rerank": 0.0555,
+      "final": 0.0624,
+      "seconds": 2796.0,
+      "backend": "fastembed",
+      "measured_at": "2026-12-24T23:07:26Z",
+      "per_case": {
+        "fat10_mad2": {
+          "vector": 0.1875,
+          "keyword": 0.125,
+          "fused_before_rerank": 0.1875,
+          "final_after_rerank": 0.1875
+        },
+        "cdk2_ccna2": {
+          "vector": 0.034482758620689655,
+          "keyword": 0.06896551724137931,
+          "fused_before_rerank": 0.034482758620689655,
+          "final_after_rerank": 0.06896551724137931
+        },
+        "mdm2_p53": {
+          "vector": 0.05555555555555555,
+          "keyword": 0.05555555555555555,
+          "fused_before_rerank": 0.05555555555555555,
+          "final_after_rerank": 0.05555555555555555
+        },
+        "pcna_cdn1a": {
+          "vector": 0.0,
+          "keyword": 0.0,
+          "fused_before_rerank": 0.0,
+          "final_after_rerank": 0.0
+        },
+        "rash_raf1": {
+          "vector": 0.0,
+          "keyword": 0.0,
+          "fused_before_rerank": 0.0,
+          "final_after_rerank": 0.0
+        }
+      },
+      "corpus": "fulltext",
+      "recall_ceiling": 0.4954,
+      "relevant_labels": 72,
+      "vector_share_of_ceiling": 0.112
     }
   },
-  "corpus_built_at": "2026-12-24T20:21:19Z",
+  "corpus_built_at": "2026-12-24T21:18:03Z",
   "corpora": {
-    "fulltext": "2026-12-24T21:18:03Z",
-    "abstract": "2026-12-24T20:21:19Z"
+    "fulltext": "2026-12-24T21:18:03Z"
   }
 }

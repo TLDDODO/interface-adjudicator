@@ -22,15 +22,17 @@ Reproduce a row: `python scripts/compare_embedders.py --model <name>`
 Rebuild the table: `python scripts/compare_embedders.py --render`
 
 <!-- GENERATED:EMBEDDERS:START -->
-| embedding model | backend | dim | cases | vector | keyword | fused | final |
-|---|---|---|---|---|---|---|---|
-| `sentence-transformers/all-MiniLM-L6-v2` **(best dense)** | fastembed | 384 | 4 | 0.2500 | 0.0417 | 0.0417 | 0.2500 |
-| `BAAI/bge-small-en-v1.5` | fastembed | 384 | 4 | 0.2083 | 0.0417 | 0.0417 | 0.2500 |
-| `ncbi/MedCPT-Query-Encoder` | transformers | 768 | 4 | 0.1250 | 0.0417 | 0.0417 | 0.2500 |
-| `NeuML/pubmedbert-base-embeddings` | transformers | 768 | 4 | 0.0417 | 0.0417 | 0.0417 | 0.0833 |
-| `allenai/specter2_base` | transformers | 768 | 4 | 0.0417 | 0.0417 | 0.0417 | 0.0833 |
+| embedding model | corpus | dim | cases | labels | ceiling | vector | vector / ceiling | keyword | fused | final |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `sentence-transformers/all-MiniLM-L6-v2` **(best on this corpus)** | abstract | 384 | 4 | 15 | 0.9167 | 0.2500 | 0.2727 | 0.0417 | 0.0417 | 0.2500 |
+| `BAAI/bge-small-en-v1.5` | abstract | 384 | 4 | 15 | 0.9167 | 0.2083 | 0.2272 | 0.0417 | 0.0417 | 0.2500 |
+| `ncbi/MedCPT-Query-Encoder` | abstract | 768 | 4 | 15 | 0.9167 | 0.1250 | 0.1364 | 0.0417 | 0.0417 | 0.2500 |
+| `NeuML/pubmedbert-base-embeddings` | abstract | 768 | 4 | 15 | 0.9167 | 0.0417 | 0.0455 | 0.0417 | 0.0417 | 0.0833 |
+| `allenai/specter2_base` | abstract | 768 | 4 | 15 | 0.9167 | 0.0417 | 0.0455 | 0.0417 | 0.0417 | 0.0833 |
+| `sentence-transformers/all-MiniLM-L6-v2` **(best on this corpus)** | fulltext | 384 | 5 | 72 | 0.4954 | 0.0624 | 0.1260 | 0.0499 | 0.0568 | 0.0624 |
+| `BAAI/bge-small-en-v1.5` | fulltext | 384 | 5 | 72 | 0.4954 | 0.0555 | 0.1120 | 0.0499 | 0.0555 | 0.0624 |
 
-recall@5, same corpus and same labels for every row (`results/corpus_cache.json`, built 2026-12-24T20:21:19Z). The keyword column does not depend on the embedding model and is shown only to confirm the corpus really is identical across rows.
+recall@5. Within one corpus every row sees identical passages and identical labels; the keyword column does not depend on the embedding model and is shown to confirm that. **Rows from different corpora are not comparable as raw recall**: `ceiling` is the highest recall@5 that corpus's label counts allow, and `vector / ceiling` is the share of it the dense arm reached, which is the column to compare across corpora.
 <!-- GENERATED:EMBEDDERS:END -->
 
 **The domain models lost, and lost consistently.** Three biomedical or scientific encoders
@@ -98,6 +100,53 @@ Two things this table also shows, which matter for reading the recall numbers be
 
 
 
+### What the full-text corpus did to recall
+
+| corpus | passages stating a residue range | recall@5 ceiling | best dense recall@5 | share of ceiling reached |
+|---|---|---|---|---|
+| abstracts | 15 over 4 scorable cases | 0.9167 | 0.2500 | **0.2727** |
+| full text | 72 over 5 scorable cases | 0.4954 | 0.0624 | **0.1260** |
+
+**The premise was right and the fix did not pay off.** Abstracts really do mostly lack
+interface residue numbers — full text multiplies the passages that state one by nearly five.
+But the retriever finds a *smaller share* of them: the share of achievable recall@5 roughly
+halves, 0.27 to 0.13. The reason is in the chunk counts in the table above: the haystack grew
+about fiftyfold (46 to 1569 chunks for the deepest case) while the needles grew fivefold. More
+of the answer is in the corpus and less of it reaches the top five.
+
+This is reported as a negative result. It is not evidence that full text is useless — it is
+evidence that **dropping a whole paper into the same flat index is the wrong way to use it**.
+What would plausibly fix it (section-aware retrieval that looks in Results and Methods first,
+or a two-stage search that finds the paper and then the paragraph) is not in this round's
+scope: the round was allowed to change the model and the data source, not to add a retrieval
+stage.
+
 ## 4. Final configuration and why
 
-_pending — written once sections 2 and 3 have their numbers._
+| setting | value | why, with the number |
+|---|---|---|
+| embedding model | **`sentence-transformers/all-MiniLM-L6-v2`** (changed from `BAAI/bge-small-en-v1.5`) | higher dense recall@5 on **both** corpora (0.2500 vs 0.2083 on abstracts, 0.0624 vs 0.0555 on full text) and about 20x faster to embed the same passages (8.6 s vs 109.8 s on the abstract corpus; 120 s vs 2796 s on the full-text one). One corpus alone would not justify a switch of 0.0417 — one passage — but the direction is the same on two independent corpora and the speed difference is large and consistent. |
+| biomedical embedding models | **not adopted** | MedCPT 0.1250, PubMedBERT 0.0417, SPECTER2 0.0417, all below both general models on the same corpus and labels. |
+| query prefix | follows the model | the instruction prefix is bge's, and applies only to `BAAI/bge*`; MiniLM is symmetric, so the switch turns it off automatically. |
+| literature corpus | **abstracts by default; Europe PMC full text available and off** | the table above: full text reaches 0.1260 of its achievable recall@5 against 0.2727 for abstracts. It is wired, tested and leak-filtered, so it can be turned on for a single query or a future section-aware retriever, but it does not become the default on this evidence. |
+| chunking | 700/140 for abstracts, 1600/320 for full text | a 700-character window over a whole paper splits a Results paragraph; the chunk statistics confirm no residue range was cut in either corpus. |
+| keyword arm | **kept on** | 0.0417 on abstracts, which is weak, but switching an arm off on 4 scorable cases would be fitting the pipeline to the corpus. |
+| cross-encoder rerank | **kept on** | it is what recovers the fused ranking: 0.0417 fused against 0.2500 after reranking on the abstract corpus. |
+
+### What this round did not establish
+
+- **4 and 5 scorable cases.** Every figure here moves by 0.2 or more when one case changes.
+- **Only recall@5 was measured.** Whether the agent's answers improve is a different question,
+  measured by the benchmark; see the note below.
+- **Open-access coverage is uneven**, so the full-text corpus is much deeper for three pairs
+  and barely changed for two.
+
+### The benchmark was not re-run for this round
+
+The round's plan was "recall goes up, then re-run the benchmark". Recall did not go up: full
+text lowered it, and the model switch moves dense recall by one passage on the abstract
+corpus. What reaches the agent therefore changes very little, and the benchmark figures in
+[`README.md`](../README.md) still describe the default path. Re-running it would measure
+run-to-run noise against a change this small. If the embedding switch is to be credited with
+anything at the benchmark level, that is the measurement to make, and it is named here rather
+than quietly skipped.
