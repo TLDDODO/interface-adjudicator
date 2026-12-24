@@ -1,9 +1,9 @@
 {
   "status": "ok",
   "source": "results/runs.jsonl",
-  "log_lines": 83,
+  "log_lines": 113,
   "log_composition": {
-    "benchmark_case_lines": 60,
+    "benchmark_case_lines": 90,
     "non_benchmark_lines": 23,
     "non_benchmark_by_kind": {
       "agent": 8,
@@ -14,30 +14,30 @@
   "excluded_lines_without_activity": 30,
   "groups": {
     "benchmark_agent": {
-      "queries": 15,
-      "mean_tool_calls": 16.466666666666665,
+      "queries": 30,
+      "mean_tool_calls": 15.7,
       "mean_databases": 3.0,
       "databases_used": [
         "PDBe",
         "PubMed",
         "UniProt"
       ],
-      "mean_data_api_calls": 14.666666666666666,
-      "mean_failed_data_api_calls": 0.0,
-      "mean_llm_calls": 5.933333333333334,
-      "mean_records_processed": 445.6666666666667,
-      "median_wall_clock_s": 30.751,
-      "mean_cost_usd": 0.0031264240000000005,
-      "mean_prompt_tokens": 34086.0,
-      "mean_completion_tokens": 2358.266666666667,
+      "mean_data_api_calls": 13.733333333333,
+      "mean_failed_data_api_calls": 0.066666666667,
+      "mean_llm_calls": 6.9,
+      "mean_records_processed": 476.666666666667,
+      "median_wall_clock_s": 27.61,
+      "mean_cost_usd": 0.003948388267,
+      "mean_prompt_tokens": 41601.566666666666,
+      "mean_completion_tokens": 2683.966666666667,
       "mean_calls_by_database": {
         "PDBe": 4.0,
-        "PubMed": 3.8666666666666667,
-        "UniProt": 6.8
+        "PubMed": 3.033333333333,
+        "UniProt": 6.7
       }
     },
     "benchmark_baseline": {
-      "queries": 15,
+      "queries": 30,
       "mean_tool_calls": 0.0,
       "mean_databases": 0.0,
       "databases_used": [],
@@ -45,8 +45,8 @@
       "mean_failed_data_api_calls": 0.0,
       "mean_llm_calls": 1.0,
       "mean_records_processed": 0.0,
-      "median_wall_clock_s": 0.714,
-      "mean_cost_usd": 5.8632000000000004e-05,
+      "median_wall_clock_s": 0.7075,
+      "mean_cost_usd": 5.8632e-05,
       "mean_prompt_tokens": 122.4,
       "mean_completion_tokens": 58.0,
       "mean_calls_by_database": {}
@@ -65,7 +65,7 @@
       "mean_llm_calls": 4.125,
       "mean_records_processed": 39.25,
       "median_wall_clock_s": 24.289,
-      "mean_cost_usd": 0.0018141060000000002,
+      "mean_cost_usd": 0.001814106,
       "mean_prompt_tokens": 15711.0,
       "mean_completion_tokens": 1496.5,
       "mean_calls_by_database": {
@@ -83,8 +83,8 @@
       "mean_failed_data_api_calls": 0.0,
       "mean_llm_calls": 3.0,
       "mean_records_processed": 0.0,
-      "median_wall_clock_s": 8.504999999999999,
-      "mean_cost_usd": 0.0009204230000000001,
+      "median_wall_clock_s": 8.505,
+      "mean_cost_usd": 0.000920423,
       "mean_prompt_tokens": 3200.75,
       "mean_completion_tokens": 1219.25,
       "mean_calls_by_database": {}

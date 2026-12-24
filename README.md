@@ -34,11 +34,11 @@ don't want to use the web page or an MCP client directly.*
 <!-- GENERATED:KEYRESULTS:START -->
 | Metric | Value |
 |---|---|
-| Benchmark accuracy — agent (with tools) | 0.53 |
-| Benchmark accuracy — no-tool baseline | 0.30 |
+| Benchmark accuracy — agent (with tools) | 0.47 |
+| Benchmark accuracy — no-tool baseline | 0.70 |
 | Injected errors caught | 6 / 7 (86%) |
-| Time per query (median) | 30.8 s |
-| Cost per query (mean) | $0.0031 |
+| Time per query (median) | 27.6 s |
+| Cost per query (mean) | $0.0039 |
 
 5 protein pairs, 3 run(s) each, model `deepseek-chat`. Full numbers, scoring rule and the training-data caveat for the baseline: [`results/benchmark.md`](results/benchmark.md), [`docs/benchmark_design.md`](docs/benchmark_design.md).
 <!-- GENERATED:KEYRESULTS:END -->
@@ -99,6 +99,22 @@ Design principles: **no fabricated data** (unavailable tools report `pending`, n
 placeholder numbers); **no false ground truth** (contradictions are reported, winners
 are not declared); every residue and score originates from a tool, never the model.
 
+### Reliability checks on a predicted interface
+
+Two checks ask whether a predicted interface deserves to be believed. Both only route or
+annotate — neither overrules a prediction, and neither is a verdict about the biology.
+
+| Check | What it asks | Where |
+| --- | --- | --- |
+| **Terminal-proximity trap** | Do most interface residues sit within N residues (default 15, `$TERMINAL_WINDOW`) of a chain N/C terminus? If so it reports `caution` and the reason. Interfaces built from spatially adjacent chain termini are a reported failure mode: a model can score well while those segments are flexible in vivo and do not bind. | `agent/structures.py` → `terminal_proximity_check`; recorded in `results/terminal_proximity.json` |
+| **ipTM triage** | Given an AlphaFold model's ipTM: `≥ 0.8` → working model, `0.6–0.8` → caution (run the full cross-check), `< 0.6` → unresolved. A case with no ipTM runs the existing flow unchanged. | `agent/cases.py` → `iptm_triage`, `Case.iptm` |
+
+**Where these numbers come from:** the ipTM cut-offs are the convention the
+structure-prediction community uses, and the terminal window is a convention too. Neither
+is this project's invention, and nothing in this repository measures or validates them —
+they are routing thresholds, not findings. The terminal-proximity *result* for FAT10–MAD2
+is produced by `scripts/run_terminal_check.py`, not typed in.
+
 ## v1 → v2: what was added and why
 
 v1 was evaluated on one case (n = 1). v2 keeps every v1 capability and adds what a
@@ -114,6 +130,8 @@ non-programmers to use it.
 | **No-tool baseline** (same model, no tools) | measures what the tools add over the model reciting a classic complex it may have seen in training |
 | **Error injection** (`agent/error_injection.py`, FAT10–MAD2) | measures whether wrong input (shifted numbering, out-of-range residues, fabricated MD scores, wrong UniProt accession) is caught, and reports what is not |
 | **Generalised inputs** (`agent/cases.py`, `cases/`) | tools take the protein pair from a case instead of FAT10/MAD2 constants |
+| **Terminal-proximity trap check** (`agent/structures.py`) | flags an interface that is mostly packed against a chain terminus — a reported prediction failure mode — as `caution`, with the reason |
+| **ipTM triage** (`agent/cases.py`) | routes a pair by its AlphaFold ipTM into working-model / caution / unresolved, using the community's cut-offs |
 | **Live PDBe query wired in** | v1 described it but did not call it; the README status now matches the code |
 | **Dify access** (`docs/openapi.json`, `docs/dify_setup.md`, `docs/user_guide.md`) | lets non-technical scientists use it through the existing API |
 | **Business case** (`docs/business_case.md`) | manual vs agent workflow, cost and time per run, risks |
@@ -124,16 +142,16 @@ expectation (UBL1 6–81) are reported as a contradiction, without declaring a w
 ### Results
 
 <!-- GENERATED:BENCHMARK:START -->
-Model `deepseek-chat`, 3 run(s) per case and arm, generated 2026-09-26T09:04:40Z. Score = mean of the two proteins' region hits (recall ≥ 50%, predicted length ≤ 2× the true span).
+Model `deepseek-chat`, 3 run(s) per case and arm, generated 2026-12-24T10:06:35Z. Score = mean of the two proteins' region hits (recall ≥ 50%, predicted length ≤ 2× the true span).
 
 | pair | truth PDB | agent | no-tool baseline |
 |---|---|---|---|
-| B2CL1-BAK | 1BXL | 0.67 | 0.00 |
-| CDK2-CCNA2 | 1FIN | 0.50 | 0.00 |
-| MDM2-P53 | 1YCR | 1.00 | 1.00 |
-| PCNA-CDN1A | 1AXC | 0.50 | 0.50 |
-| RASH-RAF1 | 4G0N | 0.00 | 0.00 |
-| **overall** | | **0.53** | **0.30** |
+| B2CL1-BAK | 1BXL | 0.50 | 0.50 |
+| CDK2-CCNA2 | 1FIN | 0.33 | 1.00 |
+| MDM2-P53 | 1YCR | 0.67 | 1.00 |
+| PCNA-CDN1A | 1AXC | 0.67 | 1.00 |
+| RASH-RAF1 | 4G0N | 0.17 | 0.00 |
+| **overall** | | **0.47** | **0.70** |
 
 Error injection (FAT10–MAD2): 6 of 7 injected errors caught (86%); passed through 1; inconclusive 0.
 

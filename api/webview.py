@@ -293,7 +293,12 @@ def paraphrase_ok(raw: str, item) -> bool:
         zh, en = item["zh"].strip(), item["en"].strip()
     except Exception:
         return False
-    if not (0 < len(zh) <= 400 and 0 < len(en) <= 400 and _CJK.search(zh) and not _CJK.search(en)):
+    # The cap only stops a rambling paraphrase. It scales with the note so that a long
+    # flag is not rejected outright: a note of ~400 characters could otherwise never be
+    # paraphrased, and the reader would always get the generic fallback for exactly the
+    # most detailed note.
+    cap = max(400, len(raw) + 40)
+    if not (0 < len(zh) <= cap and 0 < len(en) <= cap and _CJK.search(zh) and not _CJK.search(en)):
         return False
     if not (_digits(zh) == _digits(raw) == _digits(en)):
         return False

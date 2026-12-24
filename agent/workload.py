@@ -20,9 +20,16 @@ def read_log(path) -> list[dict]:
     return out
 
 
+# Aggregates are rounded so the committed JSON is byte-identical whichever machine
+# regenerates it. Unrounded means can differ in the final float digit between platforms,
+# which is what made the committed-file check fail. 12 dp is far finer than any metric
+# here (costs are ~1e-3 USD), so no reported precision is lost.
+_DP = 12
+
+
 def _mean(xs):
     xs = [x for x in xs if x is not None]
-    return sum(xs) / len(xs) if xs else None
+    return round(sum(xs) / len(xs), _DP) if xs else None
 
 
 def _group(lines: list[dict]) -> dict:
@@ -37,7 +44,7 @@ def _group(lines: list[dict]) -> dict:
         "mean_failed_data_api_calls": _mean([a["failed_calls"] for a in acts]),
         "mean_llm_calls": _mean([x["llm_calls"] for x in lines]),
         "mean_records_processed": _mean([a["records_processed"] for a in acts]),
-        "median_wall_clock_s": statistics.median([x["wall_clock_s"] for x in lines]),
+        "median_wall_clock_s": round(statistics.median([x["wall_clock_s"] for x in lines]), _DP),
         "mean_cost_usd": _mean([x.get("cost_usd") for x in lines]),
         "mean_prompt_tokens": _mean([x["prompt_tokens"] for x in lines]),
         "mean_completion_tokens": _mean([x["completion_tokens"] for x in lines]),
