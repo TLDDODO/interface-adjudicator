@@ -256,14 +256,21 @@ this file; see `results/baseline_snapshot.md`, `results/failure_analysis.md`,
      compared against FAT10's predicted residue numbers — a category error that produced a
      plausible-looking 9-residue "overlap". Evidence is now per accession throughout.
   2. the predicted interface used all 15 MD contacts instead of the persistent core
-     (occupancy >= 0.5, the same definition Stage 4 of the report already used). L31 and R60
-     are low-occupancy contacts inside UBL1, so the dossier reported `supported` — i.e. it
-     had quietly dissolved the FAT10–MAD2 contradiction. With the persistent core it reports
-     `contradicted`, as it must. A regression test pins this.
-- New, and worth noting: FAT10's persistent C-terminal interface (160–165) coincides with the
-  face FAT10 reuses in its solved complexes with other partners (PDB 7PYV, 28MJ/28MK/28MQ,
-  9E8O). That is independent support for the MD interface being a real binding surface. It
-  does not resolve the contradiction with UBL1 6–81 and the dossier does not claim it does.
+     (occupancy >= 0.5, the same definition Stage 4 of the report already used). K31 (0.115)
+     and R60 (0.076) are low-occupancy contacts inside UBL1, so the dossier reported
+     `supported` — i.e. it had quietly dissolved the FAT10–MAD2 contradiction. With the
+     persistent core it reports `contradicted`, as it must. A regression test pins this.
+- The dossier is committed as `results/t3_dossier.json` / `.md`
+  (`python scripts/run_dossier.py`), so every line in it is citable.
+- Observation, stated neutrally and not as support for either side: the residues of FAT10's
+  persistent interface (160–165, per `results/t3_dossier.json`) also appear in the interfaces
+  of FAT10's solved complexes with other partners. One of those, 7PYV, is the FAT10–UBA6
+  complex, where the C-terminal Gly-Gly is the **covalent conjugation site** — a
+  ubiquitin-like modifier presents that diglycine to every enzyme that conjugates it, so the
+  overlap is expected and is not evidence of a comparable non-covalent binding face. The same
+  residues are also what T1 flags as `caution` (`results/terminal_proximity.json`: 8 of 15
+  within 15 of the C-terminus). The dossier now states this caveat in its own footer, and the
+  FAT10–MAD2 verdict stays `contradicted` either way.
 
 ### T5+T6 reviewer notes applied · 2026-12-24
 Reviewer verdict on 570e848: **PASS** with five notes. All five addressed:
@@ -283,3 +290,18 @@ Reviewer verdict on 570e848: **PASS** with five notes. All five addressed:
 5. Process: T5 and T6 landed in one commit (they share `agent/tools.py`) and that commit also
    carried the `run_agent.py` dispatch fix. Disclosed in the commit message and the README
    block rather than hidden; noted here as a deviation from one-commit-per-step.
+- Reviewer verdict on 20864ce: **BLOCK**, three issues, all three fixed in the next commit:
+  1. `L31` was written in a code comment, this progress note and a test fixture; the MD data
+     has `K31`. Corrected, and a new guard (`tests/test_residue_labels_in_prose.py`) scans
+     every doc and source file for residue labels and checks each letter against
+     `analysis/md_interface_scores.json`. Writing `R60 (0.153)` into the corrected note was a
+     second instance of the same mistake in the same hour; the real value is 0.076.
+  2. The dossier was written only to the gitignored `outputs/`, so a note citing PDB IDs from
+     it had no committed source. `scripts/run_dossier.py` now writes
+     `results/t3_dossier.{json,md}`.
+  3. The note framed the partner-face overlap as "independent support" for the MD interface.
+     Restated neutrally: 7PYV is the FAT10–UBA6 complex where the C-terminal Gly-Gly is the
+     covalent conjugation site, so the overlap is expected and proves nothing about
+     non-covalent binding. The dossier now carries that caveat in its own footer.
+  Non-blocking notes also applied: `verdict()`'s unused `lines` parameter dropped, and
+  `gather_dossier()` now has an offline wiring test.

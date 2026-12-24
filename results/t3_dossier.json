@@ -1,0 +1,85 @@
+{
+  "pair": "FAT10–MAD2",
+  "lines": [
+    {
+      "section": "Predicted interface (O15205)",
+      "claim": "6 residue(s): 163, 162, 164, 160, 165, 161 (MD-contacts(100ns), occupancy >= 0.5)",
+      "source": "analysis/md_interface_scores.json",
+      "source_kind": "local_file",
+      "status": "sourced"
+    },
+    {
+      "section": "Same face with other partners (O15205)",
+      "claim": "9 other partner(s); 30 residue(s) lie in the interface against two or more of them",
+      "source": "PDB 28MJ, 28MK, 28MQ, 7PYV, 9E8O",
+      "source_kind": "pdb",
+      "status": "sourced"
+    },
+    {
+      "section": "Same face with other partners (O15205)",
+      "claim": "the prediction overlaps that reused face at 6 residue(s): 160, 161, 162, 163, 164, 165",
+      "source": "PDB 28MJ, 28MK, 28MQ, 7PYV, 9E8O",
+      "source_kind": "pdb",
+      "status": "sourced"
+    },
+    {
+      "section": "Literature mutagenesis of those residues (O15205)",
+      "claim": "no abstracts were retrieved, so whether these residues have been mutated is unknown",
+      "source": "",
+      "source_kind": "none",
+      "status": "pending"
+    },
+    {
+      "section": "Terminal-proximity trap (O15205)",
+      "claim": "6 of 6 interface residues (100%) sit near a chain terminus (6 within 15 of the C-terminus) of a 165-residue sequence. Interfaces built from spatially adjacent chain termini are a reported prediction failure mode: the model can score well while those segments are flexible in vivo and do not bind. Treat the interface as unconfirmed until independent experimental evidence supports it; a contact-occupancy run on the same model inherits that model's geometry and cannot settle the question. This is a caution, not a rejection - a real interface can also lie near a terminus.",
+      "source": "reported prediction failure mode, not established by this repository; checked against the UniProt sequence length (165)",
+      "source_kind": "local_file",
+      "status": "sourced"
+    },
+    {
+      "section": "Predicted interface (Q13257)",
+      "claim": "nothing to check: no prediction was supplied for this protein",
+      "source": "",
+      "source_kind": "none",
+      "status": "pending"
+    },
+    {
+      "section": "Same face with other partners (Q13257)",
+      "claim": "6 other partner(s); 54 residue(s) lie in the interface against two or more of them",
+      "source": "PDB 1GO4, 1KLQ, 2QYF, 2V64, 5KHU, 5LCW, 6F0X, 6TLJ",
+      "source_kind": "pdb",
+      "status": "sourced"
+    },
+    {
+      "section": "Same face with other partners (Q13257)",
+      "claim": "there is no predicted interface for this protein to compare against that face",
+      "source": "PDB 1GO4, 1KLQ, 2QYF, 2V64, 5KHU, 5LCW, 6F0X, 6TLJ",
+      "source_kind": "pdb",
+      "status": "sourced"
+    },
+    {
+      "section": "Literature mutagenesis of those residues (Q13257)",
+      "claim": "no abstracts were retrieved, so whether these residues have been mutated is unknown",
+      "source": "",
+      "source_kind": "none",
+      "status": "pending"
+    },
+    {
+      "section": "Terminal-proximity trap (Q13257)",
+      "claim": "not assessed: sequence length is unknown, so distance to the termini cannot be measured",
+      "source": "",
+      "source_kind": "none",
+      "status": "pending"
+    }
+  ],
+  "verdict": {
+    "verdict": "contradicted",
+    "subject": "O15205",
+    "reason": "none of the 6 predicted residue(s) of O15205 lies inside the expected region Ubiquitin-like 1 (N-terminal domain); the model and the literature/annotation disagree. This dossier reports the disagreement and does not choose between them",
+    "rests_on": [
+      "Domain ranges: UniProt O15205 feature table (verified). Binding region: Theng et al. 2014 PNAS + NMR PDB 2MBE (first FAT10 domain). Use search_literature to corroborate the binding-region claim live."
+    ]
+  },
+  "n_pending": 4,
+  "n_sourced": 6
+}

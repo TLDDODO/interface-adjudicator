@@ -306,7 +306,7 @@ def terminal_lines(acc: str, terminal: dict | None) -> list[dict]:
                  "local_file" if cite else "none")]
 
 
-def verdict(predicted: dict, expected: dict | None, faces: dict, lines: list[dict]) -> dict:
+def verdict(predicted: dict, expected: dict | None, faces: dict) -> dict:
     """supported | contradicted | insufficient, judged on the protein the expectation is about."""
     exp_acc = (expected or {}).get("uniprot")
     exp_positions = parse_range((expected or {}).get("residue_range"))
@@ -372,7 +372,7 @@ def build_dossier(*, pair: str, predicted: dict, expected: dict | None,
         lines += partner_face_lines(acc, faces.get(acc), pos)
         lines += mutation_lines(acc, literature, pos)
         lines += terminal_lines(acc, terminal.get(acc))
-    v = verdict(predicted, expected, faces, lines)
+    v = verdict(predicted, expected, faces)
     return {"pair": pair, "lines": lines, "verdict": v,
             "n_pending": sum(1 for x in lines if x["status"] == "pending"),
             "n_sourced": sum(1 for x in lines if x["status"] == "sourced")}
@@ -395,7 +395,14 @@ def render_dossier(d: dict) -> str:
               "not a finding: it records that the check could not be made. `contradicted` "
               "means the sources disagree with the prediction, not that the prediction is "
               "wrong. Residue numbering is per UniProt accession and is never compared across "
-              "proteins."]
+              "proteins.",
+          "",
+          "A residue overlap with another complex is **not** evidence of the same binding "
+          "mode. A ubiquitin-like modifier, for instance, presents its C-terminal diglycine "
+          "to every enzyme that conjugates it, so a C-terminal overlap with a conjugation "
+          "complex is expected and says nothing about non-covalent binding. Read the "
+          "partner-face lines as 'these residues are at an interface in that entry', and "
+          "open the entry before drawing anything further from it."]
     return "\n".join(L) + "\n"
 
 
@@ -418,7 +425,7 @@ def gather_dossier(case=None) -> dict:
             # The PERSISTENT interface, the same definition Stage 4 of this report uses:
             # contacts held for at least half the trajectory. Transient low-occupancy
             # contacts are not the model's interface, and counting them here would quietly
-            # turn the FAT10-MAD2 contradiction into an overlap (L31 and R60 are contacts at
+            # turn the FAT10-MAD2 contradiction into an overlap (K31 and R60 are contacts at
             # low occupancy inside UBL1 while every persistent contact is C-terminal).
             core = sorted((k for k, v in occ.items() if v >= OCCUPANCY_CORE),
                           key=lambda k: -occ[k])

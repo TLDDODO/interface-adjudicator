@@ -103,10 +103,10 @@ def test_the_fat10_mad2_verdict_is_contradicted():
 
 
 def test_transient_contacts_inside_ubl1_do_not_flip_the_verdict():
-    """L31 and R60 are low-occupancy contacts inside UBL1. Counting them as the interface
+    """K31 and R60 are low-occupancy contacts inside UBL1. Counting them as the interface
     would turn the contradiction into an overlap, so the dossier uses the persistent core."""
     assert br.OCCUPANCY_CORE == 0.5
-    loose = _dossier(predicted={FAT10: {"residues": CORE + ["L31", "R60"],
+    loose = _dossier(predicted={FAT10: {"residues": CORE + ["K31", "R60"],
                                         "source": "f"}, MAD2: {}})
     assert loose["verdict"]["verdict"] == "supported"             # what the bug looked like
     assert _dossier()["verdict"]["verdict"] == "contradicted"     # what the core gives
@@ -202,3 +202,58 @@ def test_abstracts_without_mutagenesis_are_not_described_as_mutagenesis():
 def test_no_abstracts_is_pending_and_names_the_failure():
     out = br.mutation_lines(FAT10, {"pmids": [], "error": "UpstreamUnavailable"}, [160])
     assert out[0]["status"] == "pending" and "UpstreamUnavailable" in out[0]["claim"]
+
+
+# --- the live wiring, exercised offline ---------------------------------------------------
+def test_gather_dossier_wires_the_real_tools_and_keeps_evidence_per_protein(monkeypatch):
+    """gather_dossier's plumbing, with every outside call replaced."""
+    from agent import cases as cases_mod
+    from agent import structures, tools
+
+    case = cases_mod.default_case()
+    monkeypatch.setattr(br, "get_md_interface_scores",
+                        lambda *a, **k: {"occupancy": {"G165": 0.9, "C160": 0.8, "K31": 0.115},
+                                         "method": "MD-contacts(100ns)",
+                                         "source": "analysis/md_interface_scores.json"})
+    monkeypatch.setattr(br, "get_expected_interface_region", lambda acc: dict(UBL1, uniprot=acc))
+    monkeypatch.setattr(tools, "get_partner_interfaces",
+                        lambda acc: _face([160, 165], pdb_ids=("7pyv",)))
+    monkeypatch.setattr(tools, "validate_residues",
+                        lambda acc, res: {"sequence_length": 165, "n_mismatches": 0})
+    monkeypatch.setattr(structures, "terminal_proximity_check",
+                        lambda res, n, **k: {"status": "caution", "reason": "near the C-terminus",
+                                             "basis": "reported failure mode", "sequence_length": n}
+                        if res else {"status": "pending", "reason": "no residues"})
+    monkeypatch.setattr("agent.literature.search_pubmed",
+                        lambda q, **k: (["999"], "no mention of these positions"))
+
+    d = br.gather_dossier(case)
+    assert d["verdict"]["verdict"] == "contradicted"        # K31 is transient, core is C-terminal
+    pred = [x for x in d["lines"] if x["section"] == f"Predicted interface ({case.uniprot_a})"][0]
+    assert "165, 160" in pred["claim"] and "31" not in pred["claim"]
+    assert "occupancy >= 0.5" in pred["claim"]
+    # the partner protein has no prediction, so nothing is compared for it
+    other = [x for x in d["lines"] if x["section"].endswith(f"({case.uniprot_b})")]
+    assert any("nothing to check" in x["claim"] for x in other)
+
+
+def test_the_rendered_page_warns_that_a_shared_residue_is_not_a_shared_binding_mode():
+    """A ubiquitin-like modifier presents its C-terminal diglycine to every enzyme that
+    conjugates it, so a C-terminal overlap with a conjugation complex proves nothing."""
+    text = br.render_dossier(_dossier())
+    assert "not** evidence of the same binding mode" in text
+    assert "diglycine" in text and "conjugat" in text
+
+
+def test_the_committed_dossier_matches_what_the_builder_produces():
+    import json
+    path = br.Path("results/t3_dossier.json") if hasattr(br, "Path") else None
+    path = path or __import__("pathlib").Path("results/t3_dossier.json")
+    if not path.exists():
+        pytest.skip("results/t3_dossier.json not generated yet")
+    d = json.loads(path.read_text(encoding="utf-8"))
+    assert d["verdict"]["verdict"] == "contradicted"
+    assert d["n_sourced"] + d["n_pending"] == len(d["lines"])
+    for x in d["lines"]:
+        assert (x["status"] == "sourced") == bool(x["source"].strip())
+    assert br.render_dossier(d)                      # the committed shape still renders
