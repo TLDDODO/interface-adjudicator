@@ -37,7 +37,6 @@ import json
 import math
 import os
 import re
-import urllib.parse
 import xml.etree.ElementTree as ET
 from collections import Counter
 from dataclasses import asdict, dataclass, field
@@ -48,7 +47,6 @@ from . import net
 EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 EMBED_MODEL = "BAAI/bge-small-en-v1.5"
 RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
-INDEX_DIR = Path(os.environ.get("RAG_INDEX_DIR", "results/rag_index"))
 
 # fastembed reaches the Hub through its Xet backend by default, which not every network
 # allows; the classic CDN path works everywhere the Hub itself does.
@@ -211,7 +209,6 @@ class VectorStore:
     def __init__(self, chunks: list[dict], path: Path | None = None):
         import faiss
         self.chunks = chunks
-        self.path = Path(path or INDEX_DIR)
         vectors = embed([c["text"] for c in chunks])
         self.index = faiss.IndexFlatIP(vectors.shape[1])
         self.index.add(vectors)
@@ -222,14 +219,6 @@ class VectorStore:
             return []
         scores, idx = self.index.search(embed([query]), min(k, len(self.chunks)))
         return [(self.chunks[i], float(s)) for i, s in zip(idx[0], scores[0]) if i >= 0]
-
-    def save(self) -> Path:
-        import faiss
-        self.path.mkdir(parents=True, exist_ok=True)
-        faiss.write_index(self.index, str(self.path / "chunks.faiss"))
-        (self.path / "chunks.json").write_text(
-            json.dumps(self.chunks, ensure_ascii=False), encoding="utf-8")
-        return self.path
 
 
 # --- stage 4: hybrid retrieval ---------------------------------------------------------------

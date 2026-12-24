@@ -1,6 +1,8 @@
 """Measure each stage of the retrieval pipeline (T7), one stage at a time.
 
-    DEEPSEEK_API_KEY=... python scripts/run_rag_eval.py [--questions 6] [--generate 3]
+    DEEPSEEK_API_KEY=... python scripts/run_rag_eval.py
+    python scripts/run_rag_eval.py --render-only      # re-render the .md from the .json
+    python scripts/run_rag_eval.py --generate full,no_rerank   # which ablations also generate
 
 Writes results/rag_metrics.json and results/rag_metrics.md.
 
@@ -9,7 +11,8 @@ How relevance is defined, without any hand labelling
 A passage is RELEVANT to a question when it states a residue span that overlaps the
 reference interface for that pair. The reference comes from a committed file, never from
 reading the abstracts:
-  * benchmark pairs  -> the ground-truth interface residues in benchmark/*.yaml (from PDBe)
+  * benchmark pairs  -> the ground-truth interface residues recorded for the case (from
+                        PDBe, via docs/benchmark_evidence/evidence.json)
   * FAT10-MAD2       -> the literature expectation UBL1 6-81, which is what the repository
                         already cites; it is an expectation, not ground truth, and is
                         labelled that way in the report.
@@ -182,11 +185,18 @@ def render(data: dict) -> str:
           "recall@k fused | recall@k after rerank | top-k changed by rerank |",
           "|---|---|---|---|---|---|---|"]
     fmt = lambda v: "n/a" if v is None else f"{v:.2f}"
+
+    def arm(run, key, value):
+        """An arm that was switched off reads `off`, never a measured 0.00."""
+        return "off" if (run.get("config") or {}).get(key) is False else fmt(value)
+
     for run in data["runs"]:
         s = run["summary"]
         L.append(f"| `{run['ablation']}` | {s['questions_with_a_relevant_passage']}/"
-                 f"{s['questions']} | {fmt(s['recall_vector'])} | {fmt(s['recall_keyword'])} | "
-                 f"{fmt(s['recall_fused_before_rerank'])} | {fmt(s['recall_after_rerank'])} | "
+                 f"{s['questions']} | {arm(run, 'use_vector', s['recall_vector'])} | "
+                 f"{arm(run, 'use_keyword', s['recall_keyword'])} | "
+                 f"{fmt(s['recall_fused_before_rerank'])} | "
+                 f"{arm(run, 'use_rerank', s['recall_after_rerank'])} | "
                  f"{s['rerank_changed_top_k']}/{s['questions']} |")
     gen_runs = [r for r in data["runs"] if "intrinsic_hallucination_rate" in r["summary"]]
     if gen_runs:
@@ -216,9 +226,20 @@ def main(argv=None) -> int:
     ap.add_argument("--generate", default="full,keyword_only,no_rerank",
                     help="comma-separated ablations to run generation for (costs LLM calls)")
     ap.add_argument("--out", default="results")
+    ap.add_argument("--render-only", action="store_true",
+                    help="re-render the .md from the committed .json, measuring nothing")
     args = ap.parse_args(argv)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+
+    if args.render_only:
+        # Re-render the report from the measurement already on disk. Nothing is measured and
+        # no number changes; this exists so a presentation fix cannot quietly become a
+        # re-measurement with different numbers.
+        data = json.loads((out / "rag_metrics.json").read_text(encoding="utf-8"))
+        (out / "rag_metrics.md").write_text(render(data), encoding="utf-8")
+        print(f"re-rendered {out}/rag_metrics.md from the committed JSON (nothing measured)")
+        return 0
 
     generate_for = {x.strip() for x in args.generate.split(",") if x.strip()}
     if generate_for and not os.environ.get("DEEPSEEK_API_KEY"):

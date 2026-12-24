@@ -3,7 +3,6 @@ counted separately. Runs offline: no model is downloaded and no request is made.
 """
 import json
 
-import pytest
 
 from agent import rag
 
@@ -138,7 +137,7 @@ def test_retrieval_without_the_optional_backends_falls_back_to_keyword(monkeypat
 def test_a_failing_vector_store_degrades_instead_of_raising(monkeypatch):
     monkeypatch.setattr(rag, "available", lambda: {"fastembed": True, "faiss": True})
 
-    def boom(chunks, path=None):
+    def boom(chunks):
         raise RuntimeError("index unavailable")
 
     monkeypatch.setattr(rag, "VectorStore", boom)
@@ -350,3 +349,76 @@ def test_an_empty_corpus_falls_back_rather_than_answering_from_nothing(monkeypat
     monkeypatch.setattr(rag, "build_corpus", lambda pmids, cfg: ([], []))
     monkeypatch.setattr(literature, "make_client", lambda: _FakeLLM('{"claim": "fallback"}'))
     assert literature.retrieve_binding_region("q")["claim"] == "fallback"
+
+
+# --- the provenance string must state what actually happened --------------------------------
+def _rag_out(**over):
+    base = {"status": "ok",
+            "answer": {"claim": "residues 6-81 [PMID:11111111]", "region": "6-81",
+                       "domain": "UBL1"},
+            "grounding": {"citations": {"cited": ["11111111"],
+                                        "all_citations_verified": True}},
+            "passages": [{"id": "11111111#0", "pmid": "11111111"}],
+            "retrieval": {"stages": {}}}
+    base.update(over)
+    return base
+
+
+def _run(monkeypatch, rag_out, pmids=("11111111", "22222222")):
+    from agent import literature
+    monkeypatch.setattr(literature, "search_pubmed", lambda q, **k: (list(pmids), "text"))
+    monkeypatch.setattr(rag, "build_corpus", lambda p, cfg: ([], _chunks()))
+    monkeypatch.setattr(rag, "answer_question", lambda *a, **k: rag_out)
+    monkeypatch.setattr(literature, "make_client",
+                        lambda: (_ for _ in ()).throw(AssertionError("the old path ran")))
+    return literature.retrieve_binding_region("q")
+
+
+def test_verified_citations_are_described_as_verified(monkeypatch):
+    out = _run(monkeypatch, _rag_out())
+    assert "every citation verified" in out["source"] and "11111111" in out["source"]
+
+
+def test_a_failed_verification_is_never_described_as_verified(monkeypatch):
+    """This string is printed to the reader under a 'live PubMed' label, so it may not
+    claim a check that failed."""
+    out = _run(monkeypatch, _rag_out(grounding={"citations": {
+        "cited": ["11111111"], "all_citations_verified": False}}))
+    assert "CITATIONS NOT VERIFIED" in out["source"]
+    assert "every citation verified" not in out["source"]
+    assert out["citations_verified"] is False
+
+
+def test_verification_switched_off_says_so_rather_than_claiming_a_check(monkeypatch):
+    out = _run(monkeypatch, _rag_out(grounding={}))
+    assert "verification was switched off" in out["source"]
+    assert "verified against" not in out["source"]
+    assert out["citations_verified"] is None
+
+
+def test_an_answer_citing_nothing_is_not_attributed_to_the_whole_corpus(monkeypatch):
+    """An uncited claim must not borrow the authority of every paper in the index."""
+    out = _run(monkeypatch, _rag_out(grounding={"citations": {
+        "cited": [], "all_citations_verified": False}}))
+    assert out["pmids"] == []
+    assert "22222222" not in out["source"] and "11111111" not in out["source"]
+    assert "cited none" in out["source"]
+
+
+def test_held_out_pmids_are_never_indexed(monkeypatch):
+    """The parameter exists to keep a benchmark pair's own complex papers out; it is applied,
+    not ignored."""
+    from agent import literature
+    seen = {}
+    monkeypatch.setattr(rag, "build_corpus",
+                        lambda pmids, cfg: (seen.setdefault("pmids", list(pmids)), ([], _chunks()))[1])
+    monkeypatch.setattr(rag, "answer_question", lambda *a, **k: _rag_out())
+    literature.retrieve_binding_region_rag("q", ["111", "222", "333"], exclude_pmids=["222"])
+    assert seen["pmids"] == ["111", "333"]
+
+
+def test_withholding_every_pmid_falls_back_rather_than_indexing_nothing(monkeypatch):
+    from agent import literature
+    monkeypatch.setattr(rag, "build_corpus",
+                        lambda *a: (_ for _ in ()).throw(AssertionError("indexed an empty corpus")))
+    assert literature.retrieve_binding_region_rag("q", ["111"], exclude_pmids=["111"]) is None

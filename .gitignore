@@ -15,3 +15,7 @@ outputs/*
 
 # on-disk HTTP cache (agent/httpcache.py) - regenerated on demand, never committed
 results/http_cache.sqlite*
+
+# Build artefacts from `python -m build` (T8 packaging).
+build/
+dist/

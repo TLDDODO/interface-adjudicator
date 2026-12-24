@@ -99,6 +99,10 @@ def retrieve_binding_region_rag(query: str, pmids, exclude_pmids=()) -> dict | N
     from . import rag
     if not any(rag.available().values()) and not rag.RagConfig().use_keyword:
         return None
+    held_out = {str(x) for x in exclude_pmids}
+    pmids = [p for p in pmids if str(p) not in held_out]
+    if not pmids:
+        return None
     try:
         _records, chunks = rag.build_corpus(pmids, rag.RagConfig())
     except Exception:
@@ -110,20 +114,35 @@ def retrieve_binding_region_rag(query: str, pmids, exclude_pmids=()) -> dict | N
     if out.get("status") != "ok":
         return None
     answer, grounding = out.get("answer") or {}, out.get("grounding") or {}
-    cited = (grounding.get("citations") or {}).get("cited") or []
+    citations = grounding.get("citations") or {}
+    cited = citations.get("cited") or []
+    verified = citations.get("all_citations_verified")
+    # The provenance string is read verbatim by analysis/build_report.py and printed under a
+    # "live PubMed" label, so it must state what actually happened. Saying "citations
+    # verified" when verification was switched off, or when it failed, would be the exact
+    # false label this step exists to prevent.
+    if verified is True:
+        note = "retrieved passages, every citation verified against them"
+    elif verified is False:
+        note = "retrieved passages, CITATIONS NOT VERIFIED"
+    else:
+        note = "retrieved passages, citation verification was switched off"
+    # No citation means no paper was shown to support the claim. Listing the whole corpus
+    # here would attribute it to papers that were merely in the index.
+    source = (f"PubMed PMIDs {', '.join(cited)} ({note})" if cited
+              else f"PubMed, {len(pmids)} abstract(s) indexed; the answer cited none ({note})")
     return {
         "retrieved_live": True,
         "claim": answer.get("claim") or "",
         "evidence_quote": (out.get("passages") or [{}])[0].get("id", ""),
         "region": answer.get("region") or "",
         "domain": answer.get("domain") or "",
-        "source": f"PubMed PMIDs {', '.join(cited or [str(p) for p in pmids])} "
-                  f"(retrieved passages, citations verified)",
-        "pmids": cited or [str(p) for p in pmids],
+        "source": source,
+        "pmids": cited,
         "pipeline": "rag",
         "grounding": {k: grounding.get(k) for k in
                       ("intrinsic_hallucination", "extrinsic_hallucination")},
-        "citations_verified": (grounding.get("citations") or {}).get("all_citations_verified"),
+        "citations_verified": verified,
         "retrieval": out.get("retrieval"),
         "flags": out.get("flags", []),
     }

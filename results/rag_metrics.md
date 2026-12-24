@@ -23,9 +23,9 @@ Questions and their corpora:
 |---|---|---|---|---|---|---|
 | `full` | 2/6 | 0.00 | 0.75 | 0.75 | 0.25 | 5/6 |
 | `no_cleaning` | 2/6 | 0.00 | 0.75 | 0.75 | 0.25 | 5/6 |
-| `keyword_only` | 2/6 | 0.00 | 0.75 | 0.75 | 0.25 | 5/6 |
-| `vector_only` | 2/6 | 0.00 | 0.00 | 0.00 | 0.25 | 5/6 |
-| `no_rerank` | 2/6 | 0.00 | 0.75 | 0.75 | 0.75 | 0/6 |
+| `keyword_only` | 2/6 | off | 0.75 | 0.75 | 0.25 | 5/6 |
+| `vector_only` | 2/6 | 0.00 | off | 0.00 | 0.25 | 5/6 |
+| `no_rerank` | 2/6 | 0.00 | 0.75 | 0.75 | off | 0/6 |
 | `small_chunks` | 2/6 | 0.00 | 0.50 | 0.50 | 0.25 | 6/6 |
 
 ## Hallucination, measured as two separate things
