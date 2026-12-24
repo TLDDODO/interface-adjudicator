@@ -152,6 +152,44 @@
           "final_after_rerank": 0.0
         }
       }
+    },
+    "sentence-transformers/all-MiniLM-L6-v2": {
+      "model": "sentence-transformers/all-MiniLM-L6-v2",
+      "dim": 384,
+      "scorable_cases": 4,
+      "vector": 0.25,
+      "keyword": 0.0417,
+      "fused_before_rerank": 0.0417,
+      "final": 0.25,
+      "seconds": 8.6,
+      "backend": "fastembed",
+      "measured_at": "2026-12-24T20:28:09Z",
+      "per_case": {
+        "cdk2_ccna2": {
+          "vector": 0.0,
+          "keyword": 0.0,
+          "fused_before_rerank": 0.0,
+          "final_after_rerank": 0.0
+        },
+        "mdm2_p53": {
+          "vector": 0.3333333333333333,
+          "keyword": 0.16666666666666666,
+          "fused_before_rerank": 0.16666666666666666,
+          "final_after_rerank": 0.3333333333333333
+        },
+        "pcna_cdn1a": {
+          "vector": 0.16666666666666666,
+          "keyword": 0.0,
+          "fused_before_rerank": 0.0,
+          "final_after_rerank": 0.16666666666666666
+        },
+        "rash_raf1": {
+          "vector": 0.5,
+          "keyword": 0.0,
+          "fused_before_rerank": 0.0,
+          "final_after_rerank": 0.5
+        }
+      }
     }
   },
   "corpus_built_at": "2026-12-24T20:21:19Z"

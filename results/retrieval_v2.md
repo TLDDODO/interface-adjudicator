@@ -24,13 +24,29 @@ Rebuild the table: `python scripts/compare_embedders.py --render`
 <!-- GENERATED:EMBEDDERS:START -->
 | embedding model | backend | dim | cases | vector | keyword | fused | final |
 |---|---|---|---|---|---|---|---|
-| `BAAI/bge-small-en-v1.5` **(best dense)** | fastembed | 384 | 4 | 0.2083 | 0.0417 | 0.0417 | 0.2500 |
+| `sentence-transformers/all-MiniLM-L6-v2` **(best dense)** | fastembed | 384 | 4 | 0.2500 | 0.0417 | 0.0417 | 0.2500 |
+| `BAAI/bge-small-en-v1.5` | fastembed | 384 | 4 | 0.2083 | 0.0417 | 0.0417 | 0.2500 |
 | `ncbi/MedCPT-Query-Encoder` | transformers | 768 | 4 | 0.1250 | 0.0417 | 0.0417 | 0.2500 |
 | `NeuML/pubmedbert-base-embeddings` | transformers | 768 | 4 | 0.0417 | 0.0417 | 0.0417 | 0.0833 |
 | `allenai/specter2_base` | transformers | 768 | 4 | 0.0417 | 0.0417 | 0.0417 | 0.0833 |
 
 recall@5, same corpus and same labels for every row (`results/corpus_cache.json`, built 2026-12-24T20:21:19Z). The keyword column does not depend on the embedding model and is shown only to confirm the corpus really is identical across rows.
 <!-- GENERATED:EMBEDDERS:END -->
+
+**The domain models lost, and lost consistently.** Three biomedical or scientific encoders
+all sit below both general-purpose models, and the two that tie for worst (0.0417) also drag
+the end-to-end number down to 0.0833 — the only rows where reranking cannot recover. The
+best dense arm on this corpus is a general 384-dimension model, `all-MiniLM-L6-v2`. That is
+the opposite of what the round set out to find, and it is what the measurement says.
+
+Two things to hold against that before reading it as a general claim:
+
+- **The corpus is small**: 4 scorable cases, so each case moves the mean by 0.25 at a time.
+  A gap of one passage is not a result.
+- **The gold label is "this passage states a residue range"**, not "this passage is about the
+  right protein pair". A domain encoder may well be better at the topical judgement and still
+  lose here, because what is being retrieved is a passage carrying *numbers*. This is a
+  measurement of the thing the pipeline actually needs, not of the models in general.
 
 ### Which candidates are actually reachable
 
