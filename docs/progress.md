@@ -245,3 +245,22 @@ this file; see `results/baseline_snapshot.md`, `results/failure_analysis.md`,
   (`python scripts/t6_effect.py`), not typed here. Both the new evidence source and the
   dispatch fix sit between the first and last run, and the baseline arm's own drift is
   reported as the variance floor.
+
+### T3 — defensible dossier · 2026-12-24
+- `analysis/build_report.py` emits `outputs/dossier.md` + `dossier.json` (and `main()` writes
+  them alongside the HTML report). Every line is `{section, claim, source, source_kind,
+  status}`; a line with no source is `pending` and is explicitly not a finding. Verdict is
+  three-way with the sources it rests on.
+- Two errors found by running it before writing the tests, both fixed:
+  1. evidence was pooled across both proteins, so MAD2's interface positions were being
+     compared against FAT10's predicted residue numbers — a category error that produced a
+     plausible-looking 9-residue "overlap". Evidence is now per accession throughout.
+  2. the predicted interface used all 15 MD contacts instead of the persistent core
+     (occupancy >= 0.5, the same definition Stage 4 of the report already used). L31 and R60
+     are low-occupancy contacts inside UBL1, so the dossier reported `supported` — i.e. it
+     had quietly dissolved the FAT10–MAD2 contradiction. With the persistent core it reports
+     `contradicted`, as it must. A regression test pins this.
+- New, and worth noting: FAT10's persistent C-terminal interface (160–165) coincides with the
+  face FAT10 reuses in its solved complexes with other partners (PDB 7PYV, 28MJ/28MK/28MQ,
+  9E8O). That is independent support for the MD interface being a real binding surface. It
+  does not resolve the contradiction with UBL1 6–81 and the dossier does not claim it does.

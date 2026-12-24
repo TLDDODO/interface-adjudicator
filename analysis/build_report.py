@@ -150,8 +150,316 @@ def main():
     doc = TEMPLATE.format(css=CSS, body=build())
     (out / "report.html").write_text(doc, encoding="utf-8")
     print("WROTE outputs/report.html  (open in a browser)")
+    d = gather_dossier()
+    (out / "dossier.md").write_text(render_dossier(d), encoding="utf-8")
+    (out / "dossier.json").write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n",
+                                      encoding="utf-8")
+    print(f"WROTE outputs/dossier.md  (verdict: {d['verdict']['verdict']}; "
+          f"{d['n_sourced']} sourced, {d['n_pending']} pending)")
     print("LLM stages:", "ON" if HAVE_KEY else "OFF (set DEEPSEEK_API_KEY for literature+debate)")
 
 
 if __name__ == "__main__":
     main()
+
+
+# =========================================================================================
+# T3 - the one-page defensible dossier
+#
+# One page a structural biologist can argue with. Every line carries what it rests on - a
+# PDB entry, a PMID, or a named file in this repository - and a line with no source is
+# marked `pending` rather than asserted. The verdict is three-way
+# (supported | contradicted | insufficient) and names the sources it rests on.
+#
+# Evidence is kept PER PROTEIN throughout. Residue numbering is per-accession: comparing one
+# protein's predicted residues against another protein's interface positions would be a
+# category error that happens to produce plausible-looking overlaps.
+#
+# The FAT10-MAD2 verdict is `contradicted` and stays that way: the MD interface sits on the
+# C-terminal region, the literature/NMR expectation is UBL1 6-81, and the two do not overlap.
+# The dossier reports the disagreement; it does not pick a winner.
+# =========================================================================================
+SOURCE_KINDS = ("pdb", "pmid", "local_file", "none")
+OCCUPANCY_CORE = 0.5        # the persistent interface, as in Stage 4 above
+
+
+def line(section: str, claim: str, source: str = "", source_kind: str = "none") -> dict:
+    """One dossier line. No source -> `pending`, never an unsourced assertion."""
+    if source_kind not in SOURCE_KINDS:
+        raise ValueError(f"source_kind must be one of {SOURCE_KINDS}, not {source_kind!r}")
+    sourced = bool(source.strip()) and source_kind != "none"
+    return {"section": section, "claim": claim,
+            "source": source.strip() if sourced else "",
+            "source_kind": source_kind if sourced else "none",
+            "status": "sourced" if sourced else "pending"}
+
+
+def _nums(residues) -> list[int]:
+    from agent.structures import residue_positions
+    return residue_positions(residues)
+
+
+def parse_range(value) -> list[int]:
+    """`[6, 81]`, `"[6, 81]"`, `"6-81"`, `"6–81"` or `(6, 81)` -> the positions in between."""
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)) and len(value) == 2:
+        lo, hi = value
+    else:
+        m = re.match(r"\s*\[?\s*(\d+)\s*(?:,|-|–|to)\s*(\d+)\s*\]?\s*$", str(value))
+        if not m:
+            return []
+        lo, hi = m.group(1), m.group(2)
+    try:
+        lo, hi = int(lo), int(hi)
+    except (TypeError, ValueError):
+        return []
+    return list(range(lo, hi + 1)) if 0 < lo <= hi else []
+
+
+def _cite_pdb(face: dict) -> str:
+    ids = sorted({p.upper() for row in face.get("partners", []) for p in row.get("pdb_ids", [])})
+    if not ids:
+        return ""
+    return f"PDB {', '.join(ids[:8])}" + (" ..." if len(ids) > 8 else "")
+
+
+def predicted_lines(acc: str, pred: dict | None) -> list[dict]:
+    """What the model says this protein's interface is."""
+    sec = f"Predicted interface ({acc})"
+    if not pred or not pred.get("residues"):
+        why = (pred or {}).get("error") or "no prediction was supplied for this protein"
+        return [line(sec, f"nothing to check: {why}")]
+    pos = _nums(pred["residues"])
+    src = (pred.get("source") or "").strip()
+    method = f" ({pred['method']})" if pred.get("method") else ""
+    return [line(sec, f"{len(pos)} residue(s): {', '.join(str(p) for p in pos)}{method}",
+                 src, "local_file" if src else "none")]
+
+
+def partner_face_lines(acc: str, face: dict | None, predicted_positions) -> list[dict]:
+    """Does this protein use the same face when it binds other partners? (T6)"""
+    sec = f"Same face with other partners ({acc})"
+    if not face or face.get("status") == "pending":
+        why = (face or {}).get("reason", "no partner-interface evidence was retrieved")
+        return [line(sec, f"no comparison possible: {why}")]
+    cite = _cite_pdb(face)
+    if not cite:
+        return [line(sec, "partner complexes were found but none reported a PDB entry")]
+    recurrent = face.get("recurrent_residues") or []
+    out = [line(sec, f"{face['n_partners']} other partner(s); {len(recurrent)} residue(s) lie in "
+                     f"the interface against two or more of them", cite, "pdb")]
+    if not predicted_positions:
+        out.append(line(sec, "there is no predicted interface for this protein to compare "
+                             "against that face", cite, "pdb"))
+    elif not recurrent:
+        out.append(line(sec, "no residue recurs across two or more partners, so there is no "
+                             "reused face to compare the prediction against", cite, "pdb"))
+    else:
+        shared = sorted(set(recurrent) & set(predicted_positions))
+        out.append(line(sec,
+                        f"the prediction overlaps that reused face at {len(shared)} residue(s): "
+                        f"{', '.join(str(p) for p in shared)}" if shared else
+                        "the prediction does not touch the face this protein reuses with other "
+                        "partners", cite, "pdb"))
+    return out
+
+
+def mutation_lines(acc: str, literature: dict | None, predicted_positions) -> list[dict]:
+    """Has the literature mutated this protein's predicted residues?"""
+    sec = f"Literature mutagenesis of those residues ({acc})"
+    pmids = (literature or {}).get("pmids") or []
+    text = (literature or {}).get("abstracts") or ""
+    if not pmids:
+        why = (literature or {}).get("error")
+        return [line(sec, "no abstracts were retrieved, so whether these residues have been "
+                          "mutated is unknown" + (f" ({why})" if why else ""))]
+    cite = f"PMID {', '.join(pmids)}"
+    if not predicted_positions:
+        return [line(sec, "there are no predicted residues to look for", cite, "pmid")]
+    if not text.strip():
+        return [line(sec, "abstracts were listed but their text was not retrieved, so the "
+                          "residues could not be checked", cite, "pmid")]
+    mentioned = sorted({p for p in predicted_positions if re.search(rf"(?<!\d){p}(?!\d)", text)})
+    if not mentioned:
+        return [line(sec, "none of the predicted residues is mentioned anywhere in the retrieved "
+                          "abstracts", cite, "pmid")]
+    mutated = bool(re.search(r"mutat|substitut|alanine scan|\b[A-Z]\d+[A-Z]\b", text, re.I))
+    verb = "and the abstracts discuss mutagenesis" if mutated else \
+           "though no mutagenesis is described in them"
+    return [line(sec, f"position(s) {', '.join(str(p) for p in mentioned)} appear in the "
+                      f"retrieved abstracts, {verb}. A position number in free text is not "
+                      f"proof that the residue was mutated - read the papers before relying "
+                      f"on this line", cite, "pmid")]
+
+
+def terminal_lines(acc: str, terminal: dict | None) -> list[dict]:
+    """Does the terminal-proximity trap apply to this protein's prediction? (T1)"""
+    sec = f"Terminal-proximity trap ({acc})"
+    if not terminal or terminal.get("status") == "pending":
+        why = (terminal or {}).get("reason", "the check did not run")
+        return [line(sec, f"not assessed: {why}")]
+    src = (terminal.get("basis") or "").strip()
+    cite = (f"{src}; checked against the UniProt sequence length "
+            f"({terminal.get('sequence_length')})") if src else ""
+    return [line(sec, terminal.get("reason", terminal["status"]), cite,
+                 "local_file" if cite else "none")]
+
+
+def verdict(predicted: dict, expected: dict | None, faces: dict, lines: list[dict]) -> dict:
+    """supported | contradicted | insufficient, judged on the protein the expectation is about."""
+    exp_acc = (expected or {}).get("uniprot")
+    exp_positions = parse_range((expected or {}).get("residue_range"))
+    exp_source = ((expected or {}).get("source") or "").strip()
+    exp_label = (expected or {}).get("expected_region") or (expected or {}).get("residue_range")
+
+    def positions(acc):
+        return _nums(((predicted or {}).get(acc) or {}).get("residues") or [])
+
+    if not any(positions(a) for a in (predicted or {})):
+        return {"verdict": "insufficient", "subject": None,
+                "reason": "no interface was predicted, so there is nothing to support or "
+                          "contradict", "rests_on": []}
+
+    if exp_acc and exp_positions and exp_source:
+        pos = positions(exp_acc)
+        if not pos:
+            return {"verdict": "insufficient", "subject": exp_acc,
+                    "reason": f"an expected region ({exp_label}) is known for {exp_acc} but "
+                              f"nothing was predicted for that protein",
+                    "rests_on": [exp_source]}
+        shared = sorted(set(pos) & set(exp_positions))
+        if not shared:
+            return {"verdict": "contradicted", "subject": exp_acc,
+                    "reason": f"none of the {len(pos)} predicted residue(s) of {exp_acc} lies "
+                              f"inside the expected region {exp_label}; the model and the "
+                              f"literature/annotation disagree. This dossier reports the "
+                              f"disagreement and does not choose between them",
+                    "rests_on": [exp_source]}
+        return {"verdict": "supported", "subject": exp_acc,
+                "reason": f"the predicted interface of {exp_acc} overlaps the expected region "
+                          f"{exp_label} at {len(shared)} residue(s)",
+                "rests_on": [exp_source]}
+
+    # No sourced expectation: the reused face is the only thing left, per protein.
+    for acc, face in (faces or {}).items():
+        if not face or face.get("status") == "pending":
+            continue
+        shared = sorted(set(face.get("recurrent_residues") or []) & set(positions(acc)))
+        if shared:
+            return {"verdict": "supported", "subject": acc,
+                    "reason": f"no expected region is available, but {acc}'s predicted interface "
+                              f"overlaps the face it reuses with other partners at "
+                              f"{len(shared)} residue(s)",
+                    "rests_on": [_cite_pdb(face)]}
+    return {"verdict": "insufficient", "subject": None,
+            "reason": "no sourced expected region, and no reused partner face overlaps the "
+                      "prediction, so the evidence does not decide either way",
+            "rests_on": []}
+
+
+def build_dossier(*, pair: str, predicted: dict, expected: dict | None,
+                  faces: dict, literature: dict | None, terminal: dict | None) -> dict:
+    """Assemble the dossier from already-gathered, per-protein evidence (pure; no network)."""
+    predicted = predicted or {}
+    faces = faces or {}
+    terminal = terminal or {}
+    accs = list(dict.fromkeys(list(predicted) + list(faces)))
+    lines: list[dict] = []
+    for acc in accs:
+        pos = _nums((predicted.get(acc) or {}).get("residues") or [])
+        lines += predicted_lines(acc, predicted.get(acc))
+        lines += partner_face_lines(acc, faces.get(acc), pos)
+        lines += mutation_lines(acc, literature, pos)
+        lines += terminal_lines(acc, terminal.get(acc))
+    v = verdict(predicted, expected, faces, lines)
+    return {"pair": pair, "lines": lines, "verdict": v,
+            "n_pending": sum(1 for x in lines if x["status"] == "pending"),
+            "n_sourced": sum(1 for x in lines if x["status"] == "sourced")}
+
+
+def render_dossier(d: dict) -> str:
+    """Markdown, one page."""
+    v = d["verdict"]
+    L = [f"# Interface dossier — {d['pair']}", "",
+         f"**Verdict: {v['verdict'].upper()}**"
+         + (f" (about {v['subject']})" if v.get("subject") else "") + f" — {v['reason']}", ""]
+    if v["rests_on"]:
+        L += ["Rests on: " + "; ".join(x for x in v["rests_on"] if x), ""]
+    L += [f"{d['n_sourced']} sourced line(s), {d['n_pending']} pending.", "",
+          "| section | finding | source |", "|---|---|---|"]
+    for x in d["lines"]:
+        src = x["source"] if x["status"] == "sourced" else "**pending — no source**"
+        L.append(f"| {x['section']} | {x['claim']} | {src} |")
+    L += ["", "Every line above carries the evidence it rests on. A line marked `pending` is "
+              "not a finding: it records that the check could not be made. `contradicted` "
+              "means the sources disagree with the prediction, not that the prediction is "
+              "wrong. Residue numbering is per UniProt accession and is never compared across "
+              "proteins."]
+    return "\n".join(L) + "\n"
+
+
+def gather_dossier(case=None) -> dict:
+    """Gather the evidence live, then build the dossier. Anything unreachable stays
+    `pending`: no part of this falls back to a remembered value."""
+    from agent import cases as cases_mod
+    from agent.structures import terminal_proximity_check
+    from agent.tools import get_partner_interfaces, validate_residues
+
+    case = case or cases_mod.default_case()
+    token = cases_mod.set_active_case(case)
+    try:
+        # The MD contact occupancy is FAT10's numbering, so it is a prediction for
+        # uniprot_a only; the partner protein has no predicted interface here.
+        predicted = {case.uniprot_a: {}, case.uniprot_b: {}}
+        try:
+            md = get_md_interface_scores()
+            occ = md["occupancy"]
+            # The PERSISTENT interface, the same definition Stage 4 of this report uses:
+            # contacts held for at least half the trajectory. Transient low-occupancy
+            # contacts are not the model's interface, and counting them here would quietly
+            # turn the FAT10-MAD2 contradiction into an overlap (L31 and R60 are contacts at
+            # low occupancy inside UBL1 while every persistent contact is C-terminal).
+            core = sorted((k for k, v in occ.items() if v >= OCCUPANCY_CORE),
+                          key=lambda k: -occ[k])
+            predicted[case.uniprot_a] = {
+                "residues": core,
+                "source": md.get("source") or "analysis/md_interface_scores.json",
+                "method": f"{md.get('method')}, occupancy >= {OCCUPANCY_CORE}",
+                "transient_contacts_excluded": sorted(
+                    k for k, v in occ.items() if v < OCCUPANCY_CORE)}
+        except Exception as exc:
+            predicted[case.uniprot_a] = {"residues": [], "error": f"{type(exc).__name__}: {exc}"}
+
+        try:
+            expected = get_expected_interface_region(case.uniprot_a)
+        except Exception:
+            expected = None
+
+        faces, terminal = {}, {}
+        for acc in (case.uniprot_a, case.uniprot_b):
+            try:
+                faces[acc] = get_partner_interfaces(acc)
+            except Exception as exc:
+                faces[acc] = {"status": "pending",
+                              "reason": f"the partner query failed: {type(exc).__name__}"}
+            residues = (predicted.get(acc) or {}).get("residues") or []
+            seq_len = None
+            if residues:
+                checked = validate_residues(acc, residues)
+                seq_len = checked.get("sequence_length")
+            terminal[acc] = terminal_proximity_check(residues, seq_len)
+
+        try:
+            from agent.literature import search_pubmed
+            pmids, abstracts = search_pubmed(
+                f"{case.name_a} {case.name_b} interaction binding site mutagenesis")
+            literature = {"pmids": pmids, "abstracts": abstracts}
+        except Exception as exc:
+            literature = {"pmids": [], "error": f"{type(exc).__name__}"}
+    finally:
+        cases_mod.reset_active_case(token)
+
+    return build_dossier(pair=f"{case.name_a}–{case.name_b}", predicted=predicted,
+                         expected=expected, faces=faces, literature=literature,
+                         terminal=terminal)
