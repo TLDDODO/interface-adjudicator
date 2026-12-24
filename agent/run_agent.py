@@ -1,6 +1,7 @@
 from __future__ import annotations
 import argparse
 import json
+import time
 from pathlib import Path
 
 from .llm_client import make_client, MODEL
@@ -98,8 +99,8 @@ def _loop(user_goal: str, model: str, max_steps: int, verbose: bool, case: Case)
                 args = {}
             if verbose:
                 print(f"[step {step}] CALL {name}({json.dumps(args)[:160]})")
-            rec.tool(name)
             events.emit("tool_call", tool=name, args=args)
+            tool_t0 = time.perf_counter()
 
             if name == "submit_adjudication":
                 # MD data was retrieved but no residues were submitted: send it back (twice at most),
@@ -110,6 +111,7 @@ def _loop(user_goal: str, model: str, max_steps: int, verbose: bool, case: Case)
                         empty_resubmits += 1
                         entry["actions"].append({"tool": name, "args": args, "rejected": "empty consensus_interface"})
                         events.emit("resubmit_requested", attempt=empty_resubmits)
+                        rec.tool(name, seconds=time.perf_counter() - tool_t0, result=args)
                         messages.append({"role": "tool", "tool_call_id": tc.id, "content": json.dumps({
                             "error": "rejected: consensus_interface is empty although MD contact data was "
                                      "retrieved. Submit again with the residues you conclude form the "
@@ -117,6 +119,7 @@ def _loop(user_goal: str, model: str, max_steps: int, verbose: bool, case: Case)
                         continue
                     args = dict(args, residues_missing=True)
                 result = args
+                rec.tool(name, seconds=time.perf_counter() - tool_t0, result=args)
                 entry["actions"].append({"tool": name, "args": args})
                 messages.append({"role": "tool", "tool_call_id": tc.id, "content": "ok"})
                 done = True
@@ -142,6 +145,7 @@ def _loop(user_goal: str, model: str, max_steps: int, verbose: bool, case: Case)
                 out = {"error": "domain_lo and domain_hi are required for this protein pair"}
             if case.benchmark:
                 out = leakage.guard(out, case)  # never show a held-out complex to the agent
+            rec.tool(name, seconds=time.perf_counter() - tool_t0, result=out)
             entry["actions"].append({"tool": name, "args": args, "result": out})
             events.emit("tool_result", tool=name, args=args, result=out)
             messages.append({"role": "tool", "tool_call_id": tc.id, "content": json.dumps(out)})

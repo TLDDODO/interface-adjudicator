@@ -1,0 +1,74 @@
+# Per-tool and per-run budgets, enforced by `python scripts/check_budgets.py` and by CI
+# (.github/workflows/tests.yml). Over budget fails the build.
+#
+# Why these numbers: they are headroom above what the committed runs in results/runs.jsonl
+# actually measured, not targets invented in advance. `python scripts/check_budgets.py
+# --show-observed` prints the observed maximum next to each budget, so the margin is visible
+# and a budget can be tightened on evidence. A budget exists to catch a regression - a tool
+# that starts taking ten times as long, or returning ten times as much text for the model to
+# read - not to express a wish.
+#
+# Two units, and they are not the same kind of thing:
+#   max_seconds            exact wall clock, measured per call in agent/run_agent.py
+#   max_approx_out_tokens  the tool result's character count divided by 4 (rounded up).
+#                          APPROXIMATE, and said so everywhere: the provider's tokenizer is
+#                          not available offline. The characters are exact; the conversion is
+#                          a stated rule (agent/runlog.CHARS_PER_TOKEN), never a count the
+#                          API reported. The per-run token budgets below ARE exact - they
+#                          come from the API's own usage field.
+#
+# A tool with no entry here is not budgeted; `--strict` turns that into a failure instead.
+#
+# Two of the numbers below were guesses on the first draft and the checker rejected both of
+# them against real runs (map_residues returned 561 approximate tokens against a guessed 400;
+# the per-run prompt budget was guessed at 150000 against an observed 184303). They were
+# raised to fit the evidence, and that is recorded rather than quietly corrected: a budget
+# file written from intuition fails on working code.
+
+version: 1
+
+defaults:
+  max_seconds: 30.0
+  max_approx_out_tokens: 4000
+
+tools:
+  # Local lookups: a committed file or an in-process computation.
+  get_expected_interface_region: {max_seconds: 2.0, max_approx_out_tokens: 300}
+  list_interface_tools:          {max_seconds: 2.0, max_approx_out_tokens: 300}
+  get_tool_prediction:           {max_seconds: 2.0, max_approx_out_tokens: 800}
+  get_md_interface_scores:       {max_seconds: 2.0, max_approx_out_tokens: 1500}
+  map_residues:                  {max_seconds: 2.0, max_approx_out_tokens: 1200}
+  submit_adjudication:           {max_seconds: 2.0, max_approx_out_tokens: 2000}
+
+  # Network-bound: PDBe, UniProt, PubMed. The retry ladder in agent/net.py can spend up to
+  # ~60 s on an upstream that keeps failing before it degrades to `pending`, and that is a
+  # pass, not a failure - the budget is set above it so a clean degradation does not break
+  # the build.
+  fetch_structures:              {max_seconds: 75.0, max_approx_out_tokens: 3000}
+  search_literature:             {max_seconds: 75.0, max_approx_out_tokens: 3000}
+  validate_residues:             {max_seconds: 75.0, max_approx_out_tokens: 2000}
+  get_partner_interfaces:        {max_seconds: 75.0, max_approx_out_tokens: 2000}
+
+  # A debate is several LLM calls inside one tool call, so it is in a class of its own.
+  convene_debate:                {max_seconds: 120.0, max_approx_out_tokens: 6000}
+
+# Observed maxima at the time these were set (one instrumented FAT10-MAD2 run, warm HTTP
+# cache - print the current ones with `python scripts/check_budgets.py --show-observed`):
+#   convene_debate 8.05 s / 565 tok    fetch_structures 2.33 s / 483 tok
+#   search_literature 0.19 s / 33 tok  get_partner_interfaces <0.01 s / 885 tok
+#   everything else <0.01 s, under 800 approx tokens
+# The gap between those and the budgets above is deliberate: a cold cache, a slow upstream
+# and the retry ladder all cost time that is not a regression. A budget tight enough to fire
+# on a slow network would fail the build for a working system.
+
+# Per run, from the API's own usage field - these are exact token counts, not estimates.
+# Set from the 172 runs in results/runs.jsonl: observed maxima were prompt 184303,
+# completion 6346, wall clock 72.2 s, 12 LLM calls. Each budget is roughly 1.5x the observed
+# maximum. The first draft of this file guessed 150000 for prompt tokens and the checker
+# immediately failed on a real run - which is the argument for setting budgets from the log
+# rather than from intuition.
+run:
+  max_prompt_tokens: 280000
+  max_completion_tokens: 10000
+  max_wall_clock_s: 110.0
+  max_llm_calls: 18

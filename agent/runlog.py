@@ -51,6 +51,11 @@ def cost_usd(model: str, prompt_tokens: int, completion_tokens: int,
             + completion_tokens * p["output"]) / 1_000_000
 
 
+# The rule used to turn an exact character count into an approximate token count. Stated here
+# once so every report can quote it rather than imply a measured tokenization.
+CHARS_PER_TOKEN = 4
+
+
 class RunRecorder:
     def __init__(self, kind: str, model: str, goal: str, case_id: str | None = None):
         self.kind, self.model, self.goal, self.case_id = kind, model, goal, case_id
@@ -61,6 +66,9 @@ class RunRecorder:
         self.completion_tokens = 0
         self.cache_hit_tokens = 0
         self.tools: list[str] = []
+        # Per-call detail for the budget check (T9). `tools` keeps its old shape - a plain
+        # ordered list of names - because several readers depend on it.
+        self.tool_calls: list[dict] = []
         self._activity = metrics.start()          # counts this run's data-source requests
 
     def llm(self, response) -> None:
@@ -71,8 +79,23 @@ class RunRecorder:
             self.completion_tokens += getattr(usage, "completion_tokens", 0) or 0
             self.cache_hit_tokens += getattr(usage, "prompt_cache_hit_tokens", 0) or 0
 
-    def tool(self, name: str) -> None:
+    def tool(self, name: str, seconds: float | None = None, result=None) -> None:
         self.tools.append(name)
+        call = {"tool": name}
+        if seconds is not None:
+            call["seconds"] = round(seconds, 4)
+        if result is not None:
+            try:
+                size = len(json.dumps(result, ensure_ascii=False))
+            except Exception:
+                size = len(str(result))
+            call["output_chars"] = size
+            # An approximation, and labelled as one everywhere it is used: the provider's
+            # tokenizer is not available offline, so the budget check measures characters
+            # exactly and converts by a fixed, stated rule. Never presented as a token count
+            # the API reported - those are the per-run prompt/completion figures above.
+            call["approx_output_tokens"] = -(-size // CHARS_PER_TOKEN)
+        self.tool_calls.append(call)
 
     def record(self, verdict) -> dict:
         pricing = None
@@ -92,6 +115,7 @@ class RunRecorder:
             "cache_hit_tokens": self.cache_hit_tokens,
             "wall_clock_s": round(time.perf_counter() - self._t0, 3),
             "tools": list(self.tools),
+            "tool_calls": list(self.tool_calls),
             "activity": metrics.summary(self._activity),
             "verdict": verdict,
             "cost_usd": cost_usd(self.model, self.prompt_tokens, self.completion_tokens,

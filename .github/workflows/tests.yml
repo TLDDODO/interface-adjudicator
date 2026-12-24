@@ -16,3 +16,10 @@ jobs:
         run: pip install -r requirements.txt pytest
       - name: Run offline tests (no network needed, no API key)
         run: pytest -q
+
+      # T9: a tool that starts taking far longer, or returning far more text for the model to
+      # read, fails the build here. Budgets are in config/budgets.yaml and are set above what
+      # the committed runs measured; the check reads results/runs.jsonl and measures nothing
+      # itself. `--show-observed` prints the observed maxima next to each budget.
+      - name: Check per-tool and per-run budgets
+        run: python scripts/check_budgets.py

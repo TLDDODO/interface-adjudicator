@@ -399,3 +399,29 @@ Reviewer verdict on 570e848: **PASS** with five notes. All five addressed:
   session cannot perform. Everything up to the upload is built and tested;
   `docs/zero_install.md` gives the two commands to finish it.
 - 24 new tests (`tests/test_t8_packaging.py`); 477 passed, 3 skipped offline.
+
+### T9 — per-tool and per-run budgets, enforced in CI · 2026-12-24
+- `agent/run_agent.py` now times every tool call and records its result size;
+  `agent/runlog.py` writes them as `tool_calls` alongside the unchanged `tools` list (several
+  readers depend on that list's shape). The existing run-log schema test caught the new field
+  immediately, which is the test doing its job.
+- `config/budgets.yaml` holds per-tool `max_seconds` and `max_approx_out_tokens` plus per-run
+  token, wall-clock and LLM-call limits. `agent/budgets.py` compares them against
+  `results/runs.jsonl`; `scripts/check_budgets.py` exits 1 on a violation and CI runs it.
+- **The budgets are set from the log, and the first draft proved why**: a guessed per-run
+  prompt budget of 150 000 failed instantly against a real run that used 184 303, and a
+  guessed 400-token cap on `map_residues` failed against an observed 561. Both were raised to
+  fit the evidence and the episode is recorded in the file rather than quietly corrected.
+- **One honest approximation, labelled as one everywhere**: a tool's output is measured in
+  characters (exact) and divided by 4 (`agent.runlog.CHARS_PER_TOKEN`) to get
+  `approx_output_tokens`, because the provider's tokenizer is not available offline. The
+  per-run token figures are the API's own usage numbers and are exact. A test asserts the word
+  "approximation" appears in each file that uses the converted figure.
+- The acceptance criterion is a behavioural test: lower a budget → the check CI runs exits 1
+  and names the tool; restore it → exit 0. Also covered: each per-run budget separately, a
+  budget exactly met (not a violation), fallback to `defaults`, `--strict` for an unbudgeted
+  tool, a truncated log line, a missing log, and calls logged before timing existed, which are
+  skipped rather than guessed at.
+- `check_budgets.py --show-observed` prints the observed maximum next to each budget, so a
+  budget can be tightened on evidence rather than by feel.
+- 19 new tests; 497 passed, 3 skipped offline.

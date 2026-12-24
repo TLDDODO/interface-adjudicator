@@ -1,0 +1,8 @@
+{
+  "status": "ok",
+  "runs_checked": 174,
+  "tool_calls_checked": 9,
+  "violations": [],
+  "tools_without_a_budget": [],
+  "note": "A pass means no recorded call exceeded its budget. Runs that were never logged are not checked, and calls logged before per-call timing existed carry no seconds or size and are skipped rather than guessed at."
+}

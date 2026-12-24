@@ -231,6 +231,13 @@ def key_results_block(data: dict) -> str:
             L.append(f"| Effect of cross-encoder reranking on recall@5 | "
                      f"{no_rr['recall_after_rerank']:.2f} without it, "
                      f"{full['recall_after_rerank']:.2f} with it ({delta:+.2f}) | {RAGCMD} |")
+    bud = _side_file("budgets.json")
+    if bud.get("status") in ("ok", "over_budget"):
+        verdict = ("all within budget" if bud["status"] == "ok"
+                   else f"{len(bud['violations'])} over budget")
+        L.append(f"| Per-tool and per-run budgets (enforced in CI) | {verdict}: "
+                 f"{bud['tool_calls_checked']} recorded tool call(s) across "
+                 f"{bud['runs_checked']} run(s) | `python scripts/check_budgets.py` |")
     cold = _side_file("cold_start.json")
     if cold.get("status") == "ok" and cold.get("seconds_to_first_200") is not None:
         L.append(f"| Cold start: steps from nothing to a demo answering on `/` | "
