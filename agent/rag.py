@@ -168,7 +168,9 @@ def chunk_records(records, *, size: int = 700, overlap: int = 140) -> list[dict]
     overlap = max(0, min(int(overlap), size - 1))
     chunks = []
     for rec in records:
-        text = f"{rec['title']} {rec['abstract']}".strip()
+        # A full-text record carries `text`; an abstract record carries title + abstract. The
+        # same chunker handles both so the two corpora are comparable at every later stage.
+        text = (rec.get("text") or f"{rec.get('title', '')} {rec.get('abstract', '')}").strip()
         if not text:
             continue
         start, index = 0, 0
@@ -181,8 +183,10 @@ def chunk_records(records, *, size: int = 700, overlap: int = 140) -> list[dict]
             body = text[start:end].strip()
             if body:
                 chunks.append({
-                    "id": f"{rec['pmid']}#{index}", "pmid": rec["pmid"], "year": rec["year"],
-                    "publication_types": rec["publication_types"], "text": body,
+                    "id": f"{rec['pmid']}#{index}", "pmid": rec["pmid"],
+                    "year": rec.get("year"),
+                    "publication_types": rec.get("publication_types") or [], "text": body,
+                    "source_kind": rec.get("source_kind", "abstract"),
                 })
                 index += 1
             if end >= len(text):

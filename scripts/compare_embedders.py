@@ -26,29 +26,81 @@ os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
-from agent import cases, rag  # noqa: E402
+from agent import cases, literature, rag  # noqa: E402
 import diagnose_retrieval as diag  # noqa: E402
 
 OUT = ROOT / "results" / "embedder_comparison.json"
-CORPUS_CACHE = ROOT / "results" / "corpus_cache.json"
+CACHES = {"abstract": ROOT / "results" / "corpus_cache.json",
+          "fulltext": ROOT / "results" / "corpus_cache_fulltext.json"}
+# Full text is ~100x an abstract, so it needs bigger passages: a 700-character window over a
+# whole paper produces hundreds of chunks and splits a Results paragraph across several.
+FULLTEXT_CHUNK = {"chunk_size": 1600, "chunk_overlap": 320}
 
 
-def corpus(refresh: bool = False) -> dict:
-    """Every model sees the same passages. Cached, because refetching PubMed per model would
-    let the corpus drift between models and make the comparison meaningless."""
-    if CORPUS_CACHE.exists() and not refresh:
-        return json.loads(CORPUS_CACHE.read_text(encoding="utf-8"))
+def chunk_stats(chunks: list[dict]) -> dict:
+    """Printed for every corpus, because the chunking is the step most likely to destroy the
+    thing being retrieved. `residue_spans_*` is the check that matters: if chunking cut a
+    residue range in half, the count inside the chunks would fall below the count in the
+    source text."""
+    import statistics
+    lengths = sorted(len(c["text"]) for c in chunks) or [0]
+    joined = " ".join(c["text"] for c in chunks)
+    return {"chunks": len(chunks),
+            "chars_min": lengths[0], "chars_median": int(statistics.median(lengths)),
+            "chars_max": lengths[-1],
+            "residue_spans_in_chunks": len(rag.RESIDUE_SPAN.findall(joined))}
+
+
+def corpus(kind: str = "abstract", refresh: bool = False) -> dict:
+    """Every model sees the same passages. Cached, because refetching per model would let the
+    corpus drift between models and make the comparison meaningless."""
+    cache = CACHES[kind]
+    if cache.exists() and not refresh:
+        return json.loads(cache.read_text(encoding="utf-8"))
     data = {"built_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "retmax": diag.RETMAX, "sort": "relevance", "cases": {}}
+            "kind": kind, "retmax": diag.RETMAX, "sort": "relevance", "cases": {}}
+    if kind == "fulltext":
+        data["chunking"] = FULLTEXT_CHUNK
     for case in [cases.default_case()] + cases.load_benchmark():
-        _records, chunks, pmids = diag.corpus_for(case)
+        question = diag.question_for(case)
         spans = diag.reference(case)
+        if kind == "abstract":
+            _records, chunks, pmids = diag.corpus_for(case)
+            source_text = ""
+        else:
+            pmids, records, source_text = _fulltext_records(case, question)
+            chunks = rag.chunk_records(records, size=FULLTEXT_CHUNK["chunk_size"],
+                                       overlap=FULLTEXT_CHUNK["chunk_overlap"])
+        stats = chunk_stats(chunks)
+        if source_text:
+            # The same count taken before chunking. Equal or higher inside the chunks is fine
+            # (the overlap can repeat one); lower means a range was cut.
+            stats["residue_spans_in_source"] = len(rag.RESIDUE_SPAN.findall(source_text))
+            stats["none_cut_by_chunking"] = (
+                stats["residue_spans_in_chunks"] >= stats["residue_spans_in_source"])
+            stats["full_text_papers"] = sum(
+                1 for c in chunks if c.get("source_kind") == "full_text")
         data["cases"][case.id] = {
-            "question": diag.question_for(case), "pmids": pmids, "chunks": chunks,
+            "question": question, "pmids": pmids, "chunks": chunks, "chunk_stats": stats,
             "reference_spans": [list(s) for s in spans],
             "relevant_ids": diag.label(chunks, spans, require_context=True, width_cap=2.0)}
-    CORPUS_CACHE.write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"  {case.id:14s} {stats['chunks']:4d} chunks, median {stats['chars_median']:5d} "
+              f"chars, {stats['residue_spans_in_chunks']:3d} residue spans"
+              + (f", source had {stats['residue_spans_in_source']}, none cut: "
+                 f"{stats['none_cut_by_chunking']}" if source_text else "")
+              + f", {len(data['cases'][case.id]['relevant_ids'])} relevant")
+    cache.write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
     return data
+
+
+def _fulltext_records(case, question):
+    """Europe PMC records for one case, through the same leak filter as every other source."""
+    banned = diag.leakage.co_complex_pmids(case)
+    pmids, records = literature.search_europepmc(question, retmax=diag.RETMAX,
+                                                 exclude_pmids=banned)
+    assert not (set(pmids) & set(banned)), "leak filter let a co-complex paper through"
+    source_text = " ".join(r["text"] for r in records)
+    return pmids, records, source_text
 
 
 def measure(model: str, data: dict, k: int) -> dict:
@@ -111,19 +163,30 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", help="one model to measure and append")
+    ap.add_argument("--corpus", choices=sorted(CACHES), default="abstract")
+    ap.add_argument("--build-corpus", action="store_true",
+                    help="build and cache the corpus, print its chunk statistics, and stop")
     ap.add_argument("--refresh-corpus", action="store_true")
     ap.add_argument("--render", action="store_true", help="rebuild the table and exit")
     args = ap.parse_args(argv)
     store = load()
+    if args.build_corpus:
+        print(f"building the {args.corpus} corpus:")
+        data = corpus(args.corpus, refresh=args.refresh_corpus)
+        print(f"cached in {CACHES[args.corpus].relative_to(ROOT)}, built {data['built_at']}")
+        return 0
     if args.model:
-        data = corpus(refresh=args.refresh_corpus)
+        data = corpus(args.corpus, refresh=args.refresh_corpus)
+        store.setdefault("corpora", {})[args.corpus] = data["built_at"]
         store["corpus_built_at"] = data["built_at"]
+        key = args.model if args.corpus == "abstract" else f"{args.model} [{args.corpus}]"
         row = measure(args.model, data, store["k"])
-        store["models"][args.model] = row
+        row["corpus"] = args.corpus
+        store["models"][key] = row
         OUT.parent.mkdir(parents=True, exist_ok=True)
         OUT.write_text(json.dumps(store, indent=2, ensure_ascii=False) + "\n",
                        encoding="utf-8")
-        print(f"{args.model}: vector {row['vector']} keyword {row['keyword']} "
+        print(f"{key}: vector {row['vector']} keyword {row['keyword']} "
               f"final {row['final']} ({row['seconds']}s, dim {row['dim']}, "
               f"{row['scorable_cases']} scorable cases)")
     if args.model or args.render:
