@@ -170,3 +170,114 @@ def canonical_map(residue_labels: list[str], uniprot: str = FAT10_UNIPROT,
             in_nterm_ubl=lo <= num <= hi,
         ))
     return out
+
+
+# --- Terminal-proximity trap check -------------------------------------------
+# A reported AlphaFold failure mode: a predicted interface can score well (high ipTM,
+# low interface PAE) while being an artefact of the two chains' N/C termini sitting
+# next to each other in the model. Those segments are frequently flexible in vivo and
+# do not actually bind. This check reports a CAUTION and the reason behind it; it never
+# rejects a prediction, because a real interface can also lie near a terminus.
+#
+# Not established by this repository: it encodes a failure mode reported by the
+# structure-prediction community (see README). The window is a convention, not a
+# measurement.
+TERMINAL_WINDOW = 15            # residues from either end; override with $TERMINAL_WINDOW
+TERMINAL_MAJORITY = 0.5         # fraction of the interface that must be near a terminus
+
+
+def residue_positions(residues) -> list[int]:
+    """Accept residue labels ('L9'), bare positions (9, '9'), or a mix."""
+    out: list[int] = []
+    for r in residues or []:
+        if isinstance(r, bool):
+            continue
+        if isinstance(r, int):
+            out.append(r)
+            continue
+        m = re.match(r"^[A-Za-z]?(\d+)$", str(r).strip())
+        if m:
+            out.append(int(m.group(1)))
+    return out
+
+
+def terminal_proximity_check(residues, sequence_length, window: int | None = None,
+                             majority: float = TERMINAL_MAJORITY) -> dict:
+    """Is most of a predicted interface packed against a chain terminus?
+
+    `residues` are interface residues in UniProt numbering; `sequence_length` is the
+    full-length sequence (from validate_residues / the UniProt feature table).
+    Returns status "caution" when fraction_near_terminus >= `majority`, "ok" when
+    below it, and "pending" when the question cannot be asked (no residues, unknown
+    length, or a sequence too short for the window to discriminate). A caution is
+    never a rejection.
+    """
+    if window is None:
+        try:
+            window = int(os.environ.get("TERMINAL_WINDOW", TERMINAL_WINDOW))
+        except ValueError:
+            window = TERMINAL_WINDOW
+    base = {"check": "terminal_proximity", "window": window, "majority": majority,
+            "sequence_length": sequence_length,
+            "basis": "reported prediction failure mode, not established by this repository"}
+
+    if not isinstance(sequence_length, int) or sequence_length < 1:
+        return {**base, "status": "pending",
+                "reason": "sequence length is unknown, so distance to the termini cannot be measured"}
+
+    positions = residue_positions(residues)
+    if not positions:
+        return {**base, "status": "pending",
+                "reason": "no interface residues were given, so there is nothing to place"}
+
+    out_of_range = sorted({p for p in positions if p < 1 or p > sequence_length})
+    in_range = sorted({p for p in positions if 1 <= p <= sequence_length})
+    if out_of_range:
+        base["out_of_range"] = out_of_range
+    if not in_range:
+        return {**base, "status": "pending",
+                "reason": f"every residue given lies outside 1-{sequence_length}, so none can be placed "
+                          f"relative to the termini"}
+
+    # With a sequence this short every residue is within `window` of an end, so the
+    # check cannot distinguish a terminal artefact from a real interface.
+    if sequence_length <= 2 * window:
+        return {**base, "status": "pending",
+                "reason": f"sequence length {sequence_length} is not more than twice the {window}-residue "
+                          f"window, so every residue counts as terminal and the check cannot discriminate"}
+
+    near_n = [p for p in in_range if p <= window]
+    near_c = [p for p in in_range if p > sequence_length - window]
+    near = sorted(set(near_n) | set(near_c))
+    fraction = len(near) / len(in_range)
+
+    result = {**base,
+              "n_interface_residues": len(in_range),
+              "n_near_terminus": len(near),
+              "fraction_near_terminus": round(fraction, 6),
+              "near_n_terminus": near_n,
+              "near_c_terminus": near_c}
+
+    if fraction >= majority:
+        where = []
+        if near_n:
+            where.append(f"{len(near_n)} within {window} of the N-terminus")
+        if near_c:
+            where.append(f"{len(near_c)} within {window} of the C-terminus")
+        result["status"] = "caution"
+        result["reason"] = (
+            f"{len(near)} of {len(in_range)} interface residues ({fraction:.0%}) sit near a chain "
+            f"terminus ({'; '.join(where)}) of a {sequence_length}-residue sequence. Interfaces built "
+            f"from spatially adjacent chain termini are a reported prediction failure mode: the model "
+            f"can score well while those segments are flexible in vivo and do not bind. Treat the "
+            f"interface as unconfirmed until independent experimental evidence supports it; a "
+            f"contact-occupancy run on the same model inherits that model's geometry and cannot "
+            f"settle the question. This is a caution, not a rejection - a real interface can also "
+            f"lie near a terminus.")
+    else:
+        result["status"] = "ok"
+        result["reason"] = (
+            f"{len(near)} of {len(in_range)} interface residues ({fraction:.0%}) sit within {window} "
+            f"residues of a terminus, below the {majority:.0%} threshold, so the interface is not "
+            f"mostly terminal.")
+    return result

@@ -1,0 +1,49 @@
+{
+  "generated_at": "2026-12-24T10:03:45Z",
+  "case": "fat10_mad2",
+  "uniprot": "O15205",
+  "evidence": "MD-contacts(100ns)",
+  "md_scores_file": "analysis/md_interface_scores.json",
+  "interface_residues": [
+    "I163",
+    "C162",
+    "G164",
+    "C160",
+    "G165",
+    "Y161",
+    "D97",
+    "K137",
+    "A159",
+    "R138",
+    "N135",
+    "K31",
+    "G136",
+    "R60",
+    "F157"
+  ],
+  "sequence_length_source": "UniProt O15205 .fasta (live)",
+  "residue_label_mismatches_vs_sequence": 0,
+  "check": {
+    "check": "terminal_proximity",
+    "window": 15,
+    "majority": 0.5,
+    "sequence_length": 165,
+    "basis": "reported prediction failure mode, not established by this repository",
+    "n_interface_residues": 15,
+    "n_near_terminus": 8,
+    "fraction_near_terminus": 0.533333,
+    "near_n_terminus": [],
+    "near_c_terminus": [
+      157,
+      159,
+      160,
+      161,
+      162,
+      163,
+      164,
+      165
+    ],
+    "status": "caution",
+    "reason": "8 of 15 interface residues (53%) sit near a chain terminus (8 within 15 of the C-terminus) of a 165-residue sequence. Interfaces built from spatially adjacent chain termini are a reported prediction failure mode: the model can score well while those segments are flexible in vivo and do not bind. Treat the interface as unconfirmed until independent experimental evidence supports it; a contact-occupancy run on the same model inherits that model's geometry and cannot settle the question. This is a caution, not a rejection - a real interface can also lie near a terminus."
+  }
+}
