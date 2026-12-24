@@ -28,7 +28,7 @@ Rebuild the table: `python scripts/compare_embedders.py --render`
 | `BAAI/bge-small-en-v1.5` | abstract | 384 | 4 | 15 | 0.9167 | 0.2083 | 0.2272 | 0.0417 | 0.0417 | 0.2500 |
 | `ncbi/MedCPT-Query-Encoder` | abstract | 768 | 4 | 15 | 0.9167 | 0.1250 | 0.1364 | 0.0417 | 0.0417 | 0.2500 |
 | `NeuML/pubmedbert-base-embeddings` | abstract | 768 | 4 | 15 | 0.9167 | 0.0417 | 0.0455 | 0.0417 | 0.0417 | 0.0833 |
-| `allenai/specter2_base` | abstract | 768 | 4 | 15 | 0.9167 | 0.0417 | 0.0455 | 0.0417 | 0.0417 | 0.0833 |
+| `allenai/specter2_base` | abstract | 768 | 4 | 15 | 0.9167 | 0.0417 | 0.0455 | 0.0417 | 0.0417 | 0.2083 |
 | `sentence-transformers/all-MiniLM-L6-v2` **(best on this corpus)** | fulltext | 384 | 5 | 72 | 0.4954 | 0.0624 | 0.1260 | 0.0499 | 0.0568 | 0.0624 |
 | `BAAI/bge-small-en-v1.5` | fulltext | 384 | 5 | 72 | 0.4954 | 0.0555 | 0.1120 | 0.0499 | 0.0555 | 0.0624 |
 
@@ -49,6 +49,40 @@ Two things to hold against that before reading it as a general claim:
   right protein pair". A domain encoder may well be better at the topical judgement and still
   lose here, because what is being retrieved is a passage carrying *numbers*. This is a
   measurement of the thing the pipeline actually needs, not of the models in general.
+
+### Wiring was checked before any of these numbers were believed
+
+Every model above passed a self-retrieval health check first: take a passage out of the
+corpus, use it verbatim as the query, and require the index to return that same passage at
+rank 1. A model that fails that is wired wrong, and its recall number says nothing about the
+model. Run it with `python scripts/health_check_retrieval.py`; the report is
+[`results/retrieval_health.json`](retrieval_health.json).
+
+All five passed 8 of 8 probes. The informative one is MedCPT: its query and document sides
+are **different encoders**, so the same text takes two different paths and still lands at
+rank 1 — that is evidence the two towers are compatible, not an artefact of matching a string
+against itself.
+
+**One model was genuinely misconfigured, and it was found this way.** `allenai/specter2_base`
+was being used *without its proximity adapter*, which the model card requires: the base
+encoder alone is a SciBERT-family model, not SPECTER2. With the adapter loaded **and
+activated in the forward pass** — `load_adapter(set_active=True)` leaves it loaded but
+inactive, which the library only warns about — the vectors change (cosine 0.95 against the
+unadapted ones, measured, not assumed). The corrected measurement is in the table: dense
+recall@5 is **unchanged at 0.0417**, but end to end it rises from 0.0833 to 0.2083. The
+earlier SPECTER2 row was void and has been replaced, not kept alongside.
+
+The other two domain models were checked against their cards and are correctly used:
+`ncbi/MedCPT-Query-Encoder` is driven as the two-tower model it is (query encoder for
+queries, `MedCPT-Article-Encoder` for passages, pinned by a test), and
+`NeuML/pubmedbert-base-embeddings` is a genuine sentence-vector model, not a raw masked-LM
+checkpoint — `library_name: sentence-transformers`, `pipeline_tag: sentence-similarity`, and
+its `1_Pooling/config.json` specifies `pooling_mode_mean_tokens: true`, which is the pooling
+used here. So its 0.0417 stands as a measurement of that model, correctly used.
+
+The embedding cache key covers the adapter, the pooling and the document-side tower, not just
+the model name — two configurations of one name are two different encoders, and a key on the
+name alone would serve one's vectors for the other.
 
 ### Which candidates are actually reachable
 

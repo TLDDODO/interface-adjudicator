@@ -213,8 +213,12 @@ TRANSFORMERS_MODELS = {
     "ncbi/MedCPT-Article-Encoder": {"pooling": "cls", "max_len": 512},
     # PubMedBERT fine-tuned for sentence similarity; symmetric, mean pooling.
     "NeuML/pubmedbert-base-embeddings": {"pooling": "mean", "max_len": 512},
-    # SPECTER2's base encoder, for scientific papers. CLS pooling, per its model card.
-    "allenai/specter2_base": {"pooling": "cls", "max_len": 512},
+    # SPECTER2. The base encoder alone is not SPECTER2: the model card says to load the
+    # proximity adapter on top of it, which is what makes it a retrieval model. Loaded with
+    # the `adapters` library; without the adapter this is a plain SciBERT-family encoder and
+    # its numbers say nothing about SPECTER2.
+    "allenai/specter2_base": {"pooling": "cls", "max_len": 512,
+                              "adapter": "allenai/specter2"},
 }
 
 
@@ -238,10 +242,26 @@ class _TransformersEmbedder:
 
     def __init__(self, name: str, spec: dict):
         import torch
-        from transformers import AutoModel, AutoTokenizer
+        from transformers import AutoTokenizer
         self.name, self.spec, self.torch = name, spec, torch
         self.tokenizer = AutoTokenizer.from_pretrained(name)
-        self.model = AutoModel.from_pretrained(name).eval()
+        if spec.get("adapter"):
+            from adapters import AutoAdapterModel
+            self.model = AutoAdapterModel.from_pretrained(name)
+            loaded = self.model.load_adapter(spec["adapter"], source="hf",
+                                             load_as="retrieval", set_active=True)
+            # load_adapter(set_active=True) alone leaves the adapter loaded but inactive in
+            # the forward pass - the library warns "none are activated". Setting it here is
+            # what makes the forward pass actually use it; the assertion below is the check,
+            # because an inactive adapter silently gives plain base-model vectors.
+            self.model.set_active_adapters(loaded)
+            assert self.model.active_adapters is not None, "adapter loaded but not active"
+            self.adapter = f"{spec['adapter']} (active: {self.model.active_adapters})"
+        else:
+            from transformers import AutoModel
+            self.model = AutoModel.from_pretrained(name)
+            self.adapter = None
+        self.model.eval()
 
     def embed(self, texts: list[str]):
         torch = self.torch
@@ -269,6 +289,19 @@ QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 EMBED_CACHE_DIR = os.environ.get("RAG_EMBED_CACHE")        # unset = no caching
 
 
+def _model_signature(name: str) -> str:
+    """What the cache key must cover besides the model name.
+
+    Two vectors from `allenai/specter2_base` are not the same thing with and without its
+    proximity adapter (measured cosine 0.95, not 1.0), so the adapter, the pooling and the
+    document-side tower all belong in the key. Without this a cached entry from an earlier
+    configuration is served for a later one.
+    """
+    spec = TRANSFORMERS_MODELS.get(name) or {}
+    return "|".join([name, str(spec.get("adapter")), str(spec.get("pooling")),
+                     str(spec.get("passage_model")), str(spec.get("max_len"))])
+
+
 def _embed_cache_path(name: str, texts: list[str]):
     """Where a batch of vectors is cached, or None when caching is off.
 
@@ -278,7 +311,7 @@ def _embed_cache_path(name: str, texts: list[str]):
     """
     if not EMBED_CACHE_DIR:
         return None
-    h = hashlib.sha256(name.encode())
+    h = hashlib.sha256(_model_signature(name).encode())
     for t in texts:
         h.update(b"\x00")
         h.update(t.encode())

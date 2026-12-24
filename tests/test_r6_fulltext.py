@@ -141,3 +141,39 @@ def test_a_different_model_or_text_misses_the_cache(tmp_path, monkeypatch):
 def test_caching_is_off_unless_a_directory_is_set(monkeypatch):
     monkeypatch.setattr(rag, "EMBED_CACHE_DIR", None)
     assert rag._embed_cache_path("m", ["a"]) is None
+
+
+# --- A1: the model configuration is part of the cache key ------------------------------------
+def test_the_cache_key_covers_the_adapter_not_just_the_model_name(tmp_path, monkeypatch):
+    """specter2 with and without its adapter are different encoders under one name; a cache
+    keyed on the name alone would serve one configuration's vectors for the other."""
+    monkeypatch.setattr(rag, "EMBED_CACHE_DIR", str(tmp_path))
+    name = "allenai/specter2_base"
+    with_adapter = rag._embed_cache_path(name, ["a"])
+    spec = dict(rag.TRANSFORMERS_MODELS[name])
+    spec.pop("adapter")
+    monkeypatch.setitem(rag.TRANSFORMERS_MODELS, name, spec)
+    without_adapter = rag._embed_cache_path(name, ["a"])
+    assert with_adapter != without_adapter
+
+
+def test_specter2_is_configured_with_its_proximity_adapter():
+    """The base encoder alone is not SPECTER2. Pinned so it cannot silently regress to base."""
+    assert rag.TRANSFORMERS_MODELS["allenai/specter2_base"]["adapter"] == "allenai/specter2"
+
+
+def test_medcpt_uses_its_two_towers():
+    spec = rag.TRANSFORMERS_MODELS["ncbi/MedCPT-Query-Encoder"]
+    assert spec["passage_model"] == "ncbi/MedCPT-Article-Encoder"
+
+
+def test_a_two_tower_model_embeds_passages_with_the_document_encoder(monkeypatch):
+    seen = []
+    monkeypatch.setattr(rag, "_embedder",
+                        lambda model=None: type("E", (), {
+                            "embed": lambda self, texts: (seen.append(model),
+                                                          [[1.0, 0.0] for _ in texts])[1]})())
+    monkeypatch.setattr(rag, "EMBED_CACHE_DIR", None)
+    rag.embed(["a passage"], model="ncbi/MedCPT-Query-Encoder")
+    rag.embed(["a query"], query=True, model="ncbi/MedCPT-Query-Encoder")
+    assert seen == ["ncbi/MedCPT-Article-Encoder", "ncbi/MedCPT-Query-Encoder"]

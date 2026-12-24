@@ -128,13 +128,16 @@
       "model": "allenai/specter2_base",
       "dim": 768,
       "scorable_cases": 4,
+      "recall_ceiling": 0.9167,
+      "relevant_labels": 15,
+      "vector_share_of_ceiling": 0.0455,
       "vector": 0.0417,
       "keyword": 0.0417,
       "fused_before_rerank": 0.0417,
-      "final": 0.0833,
-      "seconds": 44.5,
+      "final": 0.2083,
+      "seconds": 27.5,
       "backend": "transformers",
-      "measured_at": "2026-12-24T20:27:48Z",
+      "measured_at": "2026-12-24T23:40:46Z",
       "per_case": {
         "cdk2_ccna2": {
           "vector": 0.0,
@@ -146,24 +149,22 @@
           "vector": 0.16666666666666666,
           "keyword": 0.16666666666666666,
           "fused_before_rerank": 0.16666666666666666,
-          "final_after_rerank": 0.16666666666666666
+          "final_after_rerank": 0.3333333333333333
         },
         "pcna_cdn1a": {
           "vector": 0.0,
           "keyword": 0.0,
           "fused_before_rerank": 0.0,
-          "final_after_rerank": 0.16666666666666666
+          "final_after_rerank": 0.0
         },
         "rash_raf1": {
           "vector": 0.0,
           "keyword": 0.0,
           "fused_before_rerank": 0.0,
-          "final_after_rerank": 0.0
+          "final_after_rerank": 0.5
         }
       },
-      "recall_ceiling": 0.9167,
-      "relevant_labels": 15,
-      "vector_share_of_ceiling": 0.0455
+      "corpus": "abstract"
     },
     "sentence-transformers/all-MiniLM-L6-v2": {
       "model": "sentence-transformers/all-MiniLM-L6-v2",
@@ -303,8 +304,9 @@
       "vector_share_of_ceiling": 0.112
     }
   },
-  "corpus_built_at": "2026-12-24T21:18:03Z",
+  "corpus_built_at": "2026-12-24T20:21:19Z",
   "corpora": {
-    "fulltext": "2026-12-24T21:18:03Z"
+    "fulltext": "2026-12-24T21:18:03Z",
+    "abstract": "2026-12-24T20:21:19Z"
   }
 }

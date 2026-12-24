@@ -51,6 +51,7 @@ def describe(model: str) -> dict:
         "two_tower": bool(spec.get("passage_model")),
         "query_prefix": prefix,
         "pooling": spec.get("pooling", "fastembed default (model card)"),
+        "adapter": spec.get("adapter"),
         "max_len": spec.get("max_len"),
     }
 
@@ -108,6 +109,8 @@ def main(argv=None) -> int:
               f"{'  (two-tower)' if row['two_tower'] else ''}")
         print(f"{'':45s}   prefix     : {row['query_prefix'] or 'none'}")
         print(f"{'':45s}   pooling    : {row['pooling']}")
+        if row.get("adapter"):
+            print(f"{'':45s}   adapter    : {row['adapter']} (active in the forward pass)")
         if not row["passed"]:
             print(f"{'':45s}   ranks      : {row['ranks']}")
         rows.append(row)
