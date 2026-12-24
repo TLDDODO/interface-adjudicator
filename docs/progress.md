@@ -425,3 +425,15 @@ Reviewer verdict on 570e848: **PASS** with five notes. All five addressed:
 - `check_budgets.py --show-observed` prints the observed maximum next to each budget, so a
   budget can be tightened on evidence rather than by feel.
 - 19 new tests; 497 passed, 3 skipped offline.
+
+### T10 — self-consistency sampling · tried, no gain, removed · 2026-12-24
+- Sampling each benchmark case 5 times and scoring the majority consensus interval per
+  protein did **not** beat a single sample: overall 0.700 and then 0.900 across two live
+  measurements, against 0.900 for one sample, at 5.7x the cost ($0.0335 → $0.1927).
+- The per-case sample scores explain it: the spread within one case (e.g. `pcna_cdn1a`
+  returned 1.0, 0.5, 1.0, 0.0, 1.0) is as wide as any difference between the two arms, so the
+  majority interval mostly discards residues that only some samples found.
+- Per the step's own instruction, the code was deleted: `agent/consistency.py`,
+  `scripts/run_consistency.py` and `tests/test_t10_consistency.py`. Commit `37293ce` still
+  holds them, and `results/consistency.{json,md}` keeps the measurement. README records
+  "tried, no gain".
