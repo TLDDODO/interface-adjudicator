@@ -555,3 +555,43 @@ reviewer 对 R1–R4 的 BLOCK（9 条）已全部修完，见 commit 2415f14。
 **收尾：** 四路（vector / keyword / 混合 / 重排）最终 recall@5、默认开关按数据定、依据写进
 `docs/rag_pipeline.md`；recall 上去后重跑 benchmark 报 agent 与 baseline；
 `results/retrieval_v2.md` 出嵌入模型对比表、语料对比表、最终配置与理由。
+
+---
+
+## 续跑状态 · 2026-12-24 · commit 1599e0c · 任务一已完成
+
+### 任务一结果（五个嵌入模型，同语料同标注，recall@5，4 个可计分案例）
+
+| 模型 | backend | 维度 | vector | final |
+|---|---|---|---|---|
+| `sentence-transformers/all-MiniLM-L6-v2` | fastembed | 384 | **0.2500** | 0.2500 |
+| `BAAI/bge-small-en-v1.5`（当前默认） | fastembed | 384 | 0.2083 | 0.2500 |
+| `ncbi/MedCPT-Query-Encoder` | transformers | 768 | 0.1250 | 0.2500 |
+| `NeuML/pubmedbert-base-embeddings` | transformers | 768 | 0.0417 | 0.0833 |
+| `allenai/specter2_base` | transformers | 768 | 0.0417 | 0.0833 |
+
+**结论：三个生物医学/科学领域模型全部不如通用模型，最差的两个还把端到端拉到 0.0833。**
+这与本轮预期相反，照实写。上一轮"没有生物医学模型可用"的结论已撤回：torch + transformers
+能从 PyPI 装（`download.pytorch.org` 被墙，PyPI 没有）。
+
+**默认模型暂不改**：0.25 vs 0.2083 只差一个段落；而且任务二换全文语料后可能换人。
+
+复现单个模型：`python scripts/compare_embedders.py --model <名字>`
+重建表格：`python scripts/compare_embedders.py --render`
+语料缓存在 `results/corpus_cache.json`，模型结果在 `results/embedder_comparison.json`
+（按模型名存，中断不丢、不重跑）。
+
+### 下一步：任务二 —— Europe PMC 全文
+
+要改的文件与做法：
+1. `agent/literature.py`：加 Europe PMC 全文取回，与现有 `search_pubmed` 摘要源并存可配置。
+   - 查询：`https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=...&format=json`
+   - 全文：`https://www.ebi.ac.uk/europepmc/webservices/rest/{source}/{id}/fullTextXML`
+   - 域名 `www.ebi.ac.uk` 已在允许名单（PDBe 同域名），免 key。
+   - 优先全文，无全文回落摘要；证据条目标明 `full_text` / `abstract`。
+2. **红线**：全文必须过 `agent/leakage.py` 现有过滤（不改该文件），并加测试证明该配对自身的
+   实验复合物论文（`co_complex_pmids`）仍被挡住。
+3. 按全文重调 `RagConfig` 的 chunk 大小与重叠，打印分块统计，确认残基段落没被切断。
+4. 摘要语料 vs 全文语料，用上表最好的两个模型并排报 recall@5，写进
+   `results/retrieval_v2.md` 第 3 节（已占位）。
+5. 之后：四路最终 recall@5 → 定默认开关 → 写 `docs/rag_pipeline.md` → 重跑 benchmark。
