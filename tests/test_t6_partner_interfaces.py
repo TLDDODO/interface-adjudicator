@@ -272,3 +272,37 @@ def test_a_tool_that_raises_is_reported_rather_than_propagated(fake_llm, monkeyp
     assert result
     assert transcript[0]["actions"][0]["result"]["error"] == (
         "fetch_structures failed: RuntimeError: upstream exploded")
+
+
+# --- the filter's default is "withhold" ---------------------------------------------------
+def test_a_partner_row_without_an_accession_is_dropped():
+    """It cannot be checked against the pair under study, so it is not shown."""
+    payload = _payload(data=[
+        {"name": "an unidentified binding entity", "residues": [_residue(10, 12, ["1abc"])]},
+        _partner("Q09472", "p300", [_residue(40, 42, ["2k8f"])]),
+    ])
+    out = partners.parse(payload, "P04637", exclude_accessions=PAIR)
+    assert [p["partner_accession"] for p in out["partners"]] == ["Q09472"]
+    assert out["withheld"]["partners"] == 1
+
+
+def test_a_residue_with_no_pdb_entry_behind_it_is_withheld():
+    """No entry listed means no provenance; reporting it as live evidence with an empty
+    pdb_ids list would be worse than withholding it."""
+    payload = _payload(data=[_partner("Q09472", "p300", [
+        {"startIndex": 5, "endIndex": 5, "interactingPDBEntries": [], "allPDBEntries": []},
+        _residue(40, 40, ["2k8f"]),
+    ])])
+    out = partners.parse(payload, "P04637")
+    assert out["partners"][0]["residues"] == [40]
+    assert out["withheld"]["residues"] == 1
+
+
+def test_every_reported_partner_row_carries_at_least_one_pdb_id():
+    payload = _payload(data=[
+        _partner("Q1", "no provenance", [{"startIndex": 1, "endIndex": 1}]),
+        _partner("Q2", "with provenance", [_residue(9, 9, ["1abc"])]),
+    ])
+    out = partners.parse(payload, "P04637")
+    assert all(p["pdb_ids"] for p in out["partners"])
+    assert [p["partner_accession"] for p in out["partners"]] == ["Q2"]

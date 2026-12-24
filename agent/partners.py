@@ -74,10 +74,16 @@ def parse(payload: dict, accession: str, *, exclude_accessions=(), banned_pdb_id
     for item in block.get("data") or []:
         partner_acc = item.get("accession")
         partner_name = item.get("name") or partner_acc or "unnamed partner"
-        if partner_acc and str(partner_acc).upper() in excluded:
+        if not partner_acc:
+            # Without an accession this row cannot be checked against the pair under study.
+            # An unidentified partner is dropped rather than shown: the filter's default has
+            # to be "withhold", not "assume it is somebody else".
+            dropped_partners += 1
+            continue
+        if str(partner_acc).upper() in excluded:
             dropped_partners += 1                               # the pair under study
             continue
-        if partner_acc and str(partner_acc).upper() == accession.upper():
+        if str(partner_acc).upper() == accession.upper():
             continue                                            # self-interface row
 
         kept_positions: set[int] = set()
@@ -85,8 +91,11 @@ def parse(payload: dict, accession: str, *, exclude_accessions=(), banned_pdb_id
         for residue in item.get("residues") or []:
             support = _entries(residue)
             allowed = support - banned
-            if support and not allowed:
-                residues_withheld += 1                          # only the held-out complex shows it
+            if not allowed:
+                # Either every entry showing this residue is held out, or the API listed no
+                # entry at all. Both are withheld: a residue with no entry behind it would
+                # otherwise be reported as live evidence with an empty provenance list.
+                residues_withheld += 1
                 continue
             positions = _positions(residue)
             if not positions:

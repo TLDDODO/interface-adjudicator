@@ -264,3 +264,22 @@ this file; see `results/baseline_snapshot.md`, `results/failure_analysis.md`,
   face FAT10 reuses in its solved complexes with other partners (PDB 7PYV, 28MJ/28MK/28MQ,
   9E8O). That is independent support for the MD interface being a real binding surface. It
   does not resolve the contradiction with UBL1 6–81 and the dossier does not claim it does.
+
+### T5+T6 reviewer notes applied · 2026-12-24
+Reviewer verdict on 570e848: **PASS** with five notes. All five addressed:
+1. `results/baseline_snapshot.md` reported an earlier test count. The snapshot now records
+   the commit it describes, so a stale one is visibly stale, and it is regenerated last.
+2. The README cache-hit-rate row pointed at `python -m agent.httpcache`, which prints the
+   calling process's counters (zero on a fresh clone). It now points at the benchmark command
+   that produced the number.
+3. `agent/partners.py` treated "no PDB entry listed" as unfiltered and skipped the
+   pair-under-study drop for a row with no accession. Both now withhold: the filter's default
+   is to drop what it cannot check. Three tests added; the live P04637 result is unchanged
+   (56 partners, nothing withheld), and every reported partner row carries provenance.
+4. `docs/benchmark_design.md` §5 now documents the partner-interface filter as point 6, and
+   the residual-risk list states plainly that **paralogues are not filtered** — RAF1's
+   complexes with other Ras-family GTPases legitimately expose the same binding face, which
+   is part of why the score moved. That is a weakness of this benchmark, recorded, not fixed.
+5. Process: T5 and T6 landed in one commit (they share `agent/tools.py`) and that commit also
+   carried the `run_agent.py` dispatch fix. Disclosed in the commit message and the README
+   block rather than hidden; noted here as a deviation from one-commit-per-step.

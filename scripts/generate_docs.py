@@ -188,8 +188,10 @@ def key_results_block(data: dict) -> str:
     L.append(f"| Cost per query (mean, agent) | {_cost(o['agent']['mean_cost_usd'])} | {BENCH} |")
     if data.get("http_cache", {}).get("hit_rate") is not None:
         hc = data["http_cache"]
+        # The command has to be the one that PRODUCED the number. `python -m agent.httpcache`
+        # prints the calling process's own counters, which on a fresh clone are zero.
         L.append(f"| HTTP cache hit rate during that run | {hc['hit_rate']:.1%} "
-                 f"({hc['hits']}/{hc['lookups']}) | `python -m agent.httpcache` |")
+                 f"({hc['hits']}/{hc['lookups']}) | {BENCH} |")
     if conc.get("status") == "ok" and conc.get("speedup_from_concurrency"):
         L.append(f"| Benchmark wall clock, sequential vs concurrent | "
                  f"{_f(conc['sequential_wall_clock_s'], '{:.1f}')} s -> "

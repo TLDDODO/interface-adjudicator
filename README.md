@@ -41,7 +41,7 @@ don't want to use the web page or an MCP client directly.*
 | Network failures degraded cleanly (no crash, no invented value) | 6 / 6 (100%) | `python scripts/run_error_injection.py` |
 | Time per query (median, agent) | 16.1 s | `python scripts/run_benchmark.py --runs 3` |
 | Cost per query (mean, agent) | $0.0047 | `python scripts/run_benchmark.py --runs 3` |
-| HTTP cache hit rate during that run | 94.7% (180/190) | `python -m agent.httpcache` |
+| HTTP cache hit rate during that run | 94.7% (180/190) | `python scripts/run_benchmark.py --runs 3` |
 | Benchmark wall clock, sequential vs concurrent | 105.3 s -> 45.8 s (2.3x) | `python scripts/measure_concurrency.py` |
 
 5 protein pairs, 3 run(s) each, model `deepseek-chat`, generated 2026-12-24T10:39:52Z. Full numbers, scoring rule and the training-data caveat for the baseline: [`results/benchmark.md`](results/benchmark.md), [`docs/benchmark_design.md`](docs/benchmark_design.md).
