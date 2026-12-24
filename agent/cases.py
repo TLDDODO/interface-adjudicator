@@ -16,6 +16,58 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CASE_PATH = ROOT / "cases" / "fat10_mad2.yaml"
 
+# --- AlphaFold ipTM triage ---------------------------------------------------
+# ipTM is AlphaFold-Multimer/AF3's own confidence in the *relative placement* of the two
+# chains. These cut-offs are the convention the structure-prediction community uses
+# (>=0.8 usable, 0.6-0.8 ambiguous, <0.6 unreliable); they are NOT this project's
+# invention and nothing here measures or validates them. A band is a routing decision
+# about how much corroboration to demand, never a verdict about the interface.
+IPTM_WORKING = 0.8              # >= this: usable as a working model
+IPTM_CAUTION = 0.6              # [IPTM_CAUTION, IPTM_WORKING): ambiguous
+IPTM_BASIS = ("community convention for AlphaFold ipTM, not established or validated by "
+              "this repository")
+
+_IPTM_ACTIONS = {
+    "working_model": "Treat the predicted interface as a working model and gather supporting "
+                     "evidence; it still carries no experimental weight on its own.",
+    "caution": "Ambiguous placement: run the full cross-check (literature, partner interfaces, "
+               "terminal-proximity, residue validation) before relying on the interface.",
+    "unresolved": "Placement is unreliable: do not use the predicted interface as evidence. "
+                  "Report the pair as unresolved and state what would settle it.",
+    "unscored": "No ipTM was supplied, so the existing full evidence flow runs unchanged.",
+}
+
+
+def _check_iptm(value):
+    """None, or a float in [0, 1]. Raises ValueError on anything else."""
+    if value is None:
+        return None
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"ipTM must be a number between 0 and 1, got {value!r}")
+    if not 0.0 <= v <= 1.0:
+        raise ValueError(f"ipTM must be between 0 and 1, got {v}")
+    return v
+
+
+def iptm_triage(iptm) -> dict:
+    """Route a pair by the AlphaFold ipTM of its model. Never rejects anything."""
+    v = _check_iptm(iptm)
+    if v is None:
+        band = "unscored"
+    elif v >= IPTM_WORKING:
+        band = "working_model"
+    elif v >= IPTM_CAUTION:
+        band = "caution"
+    else:
+        band = "unresolved"
+    return {"iptm": v, "band": band, "action": _IPTM_ACTIONS[band],
+            "thresholds": {"working_model": f">= {IPTM_WORKING}",
+                           "caution": f"{IPTM_CAUTION} - {IPTM_WORKING}",
+                           "unresolved": f"< {IPTM_CAUTION}"},
+            "basis": IPTM_BASIS}
+
 
 @dataclass(frozen=True)
 class Case:
@@ -30,6 +82,11 @@ class Case:
     md_scores: str | None = None            # None -> the MD tool reports `pending`
     ground_truth: dict | None = None        # scorer / leak filter only
     custom: bool = False                    # a pair typed in by a user: generic tools, no held-out complex
+    iptm: float | None = None               # AlphaFold ipTM of the model, if one was made
+
+    def triage(self) -> dict:
+        """ipTM band for this case; "unscored" when no ipTM was supplied."""
+        return iptm_triage(self.iptm)
 
     @property
     def generic(self) -> bool:
@@ -45,7 +102,8 @@ def load_case(path) -> Case:
                 literature_query=d["literature_query"],
                 benchmark=bool(d.get("benchmark", False)),
                 md_scores=d.get("md_scores"),
-                ground_truth=d.get("ground_truth"))
+                ground_truth=d.get("ground_truth"),
+                iptm=_check_iptm(d.get("iptm")))
 
 
 def default_case() -> Case:
@@ -86,8 +144,9 @@ _ACC = re.compile(r"^([OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[
 
 
 def custom_case(uniprot_a: str, uniprot_b: str, name_a: str | None = None,
-                name_b: str | None = None) -> Case:
-    """A protein pair typed in by a user. Raises ValueError on a malformed accession."""
+                name_b: str | None = None, iptm: float | None = None) -> Case:
+    """A protein pair typed in by a user. Raises ValueError on a malformed accession or
+    an ipTM outside [0, 1]."""
     a, b = uniprot_a.strip().upper(), uniprot_b.strip().upper()
     for acc in (a, b):
         if not _ACC.match(acc):
@@ -98,4 +157,5 @@ def custom_case(uniprot_a: str, uniprot_b: str, name_a: str | None = None,
             f"forms the interface (UniProt numbering). Tools with no data report 'pending'; never "
             f"invent residues or scores. Submit with submit_adjudication and fill predicted_regions.")
     return Case(id=f"custom_{a}_{b}", name_a=na, uniprot_a=a, name_b=nb, uniprot_b=b, goal=goal,
-                literature_query=f"{na} {nb} interaction binding region", custom=True)
+                literature_query=f"{na} {nb} interaction binding region", custom=True,
+                iptm=_check_iptm(iptm))
