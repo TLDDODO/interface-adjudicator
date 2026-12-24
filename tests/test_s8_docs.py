@@ -17,10 +17,7 @@ def _read(p):
 
 
 def _sandbox(tmp_path, mutate=None):
-    (tmp_path / "docs").mkdir()
-    (tmp_path / "results").mkdir()
-    shutil.copy(ROOT / "README.md", tmp_path / "README.md")
-    shutil.copy(ROOT / "docs" / "business_case.md", tmp_path / "docs" / "business_case.md")
+    gd.copy_inputs_to(tmp_path)          # every file the generator reads or writes
     data = json.loads((ROOT / "results" / "benchmark.json").read_text(encoding="utf-8"))
     if mutate:
         mutate(data)
@@ -86,10 +83,24 @@ def test_no_numbers_from_dry_run_blocked_or_missing_results(tmp_path, state):
             d.clear()
             d.update({"status": "BLOCKED", "reason": "no key"})
     _sandbox(tmp_path, mutate)
+    # Every block whose numbers come from a result file must fall silent when that file is
+    # unavailable, so each state is applied to the side files as well - not only to
+    # benchmark.json. A block fed by its own file (RAGFINDINGS reads rag_metrics.json) would
+    # otherwise keep printing real numbers while the rest of the document says "no results".
+    for side in (tmp_path / "results").glob("*.json"):
+        if side.name == "benchmark.json":
+            continue
+        if state == "missing":
+            side.unlink()
+        else:
+            side.write_text(json.dumps({"status": "BLOCKED", "reason": "no key"}),
+                            encoding="utf-8")
     if state == "missing":
         (tmp_path / "results" / "benchmark.json").unlink()
     _write_all(tmp_path)
-    for rel, name in (("README.md", "BENCHMARK"), ("README.md", "KEYRESULTS"), ("docs/business_case.md", "BUSINESS")):
+    for rel, name in (("README.md", "BENCHMARK"), ("README.md", "KEYRESULTS"),
+                      ("docs/business_case.md", "BUSINESS"),
+                      ("docs/rag_pipeline.md", "RAGFINDINGS")):
         block = re.search(rf"GENERATED:{name}:START -->\r?\n(.*?)\r?\n<!-- GENERATED:{name}:END",
                           _read(tmp_path / rel), re.S).group(1)
         assert not re.search(r"\d\.\d|\$\d|%", block), (rel, block)

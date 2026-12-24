@@ -265,10 +265,7 @@ def test_script_writes_workload_and_folds_it_into_the_report(tmp_path):
 
 # --- business case ---------------------------------------------------------------------------------------
 def _sandbox(tmp_path, mutate=None):
-    (tmp_path / "docs").mkdir()
-    (tmp_path / "results").mkdir()
-    shutil.copy(ROOT / "README.md", tmp_path / "README.md")
-    shutil.copy(ROOT / "docs" / "business_case.md", tmp_path / "docs" / "business_case.md")
+    gd.copy_inputs_to(tmp_path)          # every file the generator reads or writes
     data = json.loads((ROOT / "results" / "benchmark.json").read_text(encoding="utf-8"))
     if mutate:
         mutate(data)

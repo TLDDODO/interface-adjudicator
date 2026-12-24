@@ -204,9 +204,14 @@ def embed(texts: list[str]):
 
 
 class VectorStore:
-    """A FAISS inner-product index over the chunk vectors, persisted next to the repo."""
+    """A FAISS inner-product index over the chunk vectors, built in memory for one run.
 
-    def __init__(self, chunks: list[dict], path: Path | None = None):
+    The vectors are normalised, so inner product is cosine similarity. Nothing is written to
+    disk: a corpus is a handful of abstracts and rebuilding it costs less than keeping a
+    cache honest. (The HTTP responses behind it *are* cached - see agent/httpcache.py.)
+    """
+
+    def __init__(self, chunks: list[dict]):
         import faiss
         self.chunks = chunks
         vectors = embed([c["text"] for c in chunks])

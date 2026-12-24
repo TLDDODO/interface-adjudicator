@@ -26,6 +26,20 @@ from the outside. Every stage below exists to narrow the gap between "the model 
 Also: `RAG_TOP_K` (passages the model reads, default 5) and `RAG_CANDIDATES` (candidates
 reranking chooses from, default 20).
 
+## What goes through this pipeline, and what does not
+
+Stated plainly, because "we rebuilt the literature path" would otherwise overclaim:
+
+* **Goes through it:** `agent/literature.py`'s `retrieve_binding_region`, which is what
+  `analysis/build_report.py` (the report and the T3 dossier) uses, and `scripts/run_rag_eval.py`.
+* **Does not:** `agent/tools.py`'s `search_literature` — the tool the hand-written ReAct loop
+  actually calls during an adjudication. It still returns raw abstracts for the model to read.
+  So **the agent run's literature evidence is not RAG-grounded**; the benchmark scores in the
+  README were produced with the unchanged tool. Routing the agent's tool through this pipeline
+  would change what the model sees on every case and would need the benchmark re-run to say
+  whether it helps; that was not done here, and nothing in this repository should be read as
+  claiming it was.
+
 ## The two hallucination kinds, and what measuring them does not cover
 
 They are counted separately because they have different causes and different fixes.
@@ -74,33 +88,13 @@ backends are installed. Model files are fetched from the Hugging Face hub on fir
 
 ## What the measurement actually said
 
-The numbers are in [`results/rag_metrics.md`](../results/rag_metrics.md) and the README's key
-results; the honest summary of them is:
+Every number in this section is written by `python scripts/generate_docs.py` from
+`results/rag_metrics.json`, so it cannot drift out of step with the measurement.
 
-* **The keyword arm is doing the work, and the dense arm contributed nothing.** Dense recall@5
-  was 0.00 across every configuration; the keyword arm's was 0.75. That is not surprising once
-  stated plainly: the thing being looked for is a residue range, and exact numbers are what
-  embeddings are worst at and BM25 is best at. The dense arm is kept because it is the half
-  that finds paraphrases, and this evaluation cannot see those — relevance here is defined
-  numerically, so a passage saying "the first ubiquitin-like domain" with no numbers counts as
-  irrelevant even when it is the answer.
-* **The cross-encoder reranker made retrieval worse**: recall@5 0.75 without it, 0.25 with it.
-  It changed the top-5 on 5 of 6 questions, so it is doing something — the something is
-  demoting the passages with the residue ranges. `Xenova/ms-marco-MiniLM-L-6-v2` is trained on
-  web search relevance, where a passage dense with digits is usually not the answer; here it
-  is. **Recommendation: run with `RAG_RERANK=off` on this corpus.** The default is left on,
-  because flipping a default on two scored questions would be over-fitting a configuration to
-  almost no data, and because the stage is required to exist and be measurable. If a larger
-  question set confirms the direction, the right move is to delete the stage and record it,
-  not to keep it switched off quietly.
-* **Both hallucination rates were 0% over 6 answers, with 100% of citations verified.** Read
-  that as "the grounding held on six easy questions", not as "this does not hallucinate". Six
-  answers cannot establish a rate, the measurement only looks at residue spans and citations
-  (see the list above), and on the FAT10–MAD2 question the model correctly reported that the
-  passages give no residue numbers and left the region empty — which is the behaviour wanted,
-  and also the easiest case to get right.
+<!-- GENERATED:RAGFINDINGS:START -->
+Measured by `python scripts/run_rag_eval.py` at 2026-12-24T11:14:22Z over 6 questions, of which **2 had any passage that counts as relevant** under the numeric definition above. Every recall figure below rests on those 2. They are reported because the alternative is reporting nothing, not because they settle anything.
 
-**The size of the evidence, stated once and plainly: 6 questions, of which 2 had any passage
-that counts as relevant under the numeric definition.** Every recall figure above rests on
-those 2. They are reported because the alternative is reporting nothing, not because they
-settle anything.
+* **The keyword arm did the work; the dense arm contributed nothing.** Dense recall@5 was 0.00 against the keyword arm's 0.75. Not surprising once stated plainly: the target is a residue range, and exact numbers are what embeddings are worst at and BM25 is best at. The dense arm is kept because it is the half that finds paraphrases, which this evaluation cannot see - relevance here is numeric, so a passage saying "the first ubiquitin-like domain" with no numbers counts as irrelevant even when it is the answer.
+* **The cross-encoder reranker made retrieval worse**: recall@k 0.75 without it, 0.25 with it. It changed the top-k on 5 of 6 questions, so it is doing something - the something is demoting the passages that carry the residue ranges. `Xenova/ms-marco-MiniLM-L-6-v2` is trained on web-search relevance, where a passage dense with digits is usually not the answer; here it is. **Recommendation: `RAG_RERANK=off` on this corpus.** The default is left on, because flipping a default on 2 scored questions would be over-fitting a configuration to almost no data, and because the stage is required to exist and be measurable. If a larger question set confirms the direction, the right move is to delete the stage and record it, not to keep it switched off quietly.
+* **Both hallucination rates were 0% intrinsic and 0% extrinsic over 6 answers, with 100% of citations verified** - and none of the 18 answers generated across all configurations named a residue span at all. The check is span-based, so it had nothing to contradict: the rates say nothing was invented, not that a span-level claim survived checking. The citation figure is the part that was genuinely exercised. On the FAT10-MAD2 question the model reported that the passages give no residue numbers and left the region empty, which is the behaviour wanted and also the easiest case to get right.
+<!-- GENERATED:RAGFINDINGS:END -->

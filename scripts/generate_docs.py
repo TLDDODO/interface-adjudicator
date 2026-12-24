@@ -147,9 +147,16 @@ def _comparison_sentence(data: dict) -> str:
 
 
 # --- README "Key results" block (short version, for the top of the file) --------------
+# The tree the generator is currently reading. render_all() sets it, so a test can point the
+# whole generator - benchmark.json AND every side file - at a sandbox and see the real
+# "results are missing" behaviour. Before this, side files were always read from the real
+# repository, so a sandbox could not exercise them at all.
+_DATA_ROOT = ROOT
+
+
 def _side_file(name: str) -> dict:
     """A result file that sits next to benchmark.json but is not attached to it."""
-    path = ROOT / "results" / name
+    path = _DATA_ROOT / "results" / name
     if not path.exists():
         return {}
     try:
@@ -200,12 +207,18 @@ def key_results_block(data: dict) -> str:
         scored = full.get("questions_with_a_relevant_passage")
         total = full.get("questions")
         if full.get("intrinsic_hallucination_rate") is not None:
+            named = full.get("answers_naming_a_residue_span")
+            # A 0% rate over answers that named no span at all would read as a result it is
+            # not. The caveat travels with the number, in the same cell.
+            caveat = (f" — but {'none' if named == 0 else f'only {named}'} of them named a "
+                      f"residue span, so the span check had nothing to contradict"
+                      if named is not None and named < full["generated"] else "")
             L.append(f"| Literature answers with an *intrinsic* hallucination (contradicts the "
                      f"passage they cite) | {full['intrinsic_hallucination_rate']:.0%} of "
-                     f"{full['generated']} | {RAGCMD} |")
+                     f"{full['generated']}{caveat} | {RAGCMD} |")
             L.append(f"| Literature answers with an *extrinsic* hallucination (unsupported by "
                      f"any retrieved passage) | {full['extrinsic_hallucination_rate']:.0%} of "
-                     f"{full['generated']} | {RAGCMD} |")
+                     f"{full['generated']}{caveat} | {RAGCMD} |")
             L.append(f"| Literature answers whose every citation was verified | "
                      f"{full['citations_verified_rate']:.0%} of {full['generated']} | {RAGCMD} |")
         if full.get("recall_keyword") is not None:
@@ -241,12 +254,80 @@ def t6_effect_block(_data: dict) -> str:
     return t6_effect.render(t6_effect.analyse())
 
 
+def rag_findings_block(data: dict) -> str:
+    """The measurement summary inside docs/rag_pipeline.md, so its numbers cannot go stale."""
+    rag = _side_file("rag_metrics.json")
+    if rag.get("status") != "ok":
+        return f"No measurement available: {rag.get('reason', 'results/rag_metrics.json missing')}."
+    runs = {r["ablation"]: r["summary"] for r in rag["runs"]}
+    full, no_rr = runs.get("full", {}), runs.get("no_rerank", {})
+    scored, total = full.get("questions_with_a_relevant_passage"), full.get("questions")
+    gen_total = sum(r["summary"].get("generated", 0) for r in rag["runs"])
+    named = sum(r["summary"].get("answers_naming_a_residue_span", 0) for r in rag["runs"])
+    L = [f"Measured by `python scripts/run_rag_eval.py` at {rag['generated_at']} over "
+         f"{total} questions, of which **{scored} had any passage that counts as relevant** "
+         "under the numeric definition above. Every recall figure below rests on those "
+         f"{scored}. They are reported because the alternative is reporting nothing, not "
+         "because they settle anything.", "",
+         f"* **The keyword arm did the work; the dense arm contributed nothing.** Dense "
+         f"recall@{full.get('top_k', 5) if 'top_k' in full else 5} was "
+         f"{full['recall_vector']:.2f} against the keyword arm's {full['recall_keyword']:.2f}. "
+         "Not surprising once stated plainly: the target is a residue range, and exact numbers "
+         "are what embeddings are worst at and BM25 is best at. The dense arm is kept because "
+         "it is the half that finds paraphrases, which this evaluation cannot see - relevance "
+         "here is numeric, so a passage saying \"the first ubiquitin-like domain\" with no "
+         "numbers counts as irrelevant even when it is the answer.",
+         f"* **The cross-encoder reranker made retrieval worse**: recall@k "
+         f"{no_rr['recall_after_rerank']:.2f} without it, {full['recall_after_rerank']:.2f} "
+         f"with it. It changed the top-k on {full['rerank_changed_top_k']} of "
+         f"{full['questions']} questions, so it is doing something - the something is demoting "
+         f"the passages that carry the residue ranges. `{rag['rerank_model']}` is trained on "
+         "web-search relevance, where a passage dense with digits is usually not the answer; "
+         "here it is. **Recommendation: `RAG_RERANK=off` on this corpus.** The default is left "
+         f"on, because flipping a default on {scored} scored questions would be over-fitting a "
+         "configuration to almost no data, and because the stage is required to exist and be "
+         "measurable. If a larger question set confirms the direction, the right move is to "
+         "delete the stage and record it, not to keep it switched off quietly."]
+    if gen_total:
+        rate_i = f"{full['intrinsic_hallucination_rate']:.0%}"
+        rate_e = f"{full['extrinsic_hallucination_rate']:.0%}"
+        ver = f"{full['citations_verified_rate']:.0%}"
+        L.append(f"* **Both hallucination rates were {rate_i} intrinsic and {rate_e} extrinsic "
+                 f"over {full['generated']} answers, with {ver} of citations verified** - and "
+                 f"{'none' if named == 0 else f'only {named}'} of the {gen_total} answers "
+                 "generated across all configurations named a residue span at all. The check is "
+                 "span-based, so it had nothing to contradict: the rates say nothing was "
+                 "invented, not that a span-level claim survived checking. The citation figure "
+                 "is the part that was genuinely exercised. On the FAT10-MAD2 question the "
+                 "model reported that the passages give no residue numbers and left the region "
+                 "empty, which is the behaviour wanted and also the easiest case to get right.")
+    return "\n".join(L)
+
+
 BLOCKS = [
     ("README.md", "T6EFFECT", t6_effect_block),
     ("README.md", "KEYRESULTS", key_results_block),
     ("README.md", "BENCHMARK", readme_block),
     ("docs/business_case.md", "BUSINESS", business_block),
+    ("docs/rag_pipeline.md", "RAGFINDINGS", rag_findings_block),
 ]
+
+
+def copy_inputs_to(dest: Path, root: Path = ROOT) -> Path:
+    """Copy everything the generator reads and writes into `dest`, for a test sandbox.
+
+    This lives next to BLOCKS on purpose: the list of files the generator touches is this
+    module's knowledge, and when a block is added, the sandboxes in the test suite should
+    follow without each one having to be edited.
+    """
+    import shutil
+    (dest / "docs").mkdir(parents=True, exist_ok=True)
+    (dest / "results").mkdir(parents=True, exist_ok=True)
+    for rel in sorted({rel for rel, _, _ in BLOCKS}):
+        shutil.copy(root / rel, dest / rel)
+    for side in sorted((root / "results").glob("*.json")):
+        shutil.copy(side, dest / "results" / side.name)
+    return dest
 
 
 def _read(path: Path) -> str:
@@ -263,13 +344,18 @@ def _replace(text: str, name: str, body: str) -> str:
 
 
 def render_all(root: Path = ROOT) -> dict[str, str]:
-    data = _load(root)
-    out: dict[str, str] = {}
-    for rel, name, fn in BLOCKS:
-        if rel not in out:
-            out[rel] = _read(root / rel)
-        out[rel] = _replace(out[rel], name, fn(data))
-    return out
+    global _DATA_ROOT
+    previous, _DATA_ROOT = _DATA_ROOT, root
+    try:
+        data = _load(root)
+        out: dict[str, str] = {}
+        for rel, name, fn in BLOCKS:
+            if rel not in out:
+                out[rel] = _read(root / rel)
+            out[rel] = _replace(out[rel], name, fn(data))
+        return out
+    finally:
+        _DATA_ROOT = previous
 
 
 def main(argv=None) -> int:

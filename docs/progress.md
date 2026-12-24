@@ -344,3 +344,31 @@ Reviewer verdict on 570e848: **PASS** with five notes. All five addressed:
 - Note on scope: `agent/rag.py` was accidentally swept into the T3 commit a93c09d by a
   `git add -A` while T7 was mid-flight. The reviewer caught it. It is not referenced by
   anything until this step, and it now lands with its switches, metrics, docs and 35 tests.
+
+#### T7 review notes applied (second pass)
+- **The provenance string was the real defect**: it said "citations verified" unconditionally,
+  and `analysis/build_report.py` prints it under a `live PubMed` label. It now reports what
+  happened — verified / NOT VERIFIED / verification switched off — and an answer that cited
+  nothing no longer borrows the whole corpus's PMIDs. Seven tests pin it.
+- `scripts/run_rag_eval.py` gained 22 tests, including one per benchmark pair proving the
+  pair's own co-complex PMIDs never reach the corpus, and one proving the ground-truth span
+  never enters the question the model is asked.
+- **The 0% hallucination rates are near-vacuous and now say so everywhere they appear**: none
+  of the 18 generated answers named a residue span at all, so the span-based check had nothing
+  to contradict. The rates mean "nothing was invented", not "a span-level claim survived
+  checking"; the verified-citation figure is the part that was genuinely exercised.
+- `docs/rag_pipeline.md`'s findings section is now a `GENERATED:RAGFINDINGS` block written by
+  `scripts/generate_docs.py` from `results/rag_metrics.json`, so its numbers cannot go stale.
+  `--render-only` re-renders the report and recomputes the summaries from the recorded
+  per-question results, so a presentation fix can never become a quiet re-measurement.
+- **Scope limit recorded in README and `docs/rag_pipeline.md`**: the ReAct loop's own
+  `search_literature` tool still returns raw abstracts. The pipeline is on the
+  `literature.py` → report/dossier/eval path only, so the benchmark scores were produced with
+  the unchanged tool and nothing here claims the agent's evidence is RAG-grounded.
+- Side effect worth having: `scripts/generate_docs.py` now reads side result files from the
+  root it is rendering, so a test sandbox can exercise the "results are missing" path for
+  every block rather than only for `benchmark.json`. Both test sandboxes share
+  `gd.copy_inputs_to`, so a new generated file no longer breaks them one by one.
+- Process note: `.gitignore`'s `build/` and `dist/` lines belong to T8 and were committed in
+  the T7 fix commit 49f8702 by the same `git add -A` habit that mis-scoped `agent/rag.py`
+  earlier. Recorded rather than rewritten; the T8 work itself was kept out of that commit.

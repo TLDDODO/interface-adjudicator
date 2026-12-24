@@ -32,10 +32,12 @@ Questions and their corpora:
 
 *Intrinsic*: the answer names a residue span that the passages it cites do not state, while some other retrieved passage does — the source was there and was contradicted. *Extrinsic*: the answer names a span no retrieved passage states at all, or cites a PMID it was never given. Both are measured on residue spans and citations only; prose that misdescribes a passage without naming a different span is not caught (see `docs/rag_pipeline.md`).
 
-| configuration | answers | intrinsic | extrinsic | all citations verified |
-|---|---|---|---|---|
-| `full` | 6 | 0% | 0% | 100% |
-| `keyword_only` | 6 | 0% | 0% | 100% |
-| `no_rerank` | 6 | 0% | 0% | 100% |
+| configuration | answers | named a residue span | intrinsic | extrinsic | all citations verified |
+|---|---|---|---|---|---|
+| `full` | 6 | 0/6 | 0% | 0% | 100% |
+| `keyword_only` | 6 | 0/6 | 0% | 0% | 100% |
+| `no_rerank` | 6 | 0/6 | 0% | 0% | 100% |
+
+**Read the two rates with this in mind: none of the 18 answers named a residue span at all** - each one reported a domain in words, or said the passages gave no numbers. The hallucination check is span-based, so it had nothing to contradict. What the 0% means here is that nothing was invented, not that a span-level claim survived checking; and the verified-citation figure is the part of the row that was genuinely exercised.
 
 Reproduce: `DEEPSEEK_API_KEY=... python scripts/run_rag_eval.py`. The pipeline and what each stage is for: [`docs/rag_pipeline.md`](../docs/rag_pipeline.md).

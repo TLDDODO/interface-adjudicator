@@ -338,6 +338,7 @@
         "recall_after_rerank": 0.25,
         "rerank_changed_top_k": 5,
         "generated": 6,
+        "answers_naming_a_residue_span": 0,
         "intrinsic_hallucination_rate": 0.0,
         "extrinsic_hallucination_rate": 0.0,
         "citations_verified_rate": 1.0
@@ -650,6 +651,7 @@
         "recall_after_rerank": 0.25,
         "rerank_changed_top_k": 5,
         "generated": 6,
+        "answers_naming_a_residue_span": 0,
         "intrinsic_hallucination_rate": 0.0,
         "extrinsic_hallucination_rate": 0.0,
         "citations_verified_rate": 1.0
@@ -974,6 +976,7 @@
         "recall_after_rerank": 0.75,
         "rerank_changed_top_k": 0,
         "generated": 6,
+        "answers_naming_a_residue_span": 0,
         "intrinsic_hallucination_rate": 0.0,
         "extrinsic_hallucination_rate": 0.0,
         "citations_verified_rate": 1.0

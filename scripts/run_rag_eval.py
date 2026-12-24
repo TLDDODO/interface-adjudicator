@@ -106,6 +106,9 @@ def evaluate(questions, generate_for, client=None) -> dict:
             k = config.top_k
             row = {
                 "case": q["case"], "status": "ok", "n_chunks": len(chunks),
+                # Which corpus this question actually saw. Two runs with the same fingerprint
+                # read the same passages; a changed one explains a score that moved.
+                "corpus_fingerprint": fingerprint,
                 "n_relevant_passages": len(gold),
                 "recall_vector": rag.recall_at_k(found["vector_ranked_ids"], gold, k),
                 "recall_keyword": rag.recall_at_k(found["keyword_ranked_ids"], gold, k),
@@ -151,6 +154,7 @@ def summarise(rows) -> dict:
     }
     if gen:
         out["generated"] = len(gen)
+        out["answers_naming_a_residue_span"] = sum(1 for g in gen if (g.get("region") or "").strip())
         out["intrinsic_hallucination_rate"] = round(
             sum(1 for g in gen if g["intrinsic_hallucination"]) / len(gen), 4)
         out["extrinsic_hallucination_rate"] = round(
@@ -207,14 +211,29 @@ def render(data: dict) -> str:
               "at all, or cites a PMID it was never given. Both are measured on residue spans "
               "and citations only; prose that misdescribes a passage without naming a "
               "different span is not caught (see `docs/rag_pipeline.md`).", "",
-              "| configuration | answers | intrinsic | extrinsic | all citations verified |",
-              "|---|---|---|---|---|"]
+              "| configuration | answers | named a residue span | intrinsic | extrinsic | "
+              "all citations verified |",
+              "|---|---|---|---|---|---|"]
         for run in gen_runs:
             s = run["summary"]
             L.append(f"| `{run['ablation']}` | {s['generated']} | "
+                     f"{s.get('answers_naming_a_residue_span', '?')}/{s['generated']} | "
                      f"{s['intrinsic_hallucination_rate']:.0%} | "
                      f"{s['extrinsic_hallucination_rate']:.0%} | "
                      f"{s['citations_verified_rate']:.0%} |")
+        named = sum(r["summary"].get("answers_naming_a_residue_span", 0) for r in gen_runs)
+        total = sum(r["summary"]["generated"] for r in gen_runs)
+        if named == 0:
+            L += ["", f"**Read the two rates with this in mind: none of the {total} answers "
+                      "named a residue span at all** - each one reported a domain in words, or "
+                      "said the passages gave no numbers. The hallucination check is span-based, "
+                      "so it had nothing to contradict. What the 0% means here is that nothing "
+                      "was invented, not that a span-level claim survived checking; and the "
+                      "verified-citation figure is the part of the row that was genuinely "
+                      "exercised."]
+        elif named < total:
+            L += ["", f"Only {named} of the {total} answers named a residue span; the span-based "
+                      "hallucination check had nothing to test in the rest."]
     L += ["", "Reproduce: `DEEPSEEK_API_KEY=... python scripts/run_rag_eval.py`. "
               "The pipeline and what each stage is for: "
               "[`docs/rag_pipeline.md`](../docs/rag_pipeline.md)."]
@@ -237,8 +256,16 @@ def main(argv=None) -> int:
         # no number changes; this exists so a presentation fix cannot quietly become a
         # re-measurement with different numbers.
         data = json.loads((out / "rag_metrics.json").read_text(encoding="utf-8"))
+        # summarise() is a pure function of the per-question records already in the file, so
+        # recomputing it here is arithmetic on an existing measurement, not a new one. This
+        # is what lets a summary field be added without paying for another live run.
+        for run in data.get("runs", []):
+            run["summary"] = summarise(run["per_question"])
+        (out / "rag_metrics.json").write_text(
+            json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         (out / "rag_metrics.md").write_text(render(data), encoding="utf-8")
-        print(f"re-rendered {out}/rag_metrics.md from the committed JSON (nothing measured)")
+        print(f"re-rendered {out}/rag_metrics.md and recomputed the summaries from the "
+              "recorded per-question results (nothing was measured again)")
         return 0
 
     generate_for = {x.strip() for x in args.generate.split(",") if x.strip()}
