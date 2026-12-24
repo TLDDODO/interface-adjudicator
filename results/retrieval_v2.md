@@ -95,6 +95,39 @@ CLS for MedCPT and SPECTER2, mean for the PubMedBERT sentence model. MedCPT is a
 model, so queries and articles go through its two different encoders; using one for both
 would be the same class of error as dropping bge's query prefix.
 
+## 2b. The cross-encoder: checked for a sign error, and there is not one
+
+The suspicion was reasonable — a reranker that lowers recall is usually a wiring bug — so all
+three candidate bugs were checked rather than reasoned about. None is present:
+
+| what could be wrong | what the code does | pinned by |
+|---|---|---|
+| scores sorted ascending, so the worst candidate lands at rank 1 | `sorted(..., key=lambda x: -score)`, descending, and correct for negative logits too | `tests/test_a2_rerank.py::test_the_highest_scoring_candidate_comes_first`, `::test_negative_scores_are_ordered_the_same_way` |
+| pair given as (document, query) | `rerank(query, [documents])`, query first, asserted on the recorded call | `::test_the_query_is_passed_as_the_query_and_documents_as_documents` |
+| a bi-encoder used as a reranker | `fastembed.rerank.cross_encoder.TextCrossEncoder` with `Xenova/ms-marco-MiniLM-L-6-v2` | `::test_the_configured_model_is_a_cross_encoder_reranker` |
+
+And it demonstrably does its job. On `mdm2_p53`, printed candidates and scores:
+
+```
+BEFORE rerank (fused top-5)        AFTER rerank (top-5, cross-encoder score)
+ 1. 10781812#1                      1. 16159876#0   +8.0925  GOLD
+ 2. 10781812#2                      2. 32337406#3   +6.5558
+ 3. 10781812#0                      3. 10781812#0   +6.3039
+ 4. 16159876#0   GOLD               4. 10781812#1   +6.3002
+ 5. 32337406#3                      5. 10781812#2   +5.7133
+```
+
+The passage that states the interface goes from rank 4 to rank 1, with the highest score. A
+live test pins the same behaviour on a constructed example.
+
+**So what was the earlier 0.75 to 0.25?** Not a sign error — the corpus. The attribution table
+in [`results/retrieval_diagnosis.md`](retrieval_diagnosis.md) measured it: on the corpus that
+figure came from, reranking lowered recall under *every* labelling rule, including the loose
+one. That corpus's "relevant" passages were things like a percentage (`45-50% of CRC`) and
+another protein's residues, which a cross-encoder reading the actual question correctly ranks
+*down*. The reranker was penalised for being right about junk labels. On the corrected corpus
+it is worth +0.21 (0.0417 fused to 0.2500 after reranking).
+
 ## 3. Corpus: abstracts against full text
 
 Build it: `python scripts/compare_embedders.py --corpus fulltext --build-corpus`
