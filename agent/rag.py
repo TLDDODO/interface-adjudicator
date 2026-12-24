@@ -262,6 +262,27 @@ class _TransformersEmbedder:
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 
 
+EMBED_CACHE_DIR = os.environ.get("RAG_EMBED_CACHE")        # unset = no caching
+
+
+def _embed_cache_path(name: str, texts: list[str]):
+    """Where a batch of vectors is cached, or None when caching is off.
+
+    Embedding a full-text corpus takes tens of minutes of CPU, and a comparison re-embeds the
+    same passages once per model. The key covers the model and the exact texts, so a changed
+    corpus or a changed model misses rather than returning the wrong vectors.
+    """
+    if not EMBED_CACHE_DIR:
+        return None
+    h = hashlib.sha256(name.encode())
+    for t in texts:
+        h.update(b"\x00")
+        h.update(t.encode())
+    d = Path(EMBED_CACHE_DIR)
+    d.mkdir(parents=True, exist_ok=True)
+    return d / f"{h.hexdigest()[:32]}.npy"
+
+
 def embed(texts: list[str], *, model: str | None = None, query: bool = False,
           query_prefix: bool = True):
     import numpy as np
@@ -274,9 +295,17 @@ def embed(texts: list[str], *, model: str | None = None, query: bool = False,
     spec = TRANSFORMERS_MODELS.get(name)
     if spec and not query and spec.get("passage_model"):
         name = spec["passage_model"]
+    cache = _embed_cache_path(name, texts)
+    if cache is not None and cache.exists():
+        return np.load(cache)
     vectors = np.asarray(list(_embedder(name).embed(texts)), dtype="float32")
     norms = np.linalg.norm(vectors, axis=1, keepdims=True)
-    return vectors / np.clip(norms, 1e-12, None)        # cosine via inner product
+    vectors = vectors / np.clip(norms, 1e-12, None)     # cosine via inner product
+    if cache is not None:
+        tmp = cache.with_suffix(".tmp.npy")             # atomic: a killed run leaves no
+        np.save(tmp, vectors)                           # half-written cache entry
+        tmp.replace(cache)
+    return vectors
 
 
 class VectorStore:

@@ -101,3 +101,43 @@ def test_the_reference_list_is_dropped_but_results_are_kept():
 def test_the_stripper_returns_plain_text_with_collapsed_whitespace():
     xml = "<article><body><p>a\n\n  b</p>\t<p>c</p></body></article>"
     assert literature._strip_xml(xml) == "a b c"
+
+
+# --- the on-disk embedding cache --------------------------------------------------------------
+def test_vectors_are_cached_and_reused(tmp_path, monkeypatch):
+    import numpy as np
+    monkeypatch.setattr(rag, "EMBED_CACHE_DIR", str(tmp_path))
+    calls = []
+
+    class FakeEmbedder:
+        def embed(self, texts):
+            calls.append(list(texts))
+            return [np.ones(4, dtype="float32") * (i + 1) for i, _ in enumerate(texts)]
+
+    monkeypatch.setattr(rag, "_embedder", lambda model=None: FakeEmbedder())
+    first = rag.embed(["a", "b"], model="m")
+    second = rag.embed(["a", "b"], model="m")
+    assert len(calls) == 1, "the second call should have come from the cache"
+    assert (first == second).all()
+
+
+def test_a_different_model_or_text_misses_the_cache(tmp_path, monkeypatch):
+    import numpy as np
+    monkeypatch.setattr(rag, "EMBED_CACHE_DIR", str(tmp_path))
+    calls = []
+
+    class FakeEmbedder:
+        def embed(self, texts):
+            calls.append(list(texts))
+            return [np.ones(4, dtype="float32") for _ in texts]
+
+    monkeypatch.setattr(rag, "_embedder", lambda model=None: FakeEmbedder())
+    rag.embed(["a"], model="m1")
+    rag.embed(["a"], model="m2")        # different model
+    rag.embed(["b"], model="m1")        # different text
+    assert len(calls) == 3, "the cache key must cover both the model and the texts"
+
+
+def test_caching_is_off_unless_a_directory_is_set(monkeypatch):
+    monkeypatch.setattr(rag, "EMBED_CACHE_DIR", None)
+    assert rag._embed_cache_path("m", ["a"]) is None

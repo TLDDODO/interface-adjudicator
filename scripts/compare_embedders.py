@@ -24,6 +24,10 @@ from pathlib import Path
 
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 ROOT = Path(__file__).resolve().parent.parent
+# Embedding a full-text corpus is tens of minutes of CPU and every model re-embeds the same
+# passages, so this script caches vectors on disk. Keyed on model and exact texts, so a
+# changed corpus misses. Set before agent.rag is imported, since it reads the variable once.
+os.environ.setdefault("RAG_EMBED_CACHE", str(ROOT / "results" / "embed_cache"))
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 from agent import cases, literature, rag  # noqa: E402
@@ -103,6 +107,17 @@ def _fulltext_records(case, question):
     return pmids, records, source_text
 
 
+def ceiling(data: dict, k: int) -> float | None:
+    """The highest recall@k these cases allow. A case with more relevant passages than k
+    cannot be fully recalled in k slots, so a deeper corpus is scored against a lower
+    maximum - without this the full-text numbers read as a collapse when they are partly a
+    larger denominator."""
+    per_case = [len(c["relevant_ids"]) for c in data["cases"].values() if c["relevant_ids"]]
+    if not per_case:
+        return None
+    return round(sum(min(k, n) / n for n in per_case) / len(per_case), 4)
+
+
 def measure(model: str, data: dict, k: int) -> dict:
     rows, per_case = [], {}
     started = time.perf_counter()
@@ -121,7 +136,15 @@ def measure(model: str, data: dict, k: int) -> dict:
         vals = [r[key] for r in rows if r.get(key) is not None]
         return round(sum(vals) / len(vals), 4) if vals else None
 
+    cap = ceiling(data, k)
+    vec = mean("vector")
     return {"model": model, "dim": dim, "scorable_cases": len(rows),
+            "recall_ceiling": cap,
+            "relevant_labels": sum(len(c["relevant_ids"]) for c in data["cases"].values()),
+            # recall@k as a share of what k slots can hold, so two corpora of different depth
+            # can be compared at all. Reported beside recall@k, never instead of it.
+            "vector_share_of_ceiling": (None if (vec is None or not cap)
+                                        else round(vec / cap, 4)),
             "vector": mean("vector"), "keyword": mean("keyword"),
             "fused_before_rerank": mean("fused_before_rerank"),
             "final": mean("final_after_rerank"),
@@ -141,20 +164,32 @@ def render(store: dict) -> str:
     models = store["models"]
     k = store["k"]
     L = ["<!-- GENERATED:EMBEDDERS:START -->",
-         f"| embedding model | backend | dim | cases | vector | keyword | fused | final |",
-         "|---|---|---|---|---|---|---|---|"]
-    best = max((m for m in models.values() if m.get("vector") is not None),
-               key=lambda m: m["vector"], default=None)
-    for name, m in sorted(models.items(), key=lambda kv: -(kv[1].get("vector") or -1)):
-        mark = " **(best dense)**" if best and name == best["model"] else ""
+         "| embedding model | corpus | dim | cases | labels | ceiling | vector | "
+         "vector / ceiling | keyword | fused | final |",
+         "|---|---|---|---|---|---|---|---|---|---|---|"]
+    # "Best" is only meaningful within one corpus: two corpora have different ceilings.
+    best = {}
+    for name, m in models.items():
+        c = m.get("corpus", "abstract")
+        if m.get("vector") is not None and m["vector"] > (best.get(c, {}).get("vector", -1)):
+            best[c] = {"key": name, "vector": m["vector"]}
+    for name, m in sorted(models.items(),
+                          key=lambda kv: (kv[1].get("corpus", "abstract"),
+                                          -(kv[1].get("vector") or -1))):
+        c = m.get("corpus", "abstract")
+        mark = " **(best on this corpus)**" if best.get(c, {}).get("key") == name else ""
         f = lambda x: "n/a" if x is None else f"{x:.4f}"      # noqa: E731
-        L.append(f"| `{name}`{mark} | {m['backend']} | {m['dim']} | {m['scorable_cases']} | "
-                 f"{f(m['vector'])} | {f(m['keyword'])} | {f(m['fused_before_rerank'])} | "
-                 f"{f(m['final'])} |")
-    L += ["", f"recall@{k}, same corpus and same labels for every row "
-          f"(`results/corpus_cache.json`, built {store.get('corpus_built_at', 'n/a')}). "
-          "The keyword column does not depend on the embedding model and is shown only to "
-          "confirm the corpus really is identical across rows.",
+        L.append(f"| `{m['model']}`{mark} | {m.get('corpus', 'abstract')} | {m['dim']} | "
+                 f"{m['scorable_cases']} | {m.get('relevant_labels', '?')} | "
+                 f"{f(m.get('recall_ceiling'))} | {f(m['vector'])} | "
+                 f"{f(m.get('vector_share_of_ceiling'))} | {f(m['keyword'])} | "
+                 f"{f(m['fused_before_rerank'])} | {f(m['final'])} |")
+    L += ["", f"recall@{k}. Within one corpus every row sees identical passages and identical "
+          "labels; the keyword column does not depend on the embedding model and is shown to "
+          "confirm that. **Rows from different corpora are not comparable as raw recall**: "
+          f"`ceiling` is the highest recall@{k} that corpus's label counts allow, and "
+          "`vector / ceiling` is the share of it the dense arm reached, which is the column "
+          "to compare across corpora.",
           "<!-- GENERATED:EMBEDDERS:END -->"]
     return "\n".join(L)
 

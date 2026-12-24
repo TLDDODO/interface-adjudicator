@@ -26,3 +26,4 @@ dist/
 # much faster with results/http_cache.sqlite warm). Its chunk statistics and every number
 # derived from it are committed in results/retrieval_v2.md.
 results/corpus_cache_fulltext.json
+results/embed_cache/
