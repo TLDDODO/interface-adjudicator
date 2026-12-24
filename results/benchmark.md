@@ -1,17 +1,17 @@
 # Benchmark results: agent vs no-tool baseline
 
-Model `deepseek-chat`; 3 run(s) per case and arm; generated 2026-12-24T10:39:52Z; prices last checked 2026-09-25T14:49:48Z.
+Model `deepseek-chat`; 3 run(s) per case and arm; generated 2026-12-24T14:20:26Z; prices last checked 2026-09-25T14:49:48Z.
 
 | case | pair | truth PDB | agent score | baseline score | agent hits | baseline hits | stability (agent / baseline) | median latency s (agent / baseline) | mean cost (agent / baseline) |
 |---|---|---|---|---|---|---|---|---|---|
-| b2cl1_bak | B2CL1-BAK | 1BXL | 0.67 | 0.50 | 4/6 | 3/6 | 0.67 / 1.00 | 16.1 / 1.3 | $0.0043 / $0.0001 |
-| cdk2_ccna2 | CDK2-CCNA2 | 1FIN | 1.00 | 1.00 | 6/6 | 6/6 | 1.00 / 1.00 | 18.1 / 0.7 | $0.0049 / $0.0001 |
-| mdm2_p53 | MDM2-P53 | 1YCR | 1.00 | 1.00 | 6/6 | 6/6 | 1.00 / 1.00 | 15.1 / 0.7 | $0.0058 / $0.0001 |
-| pcna_cdn1a | PCNA-CDN1A | 1AXC | 0.67 | 0.67 | 4/6 | 4/6 | 0.67 / 0.67 | 14.8 / 0.7 | $0.0039 / $0.0001 |
-| rash_raf1 | RASH-RAF1 | 4G0N | 1.00 | 0.00 | 6/6 | 0/6 | 1.00 / 1.00 | 17.3 / 0.6 | $0.0044 / $0.0001 |
-| **overall** | all pairs | - | 0.87 | 0.63 | 26/30 | 19/30 | 0.87 / 0.93 | 16.1 / 0.7 | $0.0047 / $0.0001 |
+| b2cl1_bak | B2CL1-BAK | 1BXL | 0.67 | 0.50 | 4/6 | 3/6 | 0.67 / 1.00 | 17.3 / 1.4 | $0.0062 / $0.0001 |
+| cdk2_ccna2 | CDK2-CCNA2 | 1FIN | 1.00 | 1.00 | 6/6 | 6/6 | 1.00 / 1.00 | 17.6 / 0.6 | $0.0044 / $0.0001 |
+| mdm2_p53 | MDM2-P53 | 1YCR | 1.00 | 1.00 | 6/6 | 6/6 | 1.00 / 1.00 | 15.5 / 0.7 | $0.0049 / $0.0001 |
+| pcna_cdn1a | PCNA-CDN1A | 1AXC | 0.83 | 0.83 | 5/6 | 5/6 | 0.67 / 0.67 | 13.5 / 0.7 | $0.0038 / $0.0001 |
+| rash_raf1 | RASH-RAF1 | 4G0N | 0.67 | 0.00 | 4/6 | 0/6 | 0.67 / 1.00 | 17.0 / 0.8 | $0.0046 / $0.0001 |
+| **overall** | all pairs | - | 0.83 | 0.67 | 25/30 | 20/30 | 0.80 / 0.93 | 16.1 / 0.7 | $0.0048 / $0.0001 |
 
-Overall accuracy: agent 0.87, baseline 0.63; agent minus baseline +0.23. Failed runs (counted as misses): agent 0, baseline 0.
+Overall accuracy: agent 0.83, baseline 0.67; agent minus baseline +0.17. Failed runs (counted as misses): agent 0, baseline 0.
 
 ## How to read this
 
@@ -59,11 +59,11 @@ Measured from the run log (results/runs.jsonl), not estimated. Data API calls ar
 
 | queries | tool calls | databases reached | data API calls | LLM calls | records processed | median time s | mean cost |
 |---|---|---|---|---|---|---|---|
-| agent (benchmark pairs): 99 | 13.4 | 2.7 | 12.4 | 5.9 | 930 | 18.6 | $0.0041 |
-| no-tool baseline: 60 | 0.0 | 0.0 | 0.0 | 1.0 | 0 | 0.7 | $0.0001 |
+| agent (benchmark pairs): 114 | 13.7 | 2.7 | 12.8 | 5.9 | 987 | 17.6 | $0.0042 |
+| no-tool baseline: 75 | 0.0 | 0.0 | 0.0 | 1.0 | 0 | 0.7 | $0.0001 |
 | agent (non-benchmark: web app / CLI use): 9 | 8.3 | 2.8 | 3.3 | 4.2 | 39 | 24.3 | $0.0020 |
 | debate (no benchmark case recorded: web app / CLI use): 9 | 0.0 | 0.0 | 0.0 | 3.0 | 0 | 8.4 | $0.0010 |
 
 Means per query. Databases reached: agent (benchmark pairs): PDBe, PubMed, UniProt; no-tool baseline: none; agent (non-benchmark: web app / CLI use): PDBe, PubMed, UniProt; debate (no benchmark case recorded: web app / CLI use): none.
 
-Log composition: 189 of 214 lines carry a benchmark case id (the log does not record which program wrote them). The other 25 (9 agent, 9 debate, 7 flag_paraphrase) carry no benchmark case id, so they are treated as queries run through the web app or the CLI; they are reported separately and are not part of any benchmark score.
+Log composition: 219 of 244 lines carry a benchmark case id (the log does not record which program wrote them). The other 25 (9 agent, 9 debate, 7 flag_paraphrase) carry no benchmark case id, so they are treated as queries run through the web app or the CLI; they are reported separately and are not part of any benchmark score.

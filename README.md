@@ -51,27 +51,27 @@ don't want to use the web page or an MCP client directly.*
 <!-- GENERATED:KEYRESULTS:START -->
 | Metric | Value | Reproduce |
 |---|---|---|
-| Benchmark accuracy — agent (with tools) | 0.87 | `python scripts/run_benchmark.py --runs 3` |
-| Benchmark accuracy — no-tool baseline | 0.63 | `python scripts/run_benchmark.py --runs 3` |
-| Verdict stability across runs — agent | 0.87 | `python scripts/run_benchmark.py --runs 3` |
+| Benchmark accuracy — agent (with tools) | 0.83 | `python scripts/run_benchmark.py --runs 3` |
+| Benchmark accuracy — no-tool baseline | 0.67 | `python scripts/run_benchmark.py --runs 3` |
+| Verdict stability across runs — agent | 0.80 | `python scripts/run_benchmark.py --runs 3` |
 | Injected data errors caught | 6 / 7 (86%) | `python scripts/run_error_injection.py` |
 | Network failures degraded cleanly (no crash, no invented value) | 6 / 6 (100%) | `python scripts/run_error_injection.py` |
 | Time per query (median, agent) | 16.1 s | `python scripts/run_benchmark.py --runs 3` |
-| Cost per query (mean, agent) | $0.0047 | `python scripts/run_benchmark.py --runs 3` |
-| HTTP cache hit rate during that run | 94.7% (180/190) | `python scripts/run_benchmark.py --runs 3` |
+| Cost per query (mean, agent) | $0.0048 | `python scripts/run_benchmark.py --runs 3` |
+| HTTP cache hit rate during that run | 94.7% (198/209) | `python scripts/run_benchmark.py --runs 3` |
 | Literature answers with an *intrinsic* hallucination (contradicts the passage they cite) | 0% of 6 — but none of them named a residue span, so the span check had nothing to contradict | `python scripts/run_rag_eval.py` |
 | Literature answers with an *extrinsic* hallucination (unsupported by any retrieved passage) | 0% of 6 — but none of them named a residue span, so the span check had nothing to contradict | `python scripts/run_rag_eval.py` |
 | Literature answers whose every citation was verified | 100% of 6 | `python scripts/run_rag_eval.py` |
 | Retrieval recall@5 — keyword arm vs dense arm | 0.75 vs 0.00 (on 2 of 6 questions that had a scorable passage) | `python scripts/run_rag_eval.py` |
 | Effect of cross-encoder reranking on recall@5 | 0.75 without it, 0.25 with it (-0.50) | `python scripts/run_rag_eval.py` |
 | Self-consistency sampling, N=5 consensus vs a single sample (tried, no gain — code removed) | 0.900 vs 0.900, at 5.7x the cost ($0.0335 → $0.1927) | see `results/consistency.md`; the runner was deleted with the feature |
-| Per-tool and per-run budgets (enforced in CI) | all within budget: 417 recorded tool call(s) across 214 run(s) | `python scripts/check_budgets.py` |
+| Per-tool and per-run budgets (enforced in CI) | all within budget: 657 recorded tool call(s) across 244 run(s) | `python scripts/check_budgets.py` |
 | Cold start: steps from nothing to a demo answering on `/` | 3 steps, 3.1 s for the last one (local wheel (package not published); uv install and wheel build not timed) | `python scripts/measure_cold_start.py` |
 | Benchmark wall clock, sequential vs concurrent | 105.3 s -> 45.8 s (2.3x) | `python scripts/measure_concurrency.py` |
 
-5 protein pairs, 3 run(s) each, model `deepseek-chat`, generated 2026-12-24T10:39:52Z. Full numbers, scoring rule and the training-data caveat for the baseline: [`results/benchmark.md`](results/benchmark.md), [`docs/benchmark_design.md`](docs/benchmark_design.md).
+5 protein pairs, 3 run(s) each, model `deepseek-chat`, generated 2026-12-24T14:20:26Z. Full numbers, scoring rule and the training-data caveat for the baseline: [`results/benchmark.md`](results/benchmark.md), [`docs/benchmark_design.md`](docs/benchmark_design.md).
 
-**The agent scores +0.233 above the no-tool baseline** (0.867 vs 0.633). Read neither number as interface accuracy on its own: a prediction counts as a hit when it is no longer than 2x the true interface *span*, so for a spread-out interface that limit can exceed the whole protein and a near-whole-chain guess passes. Which hits came from wide guesses, and how this run compares with the previous one, are in [`results/baseline_snapshot.md`](results/baseline_snapshot.md); the per-verdict breakdown is in [`results/failure_analysis.md`](results/failure_analysis.md).
+**The agent scores +0.167 above the no-tool baseline** (0.833 vs 0.667). Read neither number as interface accuracy on its own: a prediction counts as a hit when it is no longer than 2x the true interface *span*, so for a spread-out interface that limit can exceed the whole protein and a near-whole-chain guess passes. Which hits came from wide guesses, and how this run compares with the previous one, are in [`results/baseline_snapshot.md`](results/baseline_snapshot.md); the per-verdict breakdown is in [`results/failure_analysis.md`](results/failure_analysis.md).
 <!-- GENERATED:KEYRESULTS:END -->
 
 ## Quick start
@@ -211,20 +211,20 @@ Two changes sit between the first run and the last and both are reported rather 
 ### Results
 
 <!-- GENERATED:BENCHMARK:START -->
-Model `deepseek-chat`, 3 run(s) per case and arm, generated 2026-12-24T10:39:52Z. Score = mean of the two proteins' region hits (recall ≥ 50%, predicted length ≤ 2× the true span).
+Model `deepseek-chat`, 3 run(s) per case and arm, generated 2026-12-24T14:20:26Z. Score = mean of the two proteins' region hits (recall ≥ 50%, predicted length ≤ 2× the true span).
 
 | pair | truth PDB | agent | no-tool baseline |
 |---|---|---|---|
 | B2CL1-BAK | 1BXL | 0.67 | 0.50 |
 | CDK2-CCNA2 | 1FIN | 1.00 | 1.00 |
 | MDM2-P53 | 1YCR | 1.00 | 1.00 |
-| PCNA-CDN1A | 1AXC | 0.67 | 0.67 |
-| RASH-RAF1 | 4G0N | 1.00 | 0.00 |
-| **overall** | | **0.87** | **0.63** |
+| PCNA-CDN1A | 1AXC | 0.83 | 0.83 |
+| RASH-RAF1 | 4G0N | 0.67 | 0.00 |
+| **overall** | | **0.83** | **0.67** |
 
 Error injection (FAT10–MAD2): 6 of 7 injected errors caught (86%); passed through 1; inconclusive 0.
 
-**The agent scores +0.233 above the no-tool baseline** (0.867 vs 0.633). Read neither number as interface accuracy on its own: a prediction counts as a hit when it is no longer than 2x the true interface *span*, so for a spread-out interface that limit can exceed the whole protein and a near-whole-chain guess passes. Which hits came from wide guesses, and how this run compares with the previous one, are in [`results/baseline_snapshot.md`](results/baseline_snapshot.md); the per-verdict breakdown is in [`results/failure_analysis.md`](results/failure_analysis.md).
+**The agent scores +0.167 above the no-tool baseline** (0.833 vs 0.667). Read neither number as interface accuracy on its own: a prediction counts as a hit when it is no longer than 2x the true interface *span*, so for a spread-out interface that limit can exceed the whole protein and a near-whole-chain guess passes. Which hits came from wide guesses, and how this run compares with the previous one, are in [`results/baseline_snapshot.md`](results/baseline_snapshot.md); the per-verdict breakdown is in [`results/failure_analysis.md`](results/failure_analysis.md).
 
 Full table (stability, latency, cost): [`results/benchmark.md`](results/benchmark.md).
 <!-- GENERATED:BENCHMARK:END -->
