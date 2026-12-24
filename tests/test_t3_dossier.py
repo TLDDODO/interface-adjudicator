@@ -245,15 +245,19 @@ def test_the_rendered_page_warns_that_a_shared_residue_is_not_a_shared_binding_m
     assert "diglycine" in text and "conjugat" in text
 
 
-def test_the_committed_dossier_matches_what_the_builder_produces():
+def test_the_committed_dossier_renders_exactly_the_committed_markdown():
+    """The .md next to it must be what render_dossier makes of the .json, so the page a
+    reader opens cannot drift from the data behind it."""
     import json
-    path = br.Path("results/t3_dossier.json") if hasattr(br, "Path") else None
-    path = path or __import__("pathlib").Path("results/t3_dossier.json")
-    if not path.exists():
-        pytest.skip("results/t3_dossier.json not generated yet")
-    d = json.loads(path.read_text(encoding="utf-8"))
+    from pathlib import Path as _P
+    root = _P(__file__).resolve().parent.parent
+    j, m = root / "results" / "t3_dossier.json", root / "results" / "t3_dossier.md"
+    if not (j.exists() and m.exists()):
+        pytest.skip("results/t3_dossier.* not generated yet")
+    d = json.loads(j.read_text(encoding="utf-8"))
+    assert br.render_dossier(d) == m.read_text(encoding="utf-8")
     assert d["verdict"]["verdict"] == "contradicted"
+    assert d["case"]["id"] and d["generated_at"]
     assert d["n_sourced"] + d["n_pending"] == len(d["lines"])
     for x in d["lines"]:
         assert (x["status"] == "sourced") == bool(x["source"].strip())
-    assert br.render_dossier(d)                      # the committed shape still renders

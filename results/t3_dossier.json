@@ -1,5 +1,10 @@
 {
   "pair": "FAT10–MAD2",
+  "generated_at": "2026-12-24T11:06:18Z",
+  "accessions": [
+    "O15205",
+    "Q13257"
+  ],
   "lines": [
     {
       "section": "Predicted interface (O15205)",
@@ -32,8 +37,8 @@
     {
       "section": "Terminal-proximity trap (O15205)",
       "claim": "6 of 6 interface residues (100%) sit near a chain terminus (6 within 15 of the C-terminus) of a 165-residue sequence. Interfaces built from spatially adjacent chain termini are a reported prediction failure mode: the model can score well while those segments are flexible in vivo and do not bind. Treat the interface as unconfirmed until independent experimental evidence supports it; a contact-occupancy run on the same model inherits that model's geometry and cannot settle the question. This is a caution, not a rejection - a real interface can also lie near a terminus.",
-      "source": "reported prediction failure mode, not established by this repository; checked against the UniProt sequence length (165)",
-      "source_kind": "local_file",
+      "source": "computed by agent/structures.py terminal_proximity_check; reported prediction failure mode, not established by this repository; sequence length 165 from UniProt O15205",
+      "source_kind": "method",
       "status": "sourced"
     },
     {
@@ -81,5 +86,11 @@
     ]
   },
   "n_pending": 4,
-  "n_sourced": 6
+  "n_sourced": 6,
+  "case": {
+    "id": "fat10_mad2",
+    "uniprot_a": "O15205",
+    "uniprot_b": "Q13257",
+    "benchmark": false
+  }
 }

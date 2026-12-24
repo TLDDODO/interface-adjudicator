@@ -42,9 +42,15 @@ def test_no_file_names_a_fat10_residue_with_the_wrong_letter():
             for lineno, text in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 for match in LABEL.finditer(text):
                     aa, pos = match.group(1), int(match.group(2))
-                    if pos in truth and truth[pos] != aa:
-                        wrong.append(f"{path.relative_to(ROOT)}:{lineno} wrote "
-                                     f"{match.group(0)} but the MD data has {truth[pos]}{pos}")
+                    if pos not in truth or truth[pos] == aa:
+                        continue
+                    # A wrong label is allowed only where the line also names the right one,
+                    # i.e. where the text is recording the mistake rather than making it
+                    # ("wrote L31 where the MD data has K31"). Nothing else gets a pass.
+                    if f"{truth[pos]}{pos}" in text:
+                        continue
+                    wrong.append(f"{path.relative_to(ROOT)}:{lineno} wrote "
+                                 f"{match.group(0)} but the MD data has {truth[pos]}{pos}")
     assert not wrong, "residue labels contradicting analysis/md_interface_scores.json:\n" + \
                       "\n".join(wrong)
 
@@ -57,3 +63,18 @@ def test_the_scan_would_catch_a_wrong_label(tmp_path):
              for m in LABEL.finditer(sample)
              if int(m.group(2)) in truth and truth[int(m.group(2))] != m.group(1)]
     assert found == [("L31", "K31")]
+
+
+def test_a_line_that_records_the_mistake_is_allowed_but_only_with_the_right_label():
+    """Prose documenting the error may quote it, as long as it also gives the correct label."""
+    truth = _truth()
+
+    def flagged(text: str) -> bool:
+        for m in LABEL.finditer(text):
+            aa, pos = m.group(1), int(m.group(2))
+            if pos in truth and truth[pos] != aa and f"{truth[pos]}{pos}" not in text:
+                return True
+        return False
+
+    assert flagged("the dossier reported L31 as a contact")
+    assert not flagged("L31 was written where the MD data has K31")

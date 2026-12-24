@@ -291,9 +291,9 @@ Reviewer verdict on 570e848: **PASS** with five notes. All five addressed:
    carried the `run_agent.py` dispatch fix. Disclosed in the commit message and the README
    block rather than hidden; noted here as a deviation from one-commit-per-step.
 - Reviewer verdict on 20864ce: **BLOCK**, three issues, all three fixed in the next commit:
-  1. `L31` was written in a code comment, this progress note and a test fixture; the MD data
-     has `K31`. Corrected, and a new guard (`tests/test_residue_labels_in_prose.py`) scans
-     every doc and source file for residue labels and checks each letter against
+  1. `L31` was written where the MD data has `K31` — in a code comment, this progress note
+     and a test fixture. Corrected, and a new guard (`tests/test_residue_labels_in_prose.py`)
+     scans every doc and source file for residue labels and checks each letter against
      `analysis/md_interface_scores.json`. Writing `R60 (0.153)` into the corrected note was a
      second instance of the same mistake in the same hour; the real value is 0.076.
   2. The dossier was written only to the gitignored `outputs/`, so a note citing PDB IDs from
@@ -305,3 +305,17 @@ Reviewer verdict on 570e848: **PASS** with five notes. All five addressed:
      non-covalent binding. The dossier now carries that caveat in its own footer.
   Non-blocking notes also applied: `verdict()`'s unused `lines` parameter dropped, and
   `gather_dossier()` now has an offline wiring test.
+- Re-review of T3 (attempt 2): **BLOCK** on one issue — `pytest -q` failed at the committed
+  HEAD. The cause was mine and procedural: I ran the suite, then appended the review note to
+  this file (which quoted the corrected wrong label), then committed without re-running, so
+  the commit message's "387 passed" described a tree that no longer existed. Fixed:
+  - the label guard now exempts a line only when it names the correct label on the same line,
+    so prose may record the mistake but not repeat it bare; a self-test pins both halves;
+  - the terminal-proximity line claimed `local_file` provenance for what is really a computed
+    check. New source kind `method`, naming the code that produced it and the UniProt record
+    its sequence length came from, so a reader can see it is weaker than a PDB ID or a PMID;
+  - `results/t3_dossier.json` now carries `generated_at`, the accessions and the case;
+  - the committed-dossier test now actually compares `render_dossier(json)` with the
+    committed `.md`, by absolute repo-root path instead of a CWD-relative one;
+  - the pre-fix defect description no longer quotes a residue count that has no file behind it.
+  From here the suite is run after the last edit to any file, documentation included.

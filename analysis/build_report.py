@@ -11,6 +11,7 @@ import html
 import json
 import os
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 
 from agent.tools import fetch_structures, get_expected_interface_region, get_md_interface_scores
@@ -179,7 +180,10 @@ if __name__ == "__main__":
 # C-terminal region, the literature/NMR expectation is UBL1 6-81, and the two do not overlap.
 # The dossier reports the disagreement; it does not pick a winner.
 # =========================================================================================
-SOURCE_KINDS = ("pdb", "pmid", "local_file", "none")
+# `method` is for a line computed by this repository rather than taken from a record: it
+# carries the code that produced it and the database record its inputs came from. It is a
+# weaker provenance than a PDB ID or a PMID and is labelled differently so a reader can tell.
+SOURCE_KINDS = ("pdb", "pmid", "local_file", "method", "none")
 OCCUPANCY_CORE = 0.5        # the persistent interface, as in Stage 4 above
 
 
@@ -300,10 +304,10 @@ def terminal_lines(acc: str, terminal: dict | None) -> list[dict]:
         why = (terminal or {}).get("reason", "the check did not run")
         return [line(sec, f"not assessed: {why}")]
     src = (terminal.get("basis") or "").strip()
-    cite = (f"{src}; checked against the UniProt sequence length "
-            f"({terminal.get('sequence_length')})") if src else ""
+    cite = (f"computed by agent/structures.py terminal_proximity_check; {src}; "
+            f"sequence length {terminal.get('sequence_length')} from UniProt {acc}") if src else ""
     return [line(sec, terminal.get("reason", terminal["status"]), cite,
-                 "local_file" if cite else "none")]
+                 "method" if cite else "none")]
 
 
 def verdict(predicted: dict, expected: dict | None, faces: dict) -> dict:
@@ -373,7 +377,9 @@ def build_dossier(*, pair: str, predicted: dict, expected: dict | None,
         lines += mutation_lines(acc, literature, pos)
         lines += terminal_lines(acc, terminal.get(acc))
     v = verdict(predicted, expected, faces)
-    return {"pair": pair, "lines": lines, "verdict": v,
+    return {"pair": pair,
+            "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "accessions": accs, "lines": lines, "verdict": v,
             "n_pending": sum(1 for x in lines if x["status"] == "pending"),
             "n_sourced": sum(1 for x in lines if x["status"] == "sourced")}
 
@@ -467,6 +473,9 @@ def gather_dossier(case=None) -> dict:
     finally:
         cases_mod.reset_active_case(token)
 
-    return build_dossier(pair=f"{case.name_a}–{case.name_b}", predicted=predicted,
-                         expected=expected, faces=faces, literature=literature,
-                         terminal=terminal)
+    out = build_dossier(pair=f"{case.name_a}–{case.name_b}", predicted=predicted,
+                        expected=expected, faces=faces, literature=literature,
+                        terminal=terminal)
+    out["case"] = {"id": case.id, "uniprot_a": case.uniprot_a, "uniprot_b": case.uniprot_b,
+                   "benchmark": bool(case.benchmark)}
+    return out

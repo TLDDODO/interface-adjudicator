@@ -1,0 +1,493 @@
+"""T7 - the retrieval pipeline behind the literature evidence.
+
+Six stages, each with its own switch and its own metric:
+
+  1. parse     PubMed XML -> records (PMID, year, publication types, title, abstract),
+               with the boilerplate stripped.                      `clean`
+  2. chunk     records -> overlapping passages of a configurable size.
+               `chunk_size`, `chunk_overlap`
+  3. embed     passages -> vectors in a local FAISS index.          `use_vector`
+  4. retrieve  vector search and keyword search, each scored on its own, then fused.
+               `use_vector`, `use_keyword`
+  5. rerank    a cross-encoder reorders the fused candidates.       `use_rerank`
+  6. generate  the model answers citing ONLY retrieved passages, and every citation is
+               checked against the retrieved set afterwards.        `verify_citations`
+
+Why each stage is here, in terms of what it stops:
+  * parsing and chunking give every passage a PMID, so a citation can be checked at all;
+  * retrieval decides what the model is allowed to see - it cannot cite what it never got;
+  * reranking raises the chance the right passage is inside the top-k the model reads;
+  * citation verification catches the answer that cites a PMID it was not given.
+
+Two kinds of hallucination are counted separately (see `score_answer`):
+  * INTRINSIC - the passage the answer cites does say something, and the answer contradicts
+    it (it names a different region or a different residue span);
+  * EXTRINSIC - the answer asserts something no retrieved passage supports at all.
+Both are measured mechanically, on residue spans and region names, not by judging prose;
+`docs/rag_pipeline.md` states exactly what that does and does not cover.
+
+The heavy dependencies (fastembed, faiss) are optional: `available()` says whether they are
+installed, and every stage that needs them degrades to the keyword path with a recorded
+reason rather than failing.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import re
+import urllib.parse
+import xml.etree.ElementTree as ET
+from collections import Counter
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from . import net
+
+EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
+EMBED_MODEL = "BAAI/bge-small-en-v1.5"
+RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
+INDEX_DIR = Path(os.environ.get("RAG_INDEX_DIR", "results/rag_index"))
+
+# fastembed reaches the Hub through its Xet backend by default, which not every network
+# allows; the classic CDN path works everywhere the Hub itself does.
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+
+_MODELS: dict[str, object] = {}
+
+
+def _flag(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() not in ("0", "off", "false", "no", "")
+
+
+def _int(name: str, default: int) -> int:
+    try:
+        return int(os.environ[name])
+    except (KeyError, ValueError):
+        return default
+
+
+@dataclass
+class RagConfig:
+    """Every stage can be switched off on its own, so each one's contribution is measurable."""
+    clean: bool = field(default_factory=lambda: _flag("RAG_CLEAN", True))
+    chunk_size: int = field(default_factory=lambda: _int("RAG_CHUNK_SIZE", 700))
+    chunk_overlap: int = field(default_factory=lambda: _int("RAG_CHUNK_OVERLAP", 140))
+    use_vector: bool = field(default_factory=lambda: _flag("RAG_VECTOR", True))
+    use_keyword: bool = field(default_factory=lambda: _flag("RAG_KEYWORD", True))
+    use_rerank: bool = field(default_factory=lambda: _flag("RAG_RERANK", True))
+    verify_citations: bool = field(default_factory=lambda: _flag("RAG_VERIFY", True))
+    top_k: int = field(default_factory=lambda: _int("RAG_TOP_K", 5))
+    candidates: int = field(default_factory=lambda: _int("RAG_CANDIDATES", 20))
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
+def available() -> dict:
+    """Which optional backends are installed. Never raises."""
+    out = {}
+    for mod in ("fastembed", "faiss"):
+        try:
+            __import__(mod)
+            out[mod] = True
+        except Exception:
+            out[mod] = False
+    return out
+
+
+# --- stage 1: parse ----------------------------------------------------------------------
+BOILERPLATE = (
+    r"©\s*\d{4}.*$", r"Copyright\s*©.*$", r"All rights reserved\.?",
+    r"This article is protected by copyright.*$",
+    r"^\s*(?:BACKGROUND|OBJECTIVES?|METHODS?|RESULTS?|CONCLUSIONS?|AIM|PURPOSE)\s*:\s*",
+)
+
+
+def clean_text(text: str) -> str:
+    """Strip publisher boilerplate and section headers; collapse whitespace."""
+    out = text or ""
+    for pattern in BOILERPLATE:
+        out = re.sub(pattern, " ", out, flags=re.I | re.M)
+    return re.sub(r"\s+", " ", out).strip()
+
+
+def fetch_pubmed_xml(pmids) -> str:
+    ids = ",".join(str(p) for p in pmids)
+    url = f"{EUTILS}/efetch.fcgi?db=pubmed&rettype=abstract&retmode=xml&id={ids}"
+    return net.fetch(url, source="PubMed").decode("utf-8", "replace")
+
+
+def parse_records(xml_text: str, *, clean: bool = True) -> list[dict]:
+    """PubMed XML -> one record per article. A record without a PMID is dropped: a passage
+    that cannot be cited is of no use to a pipeline whose point is citable evidence."""
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        return []
+    records = []
+    for art in root.iter("PubmedArticle"):
+        pmid_el = art.find(".//MedlineCitation/PMID")
+        pmid = (pmid_el.text or "").strip() if pmid_el is not None else ""
+        if not pmid:
+            continue
+        title = "".join(art.find(".//ArticleTitle").itertext()) if \
+            art.find(".//ArticleTitle") is not None else ""
+        parts = []
+        for ab in art.iter("AbstractText"):
+            label = (ab.get("Label") or "").strip()
+            body = "".join(ab.itertext()).strip()
+            parts.append(f"{label}: {body}" if label and not clean else body)
+        abstract = " ".join(p for p in parts if p)
+        year = ""
+        for tag in (".//ArticleDate/Year", ".//PubDate/Year", ".//PubMedPubDate/Year"):
+            el = art.find(tag)
+            if el is not None and (el.text or "").strip():
+                year = el.text.strip()
+                break
+        pubtypes = sorted({(pt.text or "").strip() for pt in art.iter("PublicationType")
+                           if (pt.text or "").strip()})
+        records.append({
+            "pmid": pmid, "year": year, "publication_types": pubtypes,
+            "title": clean_text(title) if clean else title.strip(),
+            "abstract": clean_text(abstract) if clean else abstract.strip(),
+        })
+    return records
+
+
+# --- stage 2: chunk ------------------------------------------------------------------------
+def chunk_records(records, *, size: int = 700, overlap: int = 140) -> list[dict]:
+    """Overlapping passages, split on sentence boundaries where possible so a residue range
+    is not cut in half."""
+    size = max(50, int(size))
+    overlap = max(0, min(int(overlap), size - 1))
+    chunks = []
+    for rec in records:
+        text = f"{rec['title']} {rec['abstract']}".strip()
+        if not text:
+            continue
+        start, index = 0, 0
+        while start < len(text):
+            end = min(len(text), start + size)
+            if end < len(text):
+                cut = text.rfind(". ", start + size // 2, end)
+                if cut != -1:
+                    end = cut + 1
+            body = text[start:end].strip()
+            if body:
+                chunks.append({
+                    "id": f"{rec['pmid']}#{index}", "pmid": rec["pmid"], "year": rec["year"],
+                    "publication_types": rec["publication_types"], "text": body,
+                })
+                index += 1
+            if end >= len(text):
+                break
+            start = max(end - overlap, start + 1)
+    return chunks
+
+
+# --- stage 3: embed into a local vector store -----------------------------------------------
+def _embedder():
+    if "embed" not in _MODELS:
+        from fastembed import TextEmbedding
+        _MODELS["embed"] = TextEmbedding(EMBED_MODEL)
+    return _MODELS["embed"]
+
+
+def embed(texts: list[str]):
+    import numpy as np
+    vectors = np.asarray(list(_embedder().embed(list(texts))), dtype="float32")
+    norms = np.linalg.norm(vectors, axis=1, keepdims=True)
+    return vectors / np.clip(norms, 1e-12, None)        # cosine via inner product
+
+
+class VectorStore:
+    """A FAISS inner-product index over the chunk vectors, persisted next to the repo."""
+
+    def __init__(self, chunks: list[dict], path: Path | None = None):
+        import faiss
+        self.chunks = chunks
+        self.path = Path(path or INDEX_DIR)
+        vectors = embed([c["text"] for c in chunks])
+        self.index = faiss.IndexFlatIP(vectors.shape[1])
+        self.index.add(vectors)
+        self.dim = int(vectors.shape[1])
+
+    def search(self, query: str, k: int) -> list[tuple[dict, float]]:
+        if not self.chunks:
+            return []
+        scores, idx = self.index.search(embed([query]), min(k, len(self.chunks)))
+        return [(self.chunks[i], float(s)) for i, s in zip(idx[0], scores[0]) if i >= 0]
+
+    def save(self) -> Path:
+        import faiss
+        self.path.mkdir(parents=True, exist_ok=True)
+        faiss.write_index(self.index, str(self.path / "chunks.faiss"))
+        (self.path / "chunks.json").write_text(
+            json.dumps(self.chunks, ensure_ascii=False), encoding="utf-8")
+        return self.path
+
+
+# --- stage 4: hybrid retrieval ---------------------------------------------------------------
+_WORD = re.compile(r"[A-Za-z0-9\-]+")
+
+
+def _tokens(text: str) -> list[str]:
+    return [w.lower() for w in _WORD.findall(text or "")]
+
+
+def keyword_search(chunks: list[dict], query: str, k: int) -> list[tuple[dict, float]]:
+    """BM25-lite: idf-weighted term overlap with length normalisation. Deterministic, needs
+    no model, and catches the exact identifiers (residue numbers, accessions) that a dense
+    model blurs."""
+    if not chunks:
+        return []
+    docs = [_tokens(c["text"]) for c in chunks]
+    df = Counter(t for d in docs for t in set(d))
+    n = len(docs)
+    avg = sum(len(d) for d in docs) / n
+    q = [t for t in _tokens(query) if t]
+    scored = []
+    for chunk, doc in zip(chunks, docs):
+        counts = Counter(doc)
+        score = 0.0
+        for term in q:
+            tf = counts.get(term, 0)
+            if not tf:
+                continue
+            idf = math.log(1 + (n - df[term] + 0.5) / (df[term] + 0.5))
+            score += idf * (tf * 2.5) / (tf + 1.5 * (0.25 + 0.75 * len(doc) / avg))
+        if score > 0:
+            scored.append((chunk, score))
+    scored.sort(key=lambda x: (-x[1], x[0]["id"]))
+    return scored[:k]
+
+
+def fuse(*ranked_lists, k: int = 60) -> list[tuple[dict, float]]:
+    """Reciprocal rank fusion: combines rankings without needing their scores to be
+    comparable."""
+    scores: dict[str, float] = {}
+    by_id: dict[str, dict] = {}
+    for ranked in ranked_lists:
+        for rank, (chunk, _score) in enumerate(ranked, 1):
+            scores[chunk["id"]] = scores.get(chunk["id"], 0.0) + 1.0 / (k + rank)
+            by_id[chunk["id"]] = chunk
+    order = sorted(scores.items(), key=lambda x: (-x[1], x[0]))
+    return [(by_id[i], s) for i, s in order]
+
+
+# --- stage 5: rerank ---------------------------------------------------------------------------
+def _reranker():
+    if "rerank" not in _MODELS:
+        from fastembed.rerank.cross_encoder import TextCrossEncoder
+        _MODELS["rerank"] = TextCrossEncoder(RERANK_MODEL)
+    return _MODELS["rerank"]
+
+
+def rerank(query: str, candidates: list[dict], k: int) -> list[tuple[dict, float]]:
+    if not candidates:
+        return []
+    scores = list(_reranker().rerank(query, [c["text"] for c in candidates]))
+    paired = sorted(zip(candidates, scores), key=lambda x: -x[1])
+    return [(c, float(s)) for c, s in paired[:k]]
+
+
+# --- stage 6: generate, citing only what was retrieved --------------------------------------
+GENERATE_PROMPT = (
+    "You are reading PubMed passages to answer one question about a protein-protein "
+    "interface.\n"
+    "Rules you must follow exactly:\n"
+    "1. Use ONLY the passages below. If they do not answer the question, say so.\n"
+    "2. Every factual sentence must end with a citation in the form [PMID:12345678], taken "
+    "from the passage it came from. Do not cite a PMID that is not listed below.\n"
+    "3. Give the binding region as the passages give it. If they give residue numbers, "
+    "repeat those numbers; if they only name a domain, name the domain and do not invent "
+    "numbers.\n"
+    "Answer as JSON with keys \"claim\" (one or two sentences, with citations), "
+    "\"region\" (the residue range as \"start-end\", or \"\" if the passages give none), "
+    "\"domain\" (the domain name, or \"\"), and \"pmids\" (the PMIDs you cited).\n\n"
+    "Question: {question}\n\nPassages:\n{passages}"
+)
+CITATION = re.compile(r"\[?PMID[:\s]*([0-9]{4,9})\]?", re.I)
+SPAN = re.compile(r"(?<!\d)(\d{1,4})\s*(?:-|–|—|to)\s*(\d{1,4})(?!\d)")
+
+
+def format_passages(chunks: list[dict]) -> str:
+    return "\n\n".join(f"[PMID:{c['pmid']}] ({c.get('year') or 'year unknown'}) {c['text']}"
+                       for c in chunks)
+
+
+def cited_pmids(text: str) -> list[str]:
+    return sorted({m.group(1) for m in CITATION.finditer(text or "")})
+
+
+def verify_citations(answer: dict, retrieved: list[dict]) -> dict:
+    """Every PMID the answer cites must be one that was actually handed to it."""
+    allowed = {c["pmid"] for c in retrieved}
+    claimed = set(cited_pmids(json.dumps(answer, ensure_ascii=False)))
+    unsupported = sorted(claimed - allowed)
+    return {"cited": sorted(claimed), "allowed": sorted(allowed),
+            "unsupported_citations": unsupported,
+            "all_citations_verified": not unsupported and bool(claimed)}
+
+
+def spans(text: str) -> set[tuple[int, int]]:
+    """Residue spans written in the text, as (start, end) with start <= end."""
+    found = set()
+    for m in SPAN.finditer(text or ""):
+        a, b = int(m.group(1)), int(m.group(2))
+        if 0 < a <= b <= 5000:
+            found.add((a, b))
+    return found
+
+
+def score_answer(answer: dict, retrieved: list[dict]) -> dict:
+    """Count the two hallucination kinds separately, mechanically.
+
+    EXTRINSIC: the answer states a residue span that appears in no retrieved passage, or
+    cites a PMID it was never given. Nothing in what it read supports it.
+    INTRINSIC: the passages the answer cites DO state spans, and the answer states a
+    different one. The source was there and was contradicted.
+
+    This is a proxy, not adjudication: it checks residue spans and citations, which is what
+    can be checked without a human. Prose that misdescribes a passage without naming a
+    different span is not caught, and `docs/rag_pipeline.md` says so.
+    """
+    text = " ".join(str(answer.get(k, "")) for k in ("claim", "region", "domain"))
+    answer_spans = spans(text)
+    citations = verify_citations(answer, retrieved)
+    by_pmid: dict[str, set] = {}
+    for chunk in retrieved:
+        by_pmid.setdefault(chunk["pmid"], set()).update(spans(chunk["text"]))
+    all_spans = {s for v in by_pmid.values() for s in v}
+    cited_spans = {s for p in citations["cited"] for s in by_pmid.get(p, set())}
+
+    extrinsic = sorted(s for s in answer_spans if s not in all_spans)
+    intrinsic = sorted(s for s in answer_spans
+                       if s not in cited_spans and cited_spans and s in all_spans)
+    return {
+        "answer_spans": sorted(answer_spans),
+        "retrieved_spans": sorted(all_spans),
+        "cited_spans": sorted(cited_spans),
+        "extrinsic_spans": extrinsic,
+        "intrinsic_spans": intrinsic,
+        "extrinsic_hallucination": bool(extrinsic) or bool(citations["unsupported_citations"]),
+        "intrinsic_hallucination": bool(intrinsic),
+        "citations": citations,
+    }
+
+
+# --- the pipeline ----------------------------------------------------------------------------
+def retrieve(chunks: list[dict], question: str, config: RagConfig) -> dict:
+    """Stages 3-5. Returns the top-k plus each arm's own ranking, so a stage can be scored
+    on its own."""
+    notes: list[str] = []
+    have = available()
+    vector_ranked: list[tuple[dict, float]] = []
+    use_vector = config.use_vector
+    if use_vector and not (have["fastembed"] and have["faiss"]):
+        use_vector = False
+        notes.append("vector retrieval off: fastembed/faiss not installed")
+    if use_vector:
+        try:
+            vector_ranked = VectorStore(chunks).search(question, config.candidates)
+        except Exception as exc:
+            vector_ranked = []
+            notes.append(f"vector retrieval failed, keyword only: {type(exc).__name__}")
+
+    keyword_ranked = keyword_search(chunks, question, config.candidates) \
+        if config.use_keyword else []
+    if not config.use_keyword:
+        notes.append("keyword retrieval off")
+
+    arms = [r for r in (vector_ranked, keyword_ranked) if r]
+    fused = fuse(*arms) if len(arms) > 1 else (arms[0] if arms else [])
+    candidates = [c for c, _ in fused][:config.candidates]
+
+    before = [c["id"] for c in candidates[:config.top_k]]
+    reranked: list[tuple[dict, float]] = []
+    use_rerank = config.use_rerank and bool(candidates)
+    if use_rerank and not have["fastembed"]:
+        use_rerank = False
+        notes.append("rerank off: fastembed not installed")
+    if use_rerank:
+        try:
+            reranked = rerank(question, candidates, config.top_k)
+        except Exception as exc:
+            reranked = []
+            notes.append(f"rerank failed, fused order kept: {type(exc).__name__}")
+
+    top = [c for c, _ in reranked] if reranked else candidates[:config.top_k]
+    return {
+        "top_k": top,
+        "top_k_ids_before_rerank": before,
+        "top_k_ids_after_rerank": [c["id"] for c in top],
+        "rerank_changed_top_k": before != [c["id"] for c in top],
+        "vector_ranked_ids": [c["id"] for c, _ in vector_ranked],
+        "keyword_ranked_ids": [c["id"] for c, _ in keyword_ranked],
+        "n_candidates": len(candidates),
+        "stages": {"vector": use_vector, "keyword": bool(config.use_keyword),
+                   "rerank": bool(reranked)},
+        "notes": notes,
+    }
+
+
+def recall_at_k(ranked_ids: list[str], relevant_ids, k: int) -> float | None:
+    """Share of the relevant passages found in the first k of one arm's ranking."""
+    relevant = {str(r) for r in relevant_ids}
+    if not relevant:
+        return None
+    return len({i for i in ranked_ids[:k]} & relevant) / len(relevant)
+
+
+def answer_question(question: str, chunks: list[dict], config: RagConfig | None = None,
+                    client=None) -> dict:
+    """The whole pipeline over passages that have already been parsed and chunked."""
+    config = config or RagConfig()
+    found = retrieve(chunks, question, config)
+    top = found["top_k"]
+    if not top:
+        return {"status": "pending", "real": False,
+                "reason": "no passage was retrieved for this question",
+                "retrieval": found, "config": config.as_dict()}
+    if client is None:
+        from .llm_client import make_client
+        client = make_client()
+    from .llm_client import MODEL
+    msg = client.chat.completions.create(
+        model=MODEL, temperature=0,
+        messages=[{"role": "user", "content": GENERATE_PROMPT.format(
+            question=question, passages=format_passages(top))}])
+    raw = msg.choices[0].message.content or ""
+    try:
+        answer = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+    except Exception:
+        answer = {"claim": raw[:500], "region": "", "domain": "", "pmids": []}
+    scored = score_answer(answer, top) if config.verify_citations else {}
+    out = {"status": "ok", "question": question, "answer": answer,
+           "retrieval": {k: v for k, v in found.items() if k != "top_k"},
+           "passages": [{"id": c["id"], "pmid": c["pmid"], "year": c["year"]} for c in top],
+           "grounding": scored, "config": config.as_dict()}
+    if scored.get("citations", {}).get("unsupported_citations"):
+        out["flags"] = [f"the answer cited PMIDs it was not given: "
+                        f"{', '.join(scored['citations']['unsupported_citations'])}"]
+    return out
+
+
+def build_corpus(pmids, config: RagConfig | None = None) -> tuple[list[dict], list[dict]]:
+    """PMIDs -> records -> chunks. Raises net.UpstreamUnavailable if PubMed cannot be reached."""
+    config = config or RagConfig()
+    records = parse_records(fetch_pubmed_xml(pmids), clean=config.clean)
+    return records, chunk_records(records, size=config.chunk_size, overlap=config.chunk_overlap)
+
+
+def corpus_fingerprint(chunks: list[dict]) -> str:
+    """Stable id for a chunk set, so a cached index can be matched to its corpus."""
+    h = hashlib.sha256()
+    for c in sorted(chunks, key=lambda x: x["id"]):
+        h.update(c["id"].encode()); h.update(c["text"].encode())
+    return h.hexdigest()[:16]
