@@ -1,0 +1,143 @@
+"""The three defects behind recall@5 = 0.00 (see results/retrieval_diagnosis.md)."""
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from agent import rag  # noqa: E402
+
+
+# --- defect 1: any number range counted as a residue range -----------------------------------
+@pytest.mark.parametrize("text,expected", [
+    ("P53 mutations are detected in 45-50% of CRC", set()),          # a percentage
+    ("cells were treated for 24-48 h", set()),                       # a time course
+    ("enrolled 120-150 patients", set()),                            # a cohort
+    ("the MDM2 amino-terminal domain (amino acids 1-101)", {(1, 101)}),
+    ("residues 15-29 of p53", {(15, 29)}),
+    ("the crystal structure of residues 1-290 of UL44", {(1, 290)}),
+    ("uniformly labeled versions of Raf55-132 were studied", {(55, 132)}),   # name attached
+    ("1-130 of raf-1) was about 10-fold weaker", {(1, 130)}),                # range first
+    ("[Vojtek, A. B., & Cooper, J. A. (1993) Cell 74, 205-214]", set()),     # a page range
+    ("aa 51-131 of RAF1", {(51, 131)}),
+    ("positions 25 to 51", {(25, 51)}),
+])
+def test_residue_context_separates_residue_ranges_from_any_number_range(text, expected):
+    assert rag.spans(text, require_context=True) == expected
+
+
+def test_the_loose_reading_is_still_available_and_still_loose():
+    """Claims are read loosely on purpose: a claim phrased without the word 'residues' is
+    still a claim to be checked."""
+    assert rag.spans("the interface spans 25-104") == {(25, 104)}
+    assert rag.spans("the interface spans 25-104", require_context=True) == set()
+
+
+def test_support_is_read_strictly_so_a_percentage_cannot_vouch_for_a_residue_claim():
+    answer = {"status": "ok", "region": "residues 25-104", "pmids": ["1"],
+              "answer": "The interface is residues 25-104 [PMID 1]."}
+    retrieved = [{"id": "1#0", "pmid": "1",
+                  "text": "P53 mutations are detected in 25-104% of nothing in particular."}]
+    scored = rag.score_answer(answer, retrieved)
+    assert scored["retrieved_spans"] == [], "a percentage is not a residue span"
+    assert scored["extrinsic_hallucination"] is True, "so the claim is unsupported"
+
+
+def test_a_real_residue_span_in_a_passage_does_support_the_same_claim():
+    answer = {"status": "ok", "region": "residues 1-101", "pmids": ["1"],
+              "answer": "It binds through residues 1-101 [PMID 1]."}
+    retrieved = [{"id": "1#0", "pmid": "1",
+                  "text": "binds the MDM2 amino-terminal domain (amino acids 1-101)."}]
+    scored = rag.score_answer(answer, retrieved)
+    assert scored["retrieved_spans"] == [(1, 101)]
+    assert scored["extrinsic_hallucination"] is False
+    assert scored["intrinsic_hallucination"] is False
+
+
+# --- defect 2: the corpus was fetched newest-first --------------------------------------------
+def test_search_pubmed_asks_pubmed_to_sort_by_relevance(monkeypatch):
+    seen = []
+
+    def fake_get(url):
+        seen.append(url)
+        return '{"esearchresult": {"idlist": []}}'
+
+    monkeypatch.setattr("agent.literature._get", fake_get)
+    from agent import literature
+    literature.search_pubmed("MDM2 p53 interface", retmax=8)
+    assert "sort=relevance" in seen[0]
+
+
+def test_the_sort_can_be_turned_off_for_a_caller_that_wants_pubmed_s_own_order(monkeypatch):
+    seen = []
+    monkeypatch.setattr("agent.literature._get",
+                        lambda url: (seen.append(url), '{"esearchresult": {"idlist": []}}')[1])
+    from agent import literature
+    literature.search_pubmed("MDM2 p53 interface", retmax=8, sort="")
+    assert "sort=" not in seen[0]
+
+
+# --- defect 3: the query was embedded without the model's instruction -------------------------
+def test_the_query_prefix_is_applied_to_queries_only_and_only_for_bge(monkeypatch):
+    captured = []
+
+    class FakeEmbedder:
+        def embed(self, texts):
+            captured.append(list(texts))
+            return [[1.0, 0.0] for _ in texts]
+
+    monkeypatch.setattr(rag, "_embedder", lambda model=None: FakeEmbedder())
+    rag.embed(["a passage"])
+    rag.embed(["a question"], query=True)
+    rag.embed(["a question"], query=True, query_prefix=False)
+    rag.embed(["a question"], query=True, model="sentence-transformers/all-MiniLM-L6-v2")
+    assert captured[0] == ["a passage"], "passages are embedded bare"
+    assert captured[1] == [rag.QUERY_PREFIX + "a question"]
+    assert captured[2] == ["a question"], "the prefix has its own switch"
+    assert captured[3] == ["a question"], "only bge is trained with this instruction"
+
+
+def test_embedders_are_cached_per_model_not_globally(monkeypatch):
+    built = []
+
+    class FakeTextEmbedding:
+        def __init__(self, name):
+            built.append(name)
+
+    import types
+    monkeypatch.setitem(sys.modules, "fastembed",
+                        types.SimpleNamespace(TextEmbedding=FakeTextEmbedding))
+    monkeypatch.setattr(rag, "_MODELS", {})
+    rag._embedder()
+    rag._embedder()
+    rag._embedder("sentence-transformers/all-MiniLM-L6-v2")
+    assert built == [rag.EMBED_MODEL, "sentence-transformers/all-MiniLM-L6-v2"]
+
+
+# --- the fixed relevance rule -----------------------------------------------------------------
+def test_the_width_cap_drops_a_whole_construct_standing_in_for_an_interface():
+    """A construct boundary overlaps a narrow interface arithmetically while saying nothing
+    about it: "residues 1-147 of raf-1" against the 21-56 effector region is the real case
+    this rule removed (results/retrieval_diagnosis.md)."""
+    import diagnose_retrieval as diag
+    chunks = [{"id": "a#0", "text": "GST fusion of residues 1-147 of raf-1 bound Ras"},
+              {"id": "b#0", "text": "binds through residues 30-50 of HRAS"}]
+    spans = [(21, 56)]                                    # width 36; 1-147 is 4x wider
+    assert diag.label(chunks, spans, require_context=True, width_cap=None) == ["a#0", "b#0"]
+    assert diag.label(chunks, spans, require_context=True, width_cap=2.0) == ["b#0"]
+
+
+def test_the_width_cap_is_relative_to_the_reference_not_an_absolute_width():
+    """A wide reference interface legitimately admits a wide passage span."""
+    import diagnose_retrieval as diag
+    chunks = [{"id": "a#0", "text": "the structure of residues 1-290 of UL44"}]
+    assert diag.label(chunks, [(27, 255)], require_context=True, width_cap=2.0) == ["a#0"]
+    assert diag.label(chunks, [(27, 60)], require_context=True, width_cap=2.0) == []
+
+
+def test_the_label_rule_still_drops_a_percentage():
+    import diagnose_retrieval as diag
+    chunks = [{"id": "a#0", "text": "detected in 45-50% of CRC"}]
+    assert diag.label(chunks, [(25, 104)], require_context=False, width_cap=None) == ["a#0"]
+    assert diag.label(chunks, [(25, 104)], require_context=True, width_cap=2.0) == []

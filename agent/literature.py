@@ -46,12 +46,19 @@ def _extract_json(text: str) -> dict:
         return {"raw": (text or "")[:300]}
 
 
-def search_pubmed(query: str, retmax: int = 5, exclude_pmids=()):
-    """`exclude_pmids` (benchmark leak filter): fetch extra hits, drop those PMIDs, keep retmax."""
+def search_pubmed(query: str, retmax: int = 5, exclude_pmids=(), sort: str = "relevance"):
+    """`exclude_pmids` (benchmark leak filter): fetch extra hits, drop those PMIDs, keep retmax.
+
+    `sort` defaults to relevance. PubMed's own default orders by date, which for these
+    queries returned the newest papers mentioning the two names - 2026 cell-biology work
+    that states no interface residues - and crowded out the structural papers that do.
+    Measured in `results/retrieval_diagnosis.md`.
+    """
     q = urllib.parse.quote(query)
     fetch_n = retmax + len(exclude_pmids)
     try:
-        es = _get(f"{EUTILS}/esearch.fcgi?db=pubmed&retmode=json&retmax={fetch_n}&term={q}")
+        sort_arg = f"&sort={urllib.parse.quote(sort)}" if sort else ""
+        es = _get(f"{EUTILS}/esearch.fcgi?db=pubmed&retmode=json&retmax={fetch_n}&term={q}{sort_arg}")
     except Exception:
         metrics.call("PubMed", 0, ok=False)
         raise

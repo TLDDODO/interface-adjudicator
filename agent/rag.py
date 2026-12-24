@@ -79,6 +79,9 @@ class RagConfig:
     use_keyword: bool = field(default_factory=lambda: _flag("RAG_KEYWORD", True))
     use_rerank: bool = field(default_factory=lambda: _flag("RAG_RERANK", True))
     verify_citations: bool = field(default_factory=lambda: _flag("RAG_VERIFY", True))
+    embed_model: str = field(default_factory=lambda: os.environ.get("RAG_EMBED_MODEL")
+                             or EMBED_MODEL)
+    query_prefix: bool = field(default_factory=lambda: _flag("RAG_QUERY_PREFIX", True))
     top_k: int = field(default_factory=lambda: _int("RAG_TOP_K", 5))
     candidates: int = field(default_factory=lambda: _int("RAG_CANDIDATES", 20))
 
@@ -189,16 +192,27 @@ def chunk_records(records, *, size: int = 700, overlap: int = 140) -> list[dict]
 
 
 # --- stage 3: embed into a local vector store -----------------------------------------------
-def _embedder():
-    if "embed" not in _MODELS:
+def _embedder(model: str | None = None):
+    name = model or EMBED_MODEL
+    if name not in _MODELS:
         from fastembed import TextEmbedding
-        _MODELS["embed"] = TextEmbedding(EMBED_MODEL)
-    return _MODELS["embed"]
+        _MODELS[name] = TextEmbedding(name)
+    return _MODELS[name]
 
 
-def embed(texts: list[str]):
+# bge-v1.5 is trained asymmetrically: passages are embedded bare, queries behind this
+# instruction. Embedding both sides bare - which this did until the diagnosis - puts the
+# query in the wrong place in the space. The prefix is the model card's own wording.
+QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+
+
+def embed(texts: list[str], *, model: str | None = None, query: bool = False,
+          query_prefix: bool = True):
     import numpy as np
-    vectors = np.asarray(list(_embedder().embed(list(texts))), dtype="float32")
+    texts = list(texts)
+    if query and query_prefix and (model or EMBED_MODEL).startswith("BAAI/bge"):
+        texts = [QUERY_PREFIX + t for t in texts]
+    vectors = np.asarray(list(_embedder(model).embed(texts)), dtype="float32")
     norms = np.linalg.norm(vectors, axis=1, keepdims=True)
     return vectors / np.clip(norms, 1e-12, None)        # cosine via inner product
 
@@ -211,10 +225,13 @@ class VectorStore:
     cache honest. (The HTTP responses behind it *are* cached - see agent/httpcache.py.)
     """
 
-    def __init__(self, chunks: list[dict]):
+    def __init__(self, chunks: list[dict], *, model: str | None = None,
+                 query_prefix: bool = True):
         import faiss
         self.chunks = chunks
-        vectors = embed([c["text"] for c in chunks])
+        self.model = model or EMBED_MODEL
+        self.query_prefix = query_prefix
+        vectors = embed([c["text"] for c in chunks], model=self.model)
         self.index = faiss.IndexFlatIP(vectors.shape[1])
         self.index.add(vectors)
         self.dim = int(vectors.shape[1])
@@ -222,7 +239,8 @@ class VectorStore:
     def search(self, query: str, k: int) -> list[tuple[dict, float]]:
         if not self.chunks:
             return []
-        scores, idx = self.index.search(embed([query]), min(k, len(self.chunks)))
+        vector = embed([query], model=self.model, query=True, query_prefix=self.query_prefix)
+        scores, idx = self.index.search(vector, min(k, len(self.chunks)))
         return [(self.chunks[i], float(s)) for i, s in zip(idx[0], scores[0]) if i >= 0]
 
 
@@ -308,6 +326,28 @@ GENERATE_PROMPT = (
 )
 CITATION = re.compile(r"\[?PMID[:\s]*([0-9]{4,9})\]?", re.I)
 SPAN = re.compile(r"(?<!\d)(\d{1,4})\s*(?:-|–|—|to)\s*(\d{1,4})(?!\d)")
+# The same range, but only where the text says it is a residue range. Three forms, all
+# found in this corpus; the third and fourth were added after the first pass reported real
+# residue ranges as "no residue context" (see results/retrieval_diagnosis.md).
+RESIDUE_SPAN = re.compile(
+    r"(?:"
+    # "residues 15-29", "amino acids 1-101", "aa 51-131", "positions 25 to 51"
+    r"(?:residues?|amino\s+acids?|\baa\b|\bres\.?\b|positions?)\s*"
+    r"(?:\(|\[)?\s*(?:[A-Za-z]{1,3})?\s*(?<!\d)(\d{1,4})\s*(?:-|–|—|to)\s*"
+    r"(?:[A-Za-z]{1,3})?\s*(\d{1,4})(?!\d)"
+    r"|"
+    # "Raf55-132", "p21(141-160)" - a protein name with the range attached, no space
+    r"(?<![\d\s])[A-Za-z]{2,10}\(?(?<!\d)(\d{1,4})\s*(?:-|–|—)\s*(\d{1,4})(?!\d)"
+    r"|"
+    r"|"
+    # "1-130 of raf-1" - the range first, the protein right after
+    r"(?<!\d)(\d{1,4})\s*(?:-|–|—|to)\s*(\d{1,4})(?!\d)\s+of\s+[A-Za-z]"
+    r")", re.I)
+# Deliberately NOT matched, after trying: "p21(141-160)", where the name itself contains
+# digits. A rule for it also matched "IC50(20-30) nM", a concentration. A false positive
+# corrupts the labels - that was defect 1 - while a false negative only makes recall a
+# lower bound, so the trade goes this way. "95-CCAVFRL-101", a range written around the
+# sequence itself, is missed for the same reason.
 
 
 def format_passages(chunks: list[dict]) -> str:
@@ -329,11 +369,29 @@ def verify_citations(answer: dict, retrieved: list[dict]) -> dict:
             "all_citations_verified": not unsupported and bool(claimed)}
 
 
-def spans(text: str) -> set[tuple[int, int]]:
-    """Residue spans written in the text, as (start, end) with start <= end."""
+def spans(text: str, *, require_context: bool = False) -> set[tuple[int, int]]:
+    """Number ranges written in the text, as (start, end) with start <= end.
+
+    `require_context=True` keeps only ranges introduced as residues ("residues 15-29",
+    "amino acids 1-101", "aa 51-131", "positions 25 to 51"). Without it any range matches,
+    including percentages, concentrations, time courses and cohort sizes.
+
+    The two settings are not interchangeable and the asymmetry is deliberate:
+      * a CLAIM is read loosely, so "the interface spans 25-104" still counts as a claim
+        to be checked - reading claims strictly would hide hallucinations;
+      * SUPPORT is read strictly, so "45-50% of CRC" cannot support a residue claim -
+        reading support loosely lets noise vouch for an answer.
+    Measured consequence of the loose reading on this corpus, before it was split:
+    `results/retrieval_diagnosis.md` shows 2 of 3 relevance labels were a percentage and
+    another protein's residues.
+    """
+    pattern = RESIDUE_SPAN if require_context else SPAN
     found = set()
-    for m in SPAN.finditer(text or ""):
-        a, b = int(m.group(1)), int(m.group(2))
+    for m in pattern.finditer(text or ""):
+        pairs = [g for g in m.groups() if g is not None]
+        if len(pairs) < 2:
+            continue
+        a, b = int(pairs[0]), int(pairs[1])
         if 0 < a <= b <= 5000:
             found.add((a, b))
     return found
@@ -356,7 +414,8 @@ def score_answer(answer: dict, retrieved: list[dict]) -> dict:
     citations = verify_citations(answer, retrieved)
     by_pmid: dict[str, set] = {}
     for chunk in retrieved:
-        by_pmid.setdefault(chunk["pmid"], set()).update(spans(chunk["text"]))
+        by_pmid.setdefault(chunk["pmid"], set()).update(
+            spans(chunk["text"], require_context=True))
     all_spans = {s for v in by_pmid.values() for s in v}
     cited_spans = {s for p in citations["cited"] for s in by_pmid.get(p, set())}
 
@@ -388,7 +447,9 @@ def retrieve(chunks: list[dict], question: str, config: RagConfig) -> dict:
         notes.append("vector retrieval off: fastembed/faiss not installed")
     if use_vector:
         try:
-            vector_ranked = VectorStore(chunks).search(question, config.candidates)
+            vector_ranked = VectorStore(chunks, model=config.embed_model,
+                                        query_prefix=config.query_prefix
+                                        ).search(question, config.candidates)
         except Exception as exc:
             vector_ranked = []
             notes.append(f"vector retrieval failed, keyword only: {type(exc).__name__}")
