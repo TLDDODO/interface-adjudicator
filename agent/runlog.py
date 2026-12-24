@@ -69,6 +69,11 @@ class RunRecorder:
         # Per-call detail for the budget check (T9). `tools` keeps its old shape - a plain
         # ordered list of names - because several readers depend on it.
         self.tool_calls: list[dict] = []
+        # Why each step was taken, and how the run ended. Only the adaptive loop fills
+        # these; a scripted run leaves them empty, which is how the two are told apart in
+        # the log.
+        self.decisions: list[dict] = []
+        self.stop: dict | None = None
         self._activity = metrics.start()          # counts this run's data-source requests
 
     def llm(self, response) -> None:
@@ -97,6 +102,17 @@ class RunRecorder:
             call["approx_output_tokens"] = -(-size // CHARS_PER_TOKEN)
         self.tool_calls.append(call)
 
+    def decision(self, step: int, why, missing, chose) -> None:
+        """One step's reasoning: what it chose, why, and what was unsupported at the time."""
+        self.decisions.append({"step": step, "why": (why or "")[:400],
+                               "missing": list(missing or []), "chose": list(chose or [])})
+
+    def stop_reason(self, reason: str, counts: dict, missing) -> None:
+        """How the run ended - submitted, out of budget, or at the step cap - and the
+        evidence it ended with."""
+        self.stop = {"reason": reason, "evidence_counts": dict(counts or {}),
+                     "still_unsupported": list(missing or [])}
+
     def record(self, verdict) -> dict:
         pricing = None
         try:
@@ -116,6 +132,8 @@ class RunRecorder:
             "wall_clock_s": round(time.perf_counter() - self._t0, 3),
             "tools": list(self.tools),
             "tool_calls": list(self.tool_calls),
+            "decisions": list(self.decisions),
+            "stop": self.stop,
             "activity": metrics.summary(self._activity),
             "verdict": verdict,
             "cost_usd": cost_usd(self.model, self.prompt_tokens, self.completion_tokens,

@@ -7,7 +7,10 @@ from agent.runlog import cost_usd, load_pricing
 from fakes import FakeClient
 from test_agent_smoke import GOAL, _script
 
+# "decisions" and "stop" are filled only by the adaptive loop; a scripted run leaves them
+# empty, which is how the log tells the two modes apart.
 FIELDS = {"timestamp", "kind", "model", "goal", "case", "activity", "llm_calls", "tool_calls",
+          "decisions", "stop",
           "prompt_tokens",
           "completion_tokens", "cache_hit_tokens", "wall_clock_s", "tools",
           "verdict", "cost_usd", "pricing_last_checked"}
