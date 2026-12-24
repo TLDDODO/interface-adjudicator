@@ -112,6 +112,14 @@ def business_block(data: dict) -> str:
            f"{comp['non_benchmark_lines']} carry no benchmark case id and are treated as non-benchmark queries "
            "run through the web app or the CLI (the log does not tell them apart). They are listed separately "
            "and are in no benchmark score.") if comp else "",
+          ("- A benchmark case id does not mean the benchmark runner wrote the line. Any experiment that "
+           "runs the agent over those cases lands in the same row - including the self-consistency "
+           "sampling of step T10, whose samples are benchmark-agent runs and whose code was deleted when "
+           "it showed no gain. The row is therefore a pooled average over more than one experiment, not "
+           "one benchmark run. Per-day counts, which are the only mechanical handle on this because the "
+           "log records no program name: "
+           + ", ".join(f"{day} {n}" for day, n in (comp.get("benchmark_agent_lines_by_date") or {}).items())
+           + ".") if comp.get("benchmark_agent_lines_by_date") else "",
           "", "**" + MANUAL_NOTE + ".** No manual baseline was ever measured, so this document estimates neither "
           "manual time nor manual cost and cannot say how much the agent saves; the table above only describes "
           "the workload of the automated flow itself.", "",
@@ -231,6 +239,17 @@ def key_results_block(data: dict) -> str:
             L.append(f"| Effect of cross-encoder reranking on recall@5 | "
                      f"{no_rr['recall_after_rerank']:.2f} without it, "
                      f"{full['recall_after_rerank']:.2f} with it ({delta:+.2f}) | {RAGCMD} |")
+    cons = _side_file("consistency.json")
+    if cons.get("status") == "ok" and not cons.get("dry_run"):
+        o = cons["overall"]
+        if o.get("n1_mean_score") is not None and o.get("nN_mean_score") is not None:
+            ratio = (f"{o['nN_total_cost_usd'] / o['n1_total_cost_usd']:.1f}x"
+                     if o.get("n1_total_cost_usd") else "more")
+            L.append(f"| Self-consistency sampling, N={cons['n']} consensus vs a single sample "
+                     f"(tried, no gain — code removed) | {o['nN_mean_score']:.3f} vs "
+                     f"{o['n1_mean_score']:.3f}, at {ratio} the cost "
+                     f"(${o['n1_total_cost_usd']:.4f} → ${o['nN_total_cost_usd']:.4f}) | "
+                     f"see `results/consistency.md`; the runner was deleted with the feature |")
     bud = _side_file("budgets.json")
     if bud.get("status") in ("ok", "over_budget"):
         verdict = ("all within budget" if bud["status"] == "ok"

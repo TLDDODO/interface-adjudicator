@@ -18,12 +18,6 @@
 #                          come from the API's own usage field.
 #
 # A tool with no entry here is not budgeted; `--strict` turns that into a failure instead.
-#
-# Two of the numbers below were guesses on the first draft and the checker rejected both of
-# them against real runs (map_residues returned 561 approximate tokens against a guessed 400;
-# the per-run prompt budget was guessed at 150000 against an observed 184303). They were
-# raised to fit the evidence, and that is recorded rather than quietly corrected: a budget
-# file written from intuition fails on working code.
 
 version: 1
 
@@ -68,12 +62,12 @@ tools:
 # get_expected_interface_region against 1024. Every one of those was a budget guessed too
 # tight, never a regression in the code.
 
-# Per run, from the API's own usage field - these are exact token counts, not estimates.
-# Set from the 172 runs in results/runs.jsonl: observed maxima were prompt 184303,
-# completion 6346, wall clock 72.2 s, 12 LLM calls. Each budget is roughly 1.5x the observed
-# maximum. The first draft of this file guessed 150000 for prompt tokens and the checker
-# immediately failed on a real run - which is the argument for setting budgets from the log
-# rather than from intuition.
+# Per run, from the API's own usage field - these are exact token counts, not estimates,
+# unlike the per-tool figures above. Set at roughly 1.5x the maxima observed in
+# results/runs.jsonl. The observed maxima are deliberately NOT transcribed here: the log
+# grows, a copied number goes stale, and this file would then describe a tree that no longer
+# exists. Print the current ones with:
+#     python scripts/check_budgets.py --show-observed
 run:
   max_prompt_tokens: 280000
   max_completion_tokens: 10000

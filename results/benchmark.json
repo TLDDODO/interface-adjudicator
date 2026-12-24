@@ -1994,6 +1994,10 @@
         "agent": 9,
         "debate": 9,
         "flag_paraphrase": 7
+      },
+      "benchmark_agent_lines_by_date": {
+        "2026-09-26": 15,
+        "2026-12-24": 84
       }
     },
     "excluded_lines_without_activity": 30,

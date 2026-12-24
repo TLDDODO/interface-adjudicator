@@ -428,8 +428,10 @@ Reviewer verdict on 570e848: **PASS** with five notes. All five addressed:
 
 ### T10 — self-consistency sampling · tried, no gain, removed · 2026-12-24
 - Sampling each benchmark case 5 times and scoring the majority consensus interval per
-  protein did **not** beat a single sample: overall 0.700 and then 0.900 across two live
-  measurements, against 0.900 for one sample, at 5.7x the cost ($0.0335 → $0.1927).
+  protein did **not** beat a single sample: **0.900 for the consensus against 0.900 for one
+  sample, at 5.7x the cost** ($0.0335 → $0.1927). An earlier live attempt scored lower still,
+  but its output file was overwritten by this one, so that figure is not citable and is
+  reported nowhere as a result.
 - The per-case sample scores explain it: the spread within one case (e.g. `pcna_cdn1a`
   returned 1.0, 0.5, 1.0, 0.0, 1.0) is as wide as any difference between the two arms, so the
   majority interval mostly discards residues that only some samples found.
@@ -437,3 +439,23 @@ Reviewer verdict on 570e848: **PASS** with five notes. All five addressed:
   `scripts/run_consistency.py` and `tests/test_t10_consistency.py`. Commit `37293ce` still
   holds them, and `results/consistency.{json,md}` keeps the measurement. README records
   "tried, no gain".
+
+#### T9 / T10 review notes applied
+- README cited a score (0.700) from an earlier live attempt whose output file had been
+  overwritten by the second run. An uncitable number is not a result: it is gone from README
+  and from the T10 note above, and `results/consistency.md` records that the earlier attempt
+  existed and is not reported anywhere.
+- `results/consistency.md` now says, in the file itself, that its generator was deleted and
+  which commit holds it — it has to stand on its own, since its reproduction command no
+  longer exists.
+- `config/budgets.yaml` carried two contradictory accounts of how often the checker rejected
+  the first draft (two, then three/four). The stale one is gone and README matches. The
+  per-run block no longer transcribes observed maxima, which go stale as the log grows; it
+  points at `--show-observed` instead.
+- `--suggest` and `--show-observed` had no tests although the budget file names `--suggest`
+  as the provenance of its caps. Eight tests now pin the arithmetic, the never-lower rule,
+  that both modes write nothing, and what they say when there is nothing to report.
+- The business-case workload row pooled the T10 sampling runs with the benchmark's own,
+  undisclosed. `agent/workload.py` records the benchmark-agent lines per day and the
+  generated note states that a benchmark case id does not identify the program that wrote the
+  line, naming the T10 experiment as one of the contributors.

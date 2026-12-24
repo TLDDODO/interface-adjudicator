@@ -328,6 +328,22 @@ def test_log_composition_separates_benchmark_case_lines_from_other_queries():
              _line("agent", "fat10_mad2", 1, 1, ["PDBe"]), _line("debate", None, 0, 0, []),
              _line("flag_paraphrase", "fat10_mad2", 0, 0, [])]
     w = workload.compute(lines, ids)
-    assert w["log_composition"] == {"benchmark_case_lines": 2, "non_benchmark_lines": 3,
-                                    "non_benchmark_by_kind": {"agent": 1, "debate": 1, "flag_paraphrase": 1}}
+    assert w["log_composition"] == {
+        "benchmark_case_lines": 2, "non_benchmark_lines": 3,
+        "non_benchmark_by_kind": {"agent": 1, "debate": 1, "flag_paraphrase": 1},
+        # A benchmark case id does not identify the program that wrote the line, so the
+        # per-day counts are reported to show when the benchmark-agent rows were produced.
+        "benchmark_agent_lines_by_date": {"": 1}}      # the fixture carries no timestamp
     assert w["groups"]["other_debate"]["queries"] == 1 and "flag_paraphrase" not in str(w["groups"].keys())
+
+
+def test_benchmark_agent_lines_are_counted_by_day():
+    """The pooled benchmark-agent row can mix experiments; the per-day counts are what lets a
+    reader see that rather than read one average as a single run."""
+    ids = {"b1"}
+    lines = [dict(_line("agent", "b1", 1, 1, ["PDBe"]), timestamp="2026-09-26T08:00:00Z"),
+             dict(_line("agent", "b1", 1, 1, ["PDBe"]), timestamp="2026-12-24T10:00:00Z"),
+             dict(_line("agent", "b1", 1, 1, ["PDBe"]), timestamp="2026-12-24T11:00:00Z"),
+             dict(_line("baseline", "b1", 0, 0, []), timestamp="2026-12-24T10:00:00Z")]
+    by_date = workload.compute(lines, ids)["log_composition"]["benchmark_agent_lines_by_date"]
+    assert by_date == {"2026-09-26": 1, "2026-12-24": 2}        # the baseline is not counted

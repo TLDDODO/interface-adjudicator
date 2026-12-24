@@ -13,3 +13,12 @@
 
 **Verdict: no change.** N=5 scores exactly the same as a single sample, for 5.7x the cost. Sampling bought nothing measurable here.
 
+---
+
+*Note added by hand after this file was generated (the only hand-written lines in it): the
+generator, `scripts/run_consistency.py`, together with `agent/consistency.py` and its tests,
+was **deleted** in commit `e724648` because the step directs deletion when sampling does not
+improve the score — which is what the table above shows. Commit `37293ce` still holds all
+three if you want to re-run this. An earlier live attempt scored lower than the table above,
+but its output file was overwritten by this run, so that figure is not citable and is not
+reported as a result anywhere.*

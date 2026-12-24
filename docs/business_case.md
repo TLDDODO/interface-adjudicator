@@ -38,6 +38,7 @@ Definitions:
 - **Records processed**: records returned by or checked against the data sources (PDBe entries, PubMed abstracts, UniProt annotations, residues checked), plus the residue rows read from the local MD result file.
 - 30 run-log lines written before the counters existed have no such fields; they are excluded and were not back-filled by guessing.
 - Log composition: 214 lines in all, of which 189 carry a benchmark case id (the log does not record which program wrote them); the other 25 carry no benchmark case id and are treated as non-benchmark queries run through the web app or the CLI (the log does not tell them apart). They are listed separately and are in no benchmark score.
+- A benchmark case id does not mean the benchmark runner wrote the line. Any experiment that runs the agent over those cases lands in the same row - including the self-consistency sampling of step T10, whose samples are benchmark-agent runs and whose code was deleted when it showed no gain. The row is therefore a pooled average over more than one experiment, not one benchmark run. Per-day counts, which are the only mechanical handle on this because the log records no program name: 2026-09-26 15, 2026-12-24 84.
 
 **Manual time was not measured.** No manual baseline was ever measured, so this document estimates neither manual time nor manual cost and cannot say how much the agent saves; the table above only describes the workload of the automated flow itself.
 

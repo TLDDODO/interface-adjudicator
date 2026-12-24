@@ -67,7 +67,15 @@ def compute(lines: list[dict], benchmark_ids: set[str]) -> dict:
     composition = {"benchmark_case_lines": len(bench),
                    "non_benchmark_lines": len(lines) - len(bench),
                    "non_benchmark_by_kind": dict(sorted(collections.Counter(
-                       x["kind"] for x in lines if x.get("case") not in benchmark_ids).items()))}
+                       x["kind"] for x in lines if x.get("case") not in benchmark_ids).items())),
+                   # A benchmark case id does not mean the benchmark runner wrote the line:
+                   # any experiment that runs the agent over those cases lands in the same
+                   # group. The per-day counts are the only mechanical handle on that, since
+                   # the log records no program name - they let a reader see the clustering
+                   # instead of reading one pooled average as a single experiment.
+                   "benchmark_agent_lines_by_date": dict(sorted(collections.Counter(
+                       (x.get("timestamp") or "")[:10] for x in groups["benchmark_agent"]
+                   ).items()))}
     return {"status": "ok", "source": "results/runs.jsonl", "log_lines": len(lines),
             "log_composition": composition,
             "excluded_lines_without_activity": len(lines) - len(with_act),

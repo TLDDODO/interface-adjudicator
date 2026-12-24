@@ -206,3 +206,84 @@ def test_the_approximation_is_labelled_wherever_it_is_used():
         text = path.read_text(encoding="utf-8").lower()
         assert "approxim" in text, path.name
     assert "approx_output_tokens" in (ROOT / "agent" / "runlog.py").read_text(encoding="utf-8")
+
+
+# --- calibration: the claim that budgets are arithmetic, not intuition ------------------------
+def _suggested(out: str) -> dict:
+    import re
+    found = {}
+    for line in out.splitlines():
+        m = re.match(r"\s+(\w+):\s+\{max_seconds: ([\d.]+), max_approx_out_tokens: (\d+)\}", line)
+        if m:
+            found[m.group(1)] = (float(m.group(2)), int(m.group(3)))
+    return found
+
+
+def test_suggest_reproduces_the_documented_arithmetic(budget_file, log):
+    """config/budgets.yaml names `--suggest --factor 2.5` as the provenance of its caps, so
+    the arithmetic behind that claim has to be pinned."""
+    out = _run(budget_file, log, "--suggest", "--factor", "2.5")
+    assert out.returncode == 0
+    got = _suggested(out.stdout)
+    # fetch_structures: observed 3.0 s and 100 approx tokens in the fixture.
+    # 3.0 x 2.5 = 7.5 s, but the current budget is 10.0 and --suggest never lowers one.
+    # 100 x 2.5 = 250 -> rounded up to the next 100 is 300, below the current 1000, so 1000.
+    assert got["fetch_structures"] == (10.0, 1000)
+    # map_residues: observed 0.1 s / 20 tokens -> floors apply, current budget 2.0 s / 500.
+    assert got["map_residues"] == (2.0, 500)
+
+
+def test_suggest_scales_with_the_factor(budget_file, log):
+    """A larger factor must give more headroom, or the number is not arithmetic on the log."""
+    data = yaml.safe_load(budget_file.read_text(encoding="utf-8"))
+    data["tools"]["fetch_structures"] = {"max_seconds": 0.1, "max_approx_out_tokens": 1}
+    budget_file.write_text(yaml.safe_dump(data), encoding="utf-8")
+    low = _suggested(_run(budget_file, log, "--suggest", "--factor", "2").stdout)
+    high = _suggested(_run(budget_file, log, "--suggest", "--factor", "10").stdout)
+    assert high["fetch_structures"][0] > low["fetch_structures"][0]
+    assert high["fetch_structures"][1] > low["fetch_structures"][1]
+    # 3.0 s x 2 = 6.0; 100 tok x 2 = 200, which is below the 300 floor, so 300. The budget
+    # was lowered to 1 above, so the never-lower guard does not raise either of them.
+    assert low["fetch_structures"] == (6.0, 300)
+
+
+def test_suggest_never_proposes_lowering_a_budget(budget_file, log):
+    """A log is a sample; tightening on it would make a budget a tripwire for unseen traffic."""
+    data = yaml.safe_load(budget_file.read_text(encoding="utf-8"))
+    data["tools"]["fetch_structures"] = {"max_seconds": 999.0, "max_approx_out_tokens": 99999}
+    budget_file.write_text(yaml.safe_dump(data), encoding="utf-8")
+    got = _suggested(_run(budget_file, log, "--suggest").stdout)
+    assert got["fetch_structures"] == (999.0, 99999)
+
+
+def test_suggest_states_its_rule_and_how_to_regenerate(budget_file, log):
+    out = _run(budget_file, log, "--suggest", "--factor", "2.5").stdout
+    assert "observed maximum x 2.5" in out
+    assert "--suggest --factor 2.5" in out, "the output must say how to reproduce itself"
+    assert "recorded calls" in out, "and how much evidence it rests on"
+
+
+def test_suggest_and_show_observed_write_nothing(budget_file, log, tmp_path):
+    """Reporting modes must not quietly rewrite the committed report."""
+    target = tmp_path / "budgets.json"
+    for mode in ("--suggest", "--show-observed"):
+        assert not target.exists()
+        assert _run(budget_file, log, mode).returncode == 0
+        assert not target.exists(), f"{mode} wrote {target.name}"
+
+
+def test_show_observed_prints_the_observation_beside_the_budget(budget_file, log):
+    out = _run(budget_file, log, "--show-observed")
+    assert out.returncode == 0
+    row = [l for l in out.stdout.splitlines() if l.startswith("fetch_structures")][0]
+    assert "3.0" in row and "10.0" in row            # observed, then its budget
+    assert "approximation" in out.stdout             # the caveat travels with the figure
+
+
+def test_the_reporting_modes_say_so_when_there_is_nothing_to_report(budget_file, tmp_path):
+    empty = tmp_path / "empty.jsonl"
+    empty.write_text("", encoding="utf-8")
+    for mode, phrase in (("--suggest", "nothing to suggest"),
+                         ("--show-observed", "No per-call records")):
+        out = _run(budget_file, empty, mode)
+        assert out.returncode == 0 and phrase in out.stdout
