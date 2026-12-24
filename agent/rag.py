@@ -192,12 +192,64 @@ def chunk_records(records, *, size: int = 700, overlap: int = 140) -> list[dict]
 
 
 # --- stage 3: embed into a local vector store -----------------------------------------------
+# Models fastembed does not ship. These are loaded with transformers instead, which is the
+# only way to reach a biomedical-domain retrieval encoder: MedCPT and the PubMedBERT
+# sentence models are not in fastembed's catalogue. Each entry says how that model turns
+# token states into one vector, because getting the pooling wrong silently produces a
+# working-looking encoder that retrieves badly.
+TRANSFORMERS_MODELS = {
+    # NCBI's own retrieval encoders, trained on PubMed click logs. Asymmetric: the query and
+    # the article go through different encoders, which is why both names appear here.
+    "ncbi/MedCPT-Query-Encoder": {"pooling": "cls", "max_len": 64,
+                                  "passage_model": "ncbi/MedCPT-Article-Encoder"},
+    "ncbi/MedCPT-Article-Encoder": {"pooling": "cls", "max_len": 512},
+    # PubMedBERT fine-tuned for sentence similarity; symmetric, mean pooling.
+    "NeuML/pubmedbert-base-embeddings": {"pooling": "mean", "max_len": 512},
+    # SPECTER2's base encoder, for scientific papers. CLS pooling, per its model card.
+    "allenai/specter2_base": {"pooling": "cls", "max_len": 512},
+}
+
+
 def _embedder(model: str | None = None):
     name = model or EMBED_MODEL
     if name not in _MODELS:
-        from fastembed import TextEmbedding
-        _MODELS[name] = TextEmbedding(name)
+        if name in TRANSFORMERS_MODELS:
+            _MODELS[name] = _TransformersEmbedder(name, TRANSFORMERS_MODELS[name])
+        else:
+            from fastembed import TextEmbedding
+            _MODELS[name] = TextEmbedding(name)
     return _MODELS[name]
+
+
+class _TransformersEmbedder:
+    """Enough of fastembed's interface to stand in for it: `.embed(texts)` yields vectors.
+
+    Kept deliberately small - it exists so a domain model can be measured against the
+    general one on the same corpus, not to become a second embedding stack.
+    """
+
+    def __init__(self, name: str, spec: dict):
+        import torch
+        from transformers import AutoModel, AutoTokenizer
+        self.name, self.spec, self.torch = name, spec, torch
+        self.tokenizer = AutoTokenizer.from_pretrained(name)
+        self.model = AutoModel.from_pretrained(name).eval()
+
+    def embed(self, texts: list[str]):
+        torch = self.torch
+        out = []
+        for i in range(0, len(texts), 16):
+            batch = self.tokenizer(texts[i:i + 16], padding=True, truncation=True,
+                                   max_length=self.spec["max_len"], return_tensors="pt")
+            with torch.no_grad():
+                states = self.model(**batch).last_hidden_state
+            if self.spec["pooling"] == "cls":
+                vec = states[:, 0, :]
+            else:
+                mask = batch["attention_mask"].unsqueeze(-1).float()
+                vec = (states * mask).sum(1) / mask.sum(1).clamp(min=1e-9)
+            out.extend(v.numpy() for v in vec)
+        return out
 
 
 # bge-v1.5 is trained asymmetrically: passages are embedded bare, queries behind this
@@ -210,9 +262,15 @@ def embed(texts: list[str], *, model: str | None = None, query: bool = False,
           query_prefix: bool = True):
     import numpy as np
     texts = list(texts)
-    if query and query_prefix and (model or EMBED_MODEL).startswith("BAAI/bge"):
+    name = model or EMBED_MODEL
+    if query and query_prefix and name.startswith("BAAI/bge"):
         texts = [QUERY_PREFIX + t for t in texts]
-    vectors = np.asarray(list(_embedder(model).embed(texts)), dtype="float32")
+    # MedCPT is a two-tower model: queries and articles have their own encoder, and using one
+    # for both is the same category of mistake as dropping bge's query prefix.
+    spec = TRANSFORMERS_MODELS.get(name)
+    if spec and not query and spec.get("passage_model"):
+        name = spec["passage_model"]
+    vectors = np.asarray(list(_embedder(name).embed(texts)), dtype="float32")
     norms = np.linalg.norm(vectors, axis=1, keepdims=True)
     return vectors / np.clip(norms, 1e-12, None)        # cosine via inner product
 
