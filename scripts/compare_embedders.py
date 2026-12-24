@@ -125,14 +125,26 @@ def ceiling(data: dict, k: int) -> float | None:
     return round(sum(min(k, n) / n for n in per_case) / len(per_case), 4)
 
 
-def measure(model: str, data: dict, k: int) -> dict:
+# A4: the three section configurations to compare, on the same corpus and the same labels.
+# "results_methods" is where interface residues are stated; "weighted" keeps every passage
+# reachable but prefers those two.
+SECTION_CONFIGS = {
+    "none": {},
+    "results_methods": {"sections": ("results", "methods", "abstract")},
+    "weighted": {"section_weights": {"results": 1.5, "methods": 1.3, "abstract": 1.2,
+                                     "discussion": 1.0, "introduction": 0.8}},
+}
+
+
+def measure(model: str, data: dict, k: int, section_config: str = "none") -> dict:
     rows, per_case = [], {}
     started = time.perf_counter()
     dim = None
+    extra = SECTION_CONFIGS[section_config]
     for case_id, c in data["cases"].items():
         if not c["relevant_ids"]:
             continue                               # nothing to score this case against
-        cfg = rag.RagConfig(embed_model=model)
+        cfg = rag.RagConfig(embed_model=model, **extra)
         r = diag.recall_rows(c["chunks"], c["question"], c["relevant_ids"], cfg, k)
         per_case[case_id] = r
         rows.append(r)
@@ -146,6 +158,7 @@ def measure(model: str, data: dict, k: int) -> dict:
     cap = ceiling(data, k)
     vec = mean("vector")
     return {"model": model, "dim": dim, "scorable_cases": len(rows),
+            "section_config": section_config,
             "recall_ceiling": cap,
             "relevant_labels": sum(len(c["relevant_ids"]) for c in data["cases"].values()),
             # recall@k as a share of what k slots can hold, so two corpora of different depth
@@ -212,6 +225,8 @@ def main(argv=None) -> int:
     ap.add_argument("--refresh-meta", action="store_true",
                     help="recompute ceiling and label counts from the cached corpora")
     ap.add_argument("--render", action="store_true", help="rebuild the table and exit")
+    ap.add_argument("--sections", choices=sorted(SECTION_CONFIGS), default="none",
+                    help="A4: which section configuration to measure")
     args = ap.parse_args(argv)
     store = load()
     if args.refresh_meta:
@@ -239,7 +254,9 @@ def main(argv=None) -> int:
         store.setdefault("corpora", {})[args.corpus] = data["built_at"]
         store["corpus_built_at"] = data["built_at"]
         key = args.model if args.corpus == "abstract" else f"{args.model} [{args.corpus}]"
-        row = measure(args.model, data, store["k"])
+        if args.sections != "none":
+            key = f"{key} [sections: {args.sections}]"
+        row = measure(args.model, data, store["k"], args.sections)
         row["corpus"] = args.corpus
         store["models"][key] = row
         OUT.parent.mkdir(parents=True, exist_ok=True)
