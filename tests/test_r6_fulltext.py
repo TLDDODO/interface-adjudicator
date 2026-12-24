@@ -1,0 +1,103 @@
+"""Europe PMC full text: the leak filter, and the chunking it needs."""
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from agent import cases, leakage, literature, rag  # noqa: E402
+
+
+def _hit(pmid, pmcid="PMC1", oa="Y", abstract="an abstract"):
+    return {"pmid": pmid, "pmcid": pmcid, "isOpenAccess": oa, "title": f"paper {pmid}",
+            "abstractText": abstract}
+
+
+# --- the red line: the pair's own complex papers must stay blocked ---------------------------
+def test_a_held_out_paper_is_never_returned_and_its_full_text_never_fetched(monkeypatch):
+    held_out = {"11111111", "22222222"}
+    fetched = []
+    monkeypatch.setattr(literature, "_get", lambda url: json.dumps(
+        {"resultList": {"result": [_hit("11111111"), _hit("33333333"), _hit("22222222"),
+                                   _hit("44444444")]}}))
+    monkeypatch.setattr(literature, "fetch_full_text",
+                        lambda pmcid: fetched.append(pmcid) or "residues 10-20 of the body")
+    ids, records = literature.search_europepmc("q", retmax=4, exclude_pmids=held_out)
+    assert set(ids).isdisjoint(held_out)
+    assert ids == ["33333333", "44444444"]
+    # Two kept papers, so exactly two full texts: a held-out paper's body was never downloaded.
+    assert len(fetched) == 2, "a held-out paper's full text was fetched"
+    assert all(r["source_kind"] == "full_text" for r in records)
+
+
+@pytest.mark.parametrize("case_id", [c.id for c in cases.load_benchmark()])
+def test_every_benchmark_pair_keeps_its_own_complex_papers_out_of_the_full_text(
+        case_id, monkeypatch):
+    """The committed co-complex PMIDs are the ground truth's own publications. Full text makes
+    the consequence of a leak worse, not better, so the same filter is asserted per pair."""
+    case = next(c for c in cases.load_benchmark() if c.id == case_id)
+    banned = leakage.co_complex_pmids(case)
+    assert banned, "this pair should have co-complex papers to hold out"
+    hits = [_hit(p) for p in sorted(banned)[:3]] + [_hit("99999999")]
+    monkeypatch.setattr(literature, "_get",
+                        lambda url: json.dumps({"resultList": {"result": hits}}))
+    monkeypatch.setattr(literature, "fetch_full_text", lambda pmcid: "residues 1-50")
+    ids, records = literature.search_europepmc("q", retmax=5, exclude_pmids=banned)
+    assert set(ids).isdisjoint(banned)
+    assert all(r["pmid"] not in banned for r in records)
+
+
+def test_the_filter_is_applied_before_the_body_is_downloaded(monkeypatch):
+    """Ordering matters on its own: filtering after the fetch would still have put the
+    held-out paper's text through this process."""
+    order = []
+    monkeypatch.setattr(literature, "_get", lambda url: (
+        order.append("search"),
+        json.dumps({"resultList": {"result": [_hit("11111111"), _hit("55555555")]}}))[1])
+    monkeypatch.setattr(literature, "fetch_full_text",
+                        lambda pmcid: order.append("fetch") or "body")
+    literature.search_europepmc("q", retmax=1, exclude_pmids={"11111111"})
+    assert order == ["search", "fetch"], "only the kept paper's body should be fetched"
+
+
+# --- falling back to the abstract ------------------------------------------------------------
+def test_a_paper_without_open_access_full_text_falls_back_to_its_abstract(monkeypatch):
+    monkeypatch.setattr(literature, "_get", lambda url: json.dumps(
+        {"resultList": {"result": [_hit("1", pmcid=None, oa="N", abstract="only an abstract")]}}))
+    monkeypatch.setattr(literature, "fetch_full_text",
+                        lambda pmcid: pytest.fail("must not be called without open access"))
+    _ids, records = literature.search_europepmc("q", retmax=1)
+    assert records[0]["source_kind"] == "abstract"
+    assert records[0]["text"] == "only an abstract"
+
+
+def test_a_full_text_that_cannot_be_retrieved_degrades_to_the_abstract(monkeypatch):
+    monkeypatch.setattr(literature, "_get", lambda url: json.dumps(
+        {"resultList": {"result": [_hit("1", abstract="the abstract")]}}))
+    monkeypatch.setattr(literature, "fetch_full_text", lambda pmcid: None)
+    _ids, records = literature.search_europepmc("q", retmax=1)
+    assert records[0]["source_kind"] == "abstract" and records[0]["text"] == "the abstract"
+
+
+def test_a_404_body_is_not_mistaken_for_full_text(monkeypatch):
+    """Europe PMC answers a missing full text with a JSON error body, not an HTTP error."""
+    monkeypatch.setattr(literature, "_get", lambda url: json.dumps(
+        {"status": 404, "error": "Not Found"}))
+    assert literature.fetch_full_text("PMC404") is None
+
+
+# --- what the stripper keeps and drops --------------------------------------------------------
+def test_the_reference_list_is_dropped_but_results_are_kept():
+    xml = ("<article><front><journal-meta>J</journal-meta></front><body>"
+           "<sec><title>Results</title><p>Binding involves residues 15-29 of p53.</p></sec>"
+           "</body><back><ref-list><ref>Cell 74, 205-214</ref></ref-list></back></article>")
+    text = literature._strip_xml(xml)
+    assert "residues 15-29" in text
+    assert "205-214" not in text, "a reference page range reads as a residue range"
+
+
+def test_the_stripper_returns_plain_text_with_collapsed_whitespace():
+    xml = "<article><body><p>a\n\n  b</p>\t<p>c</p></body></article>"
+    assert literature._strip_xml(xml) == "a b c"

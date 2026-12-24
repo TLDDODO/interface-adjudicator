@@ -81,6 +81,93 @@ def search_pubmed(query: str, retmax: int = 5, exclude_pmids=(), sort: str = "re
     return ids, abstracts
 
 
+EUROPEPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest"
+
+
+def _strip_xml(xml: str) -> str:
+    """JATS full text to plain text, keeping the sections that carry residue numbers.
+
+    Interface residues are stated in Results and Methods, almost never in the abstract, which
+    is why this source exists at all. Tables and figure captions are kept for the same reason;
+    references are dropped, because a reference list is a dense block of page ranges that look
+    exactly like residue ranges to the retriever.
+    """
+    body = re.sub(r"<ref-list\b.*?</ref-list>", " ", xml, flags=re.S)
+    body = re.sub(r"<(front|back|journal-meta|article-meta)\b.*?</\1>", " ", body, flags=re.S)
+    body = re.sub(r"<[^>]+>", " ", body)
+    body = (body.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+            .replace("&#x02013;", "-").replace("&#8211;", "-").replace("&#x2013;", "-"))
+    return re.sub(r"\s+", " ", body).strip()
+
+
+def fetch_full_text(pmcid: str) -> str | None:
+    """Open-access full text for one PMC id, or None when Europe PMC has none.
+
+    No API key and no registration; `www.ebi.ac.uk` is the same host PDBe is already on.
+    """
+    try:
+        raw = _get(f"{EUROPEPMC}/{pmcid}/fullTextXML")
+    except Exception:
+        metrics.call("EuropePMC", 0, ok=False)
+        return None
+    if not raw.lstrip().startswith("<"):            # the 404 body is JSON, not XML
+        metrics.call("EuropePMC", 0, ok=False)
+        return None
+    metrics.call("EuropePMC", 1)
+    text = _strip_xml(raw)
+    return text or None
+
+
+def search_europepmc(query: str, retmax: int = 5, exclude_pmids=(), *, want_full_text=True):
+    """Europe PMC search, returning full text where the paper is open access.
+
+    Returns `(ids, records)` where each record carries `source_kind`: "full_text" when the
+    body was retrieved, "abstract" when it fell back. The agent and the report label evidence
+    with that field, so a reader can tell which half of the corpus a claim came from.
+
+    `exclude_pmids` is the same benchmark leak filter `search_pubmed` applies, and it is
+    applied here before anything is fetched: a held-out paper's full text must never be
+    downloaded, let alone indexed. Extra hits are requested to make up the count after
+    filtering, and the extras go through the same filter.
+    """
+    q = urllib.parse.quote(query)
+    fetch_n = retmax + len(exclude_pmids)
+    url = (f"{EUROPEPMC}/search?query={q}&format=json&pageSize={fetch_n}"
+           f"&resultType=core")
+    try:
+        raw = _get(url)
+    except Exception:
+        metrics.call("EuropePMC", 0, ok=False)
+        raise
+    try:
+        hits = _parse_json(raw, EUROPEPMC)["resultList"]["result"]
+    except (KeyError, TypeError) as exc:
+        metrics.call("EuropePMC", 0, ok=False)
+        raise net.UpstreamUnavailable("EuropePMC", EUROPEPMC, 1,
+                                      f"unexpected response shape: {type(exc).__name__}") from exc
+    metrics.call("EuropePMC", len(hits))
+    excluded = {str(p) for p in exclude_pmids}
+    records, ids = [], []
+    for hit in hits:
+        pmid = str(hit.get("pmid") or "")
+        pmcid = hit.get("pmcid")
+        if not pmid or pmid in excluded:
+            continue                                 # leak filter, before any fetch
+        text, kind = (hit.get("abstractText") or ""), "abstract"
+        if want_full_text and pmcid and hit.get("isOpenAccess") == "Y":
+            full = fetch_full_text(pmcid)
+            if full:
+                text, kind = full, "full_text"
+        if not text:
+            continue
+        records.append({"pmid": pmid, "pmcid": pmcid, "source_kind": kind,
+                        "title": hit.get("title") or "", "text": text})
+        ids.append(pmid)
+        if len(ids) >= retmax:
+            break
+    return ids, records
+
+
 def _flag(name: str, default: bool) -> bool:
     raw = os.environ.get(name)
     return default if raw is None else raw.strip().lower() not in ("0", "off", "false", "no", "")
