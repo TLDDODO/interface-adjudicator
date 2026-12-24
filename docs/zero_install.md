@@ -75,5 +75,7 @@ python -m twine upload dist/*                     # needs your PyPI token
 # then submit server.json with the registry's publisher CLI, authenticating as TLDDODO
 ```
 
-After that, `uvx interface-adjudicator` works with no clone and no build, and the measured
-cold start drops from three steps to two.
+After that, `uvx interface-adjudicator` works with no clone and no build, and the cold start
+would drop from three steps to two — not measured, because the published path has not been
+run. The only measured figure is the local-wheel one in
+[`results/cold_start.json`](../results/cold_start.json).

@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -91,6 +92,19 @@ def measure(source: str, port: int, timeout: float) -> dict:
     }
 
 
+def _caveats(from_pypi: bool) -> list[str]:
+    """Describe the machine this actually ran on, rather than asserting a machine."""
+    out = [f"measured once on {platform.system()} {platform.machine()}, Python "
+           f"{platform.python_version()}, on a single host; download speed dominates this "
+           "figure, so a slower link will give a larger one",
+           f"uv was {'already installed' if shutil.which('uv') else 'not found'} on the "
+           "measuring machine, and installing it is not included in the time"]
+    if not from_pypi:
+        out.append("the package is not published, so the PyPI path in `steps` is untested "
+                   "and only the local-wheel path has a measured number")
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--from-pypi", action="store_true",
@@ -122,11 +136,7 @@ def main(argv=None) -> int:
         "not_timed": ["installing uv itself",
                       "building the wheel (not needed once the package is published)",
                       "docker image builds (the container demo is a separate path)"],
-        "caveats": ["measured on one Linux cloud container with a fast network; a slower "
-                    "link will dominate this figure",
-                    "uv was already installed on the measuring machine",
-                    "the package is not published yet, so the PyPI path in `steps` is "
-                    "untested and only the local-wheel path has a measured number"],
+        "caveats": _caveats(args.from_pypi),
         "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "source": "pypi" if args.from_pypi else "local wheel (package not published)",
         "uv_cache": "emptied before the run",

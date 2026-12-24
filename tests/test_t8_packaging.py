@@ -154,3 +154,28 @@ def test_the_posix_start_script_does_not_require_dify():
     """Dify lives outside the repo; the repo's own demo must run without it."""
     sh = (ROOT / "scripts" / "start_demo.sh").read_text(encoding="utf-8")
     assert "--no-dify" in sh and "skipping it" in sh
+
+
+# --- the built artefact, when there is one ---------------------------------------------------
+def _wheel():
+    found = sorted((ROOT / "dist").glob("interface_adjudicator-*.whl"))
+    return found[-1] if found else None
+
+
+@pytest.mark.skipif(_wheel() is None,
+                    reason="no wheel in dist/ (run: python -m build --wheel)")
+def test_the_built_wheel_really_carries_every_file_the_agent_reads_at_run_time():
+    """The globs above are a promise; this checks the artefact keeps it.
+
+    Not every one of them is exercised by scripts/measure_cold_start.py - that run reaches
+    cases/, benchmark/ and api/index.html, but not skills/ or config/ - so they are checked
+    here instead of assumed.
+    """
+    import zipfile
+    names = set(zipfile.ZipFile(_wheel()).namelist())
+    for needed in ("api/index.html", "cases/fat10_mad2.yaml", "config/pricing.yaml"):
+        assert needed in names, f"{needed} is missing from the wheel"
+    for prefix in ("skills/", "benchmark/"):
+        assert any(n.startswith(prefix) for n in names), f"no {prefix} files in the wheel"
+    for package in PYPROJECT["tool"]["setuptools"]["packages"]:
+        assert any(n.startswith(f"{package}/") for n in names), f"{package} is not in the wheel"
