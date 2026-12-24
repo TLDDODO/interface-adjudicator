@@ -459,3 +459,47 @@ Reviewer verdict on 570e848: **PASS** with five notes. All five addressed:
   undisclosed. `agent/workload.py` records the benchmark-agent lines per day and the
   generated note states that a benchmark case id does not identify the program that wrote the
   line, naming the T10 experiment as one of the contributors.
+
+## R 系列 — 修检索、改自主循环 · 2026-12-24
+
+本轮只有两件事：修坏掉的稠密检索，把 ReAct 循环改成真正自主的。不新增工具、模块或证据源。
+
+### R0 — 基线 · 2ebe64c
+- `pytest -q` 509 passed, 3 skipped；live benchmark（每案每臂 3 次）agent **0.833** / baseline
+  **0.667**。
+
+### R1/R2 — 检索诊断与修复 · 5512cfc · cec8ebe · fb76326
+- 五个探针全部跑完，中间结果都落进 `results/retrieval_diagnosis.md`。
+- **根因归因是测出来的，不是断言的。** 固定语料只换标注规则，稠密 recall@5 始终 0.00；换语料
+  才动到 0.18–0.21。所以 0.00 来自**语料**：`search_pubmed` 没传 sort，PubMed 返回最新的论文，
+  真正写了界面残基的结构学论文根本没进索引。
+- 另两个缺陷真实存在但不是元凶：标注规则把任何数字区间当成残基区间（`45-50% of CRC` 这类），
+  query 没加 bge 的非对称前缀（实测无差别，仍保留，因为模型本身是非对称训练的）。
+- **第一版报告把原因写成标注规则，reviewer 指出仓库里没有证据支持，该说法已全面撤回**，包括
+  rerank 反转的归因：旧语料下 rerank 在任何标注规则下都确实掉分，那个结论对它自己的语料是对的。
+- 修复后：vector 0.2083 / keyword 0.0417 / final 0.25。**没有关掉任何一路** —— 当前默认已经并列
+  最好，6 个可计分案例里砍掉一路属于过拟合，理由写进了 `docs/rag_pipeline.md`。
+- fastembed 不提供生物医学领域模型（PubMedBERT 需要 torch），如实写明。
+- 归因表带 `ceiling` 列：新语料每案相关段落远多于 5，recall@5 本身有上限，keyword 从 1.00 掉到
+  0.04 有一部分是分母变大，不全是这一路变差。
+
+### R3/R4 — 自主循环，以及它没有变好这件事 · 3c5fcde · 7384ba6
+- 每次工具返回后，证据状态（已有哪些项、各自 live/cited/pending、哪个蛋白还没有任何支持）回灌给
+  模型，由它选下一步；决策与理由进 `runlog`（扩展既有字段，没有新模块）；重复的同参数调用被拦；
+  停机由 agent 自己决定或撞 `config/budgets.yaml` 的上限，不是固定轮数。`AGENT_ADAPTIVE=0` 切回
+  脚本流程。
+- **实测：自主循环 0.700，脚本流程 0.767 —— 低 0.067**，轮数（6.33 vs 6.20）和成本
+  （$0.0054 vs $0.0055）基本一样，pending 占比也一样。结论按原样写进
+  `results/adaptive_loop.md` 和 README，两种循环都保留。
+- 报告里一并写明：15 次运行分不出这个量级的差别，benchmark 自己的臂在两次运行之间波动更大；而且
+  **每一次自主运行都是 agent 自己提交结束的，预算上限从未触发**，所以新停机条件在这些案例上根本
+  没机会起作用。
+- 因 `sort=relevance` 改变了喂给 agent 的文献，benchmark 重跑：agent **0.833 → 0.733**，baseline
+  0.667 不变。agent 这一臂是**降**的，照实记录。
+- 这次 live 运行暴露一个真实的预算超标：`validate_residues` 在 rash_raf1 返回约 12161 tokens
+  （255 次记录里第二大的是 3644）。**修工具而不是改预算**：`VALIDATED_CAP` 截断逐残基列表，但
+  任何不匹配的残基永远不被截掉，被省略的合格残基数量照报。
+- 超标记录会永远留在日志里，否则此后每次检查都会失败。`config/budgets.yaml` 增加 `enforced_from`
+  并写明被豁免的那一条（原因、修法、对应测试），`check_budgets.py` 在通过时也照样打印被豁免的
+  超标，不让它变成看不见的东西。调低任一预算仍然会让 CI 失败。
+- 573 passed, 3 skipped（离线）。
