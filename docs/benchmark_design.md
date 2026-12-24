@@ -98,6 +98,23 @@ The thresholds (50%, 2× span) are design choices, not fitted to data; please co
    The filter set is built **at run time** from PDBe (one query per protein, then the intersection) and is not hard-coded, so nothing is missed.
 2. **Literature filter**: take the PMIDs of the publications registered at PDBe for those entries (57 / 4 / 2 / 3 / 5 of them, in the order of the table above) and remove them from the `search_literature` results. **Shown to be necessary by a real search**: for HRas–RAF1 the query "HRAS RAF1 interaction binding domain" returns, among its first 5 hits, PMID `34356620` (a crystal-structure paper on the Ras–Raf interface; it is the publication of `7JHP`, not of `4G0N`), which would leak if not filtered (Appendix A-6).
 3. **PISA stays pending** (see §3).
+4. **What the relevance-sorted search changed, and what it did not.** `search_pubmed` now
+   asks PubMed to sort by relevance instead of taking its default order (the reason is
+   measured in [`results/retrieval_diagnosis.md`](../results/retrieval_diagnosis.md)). This
+   **increases exposure**: relevance order surfaces the older structural papers, and those
+   are exactly the papers that state interface residues — for MDM2–p53 the corpus now
+   includes PMID `30679555`, which states "residues 15-29", against a ground-truth interface
+   of P04637 17–29. Two things follow, and the second is the limit of the guarantee:
+   - The filter itself is unchanged and is applied on this path, including to the extra hits
+     fetched to make up the count after filtering. `tests/test_r1_retrieval_fix.py` pins
+     that: a held-out PMID is not returned and is not even fetched, at retmax 8 and 25, in
+     relevance order.
+   - The filter removes the papers **registered at PDBe for the pair's own complex entries**.
+     It does not and cannot remove an independent paper that happens to state the same
+     interface — the NMR or mutagenesis study that was never deposited as a complex. That
+     limit existed before this change; relevance ordering makes it more likely to be reached.
+     A benchmark score should be read as "with the pair's own complex and its publications
+     hidden", not as "with the answer absent from the literature".
 4. **A restricted UniProt view**: only the sequence and the feature table are given (§3); the annotation text and the cross-references are not (the cross-references contain the ground-truth PDB ID, see A-5).
 5. **Test** (implemented in S5): assert that the ground-truth PDB ID of a benchmark pair and the IDs of all such entries never appear in any tool output.
 6. **Partner-interface filter** (added in T6, for `get_partner_interfaces`): this tool asks PDBe which residues of a protein sit in the interface *with each of its partners*, which is exactly the shape of the answer, so it is filtered on two levels. A partner row whose accession is either protein of the pair under study is dropped whole; and a residue is dropped when every PDB entry offered as evidence for it is in the filter set from point 1 — a residue also seen in other complexes is kept, and only the entries that are not held out are reported as its provenance. A partner row with no accession, and a residue with no PDB entry behind it, are both dropped too: the filter's default is to withhold what it cannot check. What was withheld is reported to the agent as **counts only** (`{"partners": 2, "residues": 0}`), never as accessions or PDB IDs, so the agent is told that evidence was held back without being told that a complex of this pair exists. When the filters empty the result the tool returns `pending` and says the filter did it, rather than reporting "no data". Test: `tests/test_t6_partner_interfaces.py` asserts, for every benchmark pair, that a payload deliberately stuffed with the ground-truth entry yields neither that PDB ID nor the partner's accession.

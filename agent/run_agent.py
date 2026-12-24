@@ -335,10 +335,10 @@ def _loop(user_goal: str, model: str, max_steps: int, verbose: bool, case: Case,
         if done:
             break
 
-    if adaptive:
-        final = evidence_state(transcript, case)
-        rec.stop_reason(stopped_by or ("submitted" if result else f"step cap {max_steps}"),
-                        final["counts"], final["missing"])
+    final = evidence_state(transcript, case)
+    rec.stop_reason("adaptive" if adaptive else "scripted",
+                    stopped_by or ("submitted" if result else f"step cap {max_steps}"),
+                    final["counts"], final["missing"])
     rec.finish(result)
     return result, transcript
 

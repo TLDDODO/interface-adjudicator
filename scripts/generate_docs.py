@@ -252,10 +252,25 @@ def key_results_block(data: dict) -> str:
     diag = _side_file("retrieval_diagnosis.json")
     if diag.get("summary"):
         ds = diag["summary"]
+        by_context = ds["labels_loose"] - ds["labels_residue_context_only"]
+        by_width = ds["labels_residue_context_only"] - ds["labels_fixed_rule"]
         L.append(f"| Relevance labels the loose rule produced, and what survives the fixed "
                  f"rule | {ds['labels_loose']} → {ds['labels_fixed_rule']} over "
-                 f"{ds['cases']} cases (a percentage and a journal page range were among "
-                 f"those removed) | `python scripts/diagnose_retrieval.py` |")
+                 f"{ds['cases']} cases ({by_context} removed for having no residue context, "
+                 f"{by_width} for being wider than the interface) | "
+                 f"`python scripts/diagnose_retrieval.py` |")
+        attr = ds.get("attribution") or {}
+        first = next((k for k in attr if k.startswith("as it was")), None)
+        now = next((k for k in reversed(list(attr)) if k.startswith("as it is now")), None)
+        if first and now:
+            L.append(f"| Dense recall@{ds['k']} under the original measurement's corpus and "
+                     f"labels, against the current ones | "
+                     f"{'n/a' if attr[first]['vector'] is None else f'{attr[first]['vector']:.2f}'}"
+                     f" → "
+                     f"{'n/a' if attr[now]['vector'] is None else f'{attr[now]['vector']:.2f}'}"
+                     f" (the full attribution table is in "
+                     f"`results/retrieval_diagnosis.md`) | "
+                     f"`python scripts/diagnose_retrieval.py` |")
         configs = ds.get("configurations") or {}
         if configs:
             best = max((v for v in configs.values() if v is not None), default=None)
@@ -404,9 +419,11 @@ def rag_findings_block(data: dict) -> str:
          f"{scored}. They are reported because the alternative is reporting nothing, not "
          "because they settle anything.", "",
          "These numbers supersede the first measurement of this pipeline, which was taken "
-         "before `results/retrieval_diagnosis.md` found that the relevance labels counted any "
-         "number range as a residue range and that the corpus was fetched newest-first. The "
-         "earlier figures are not reinterpreted here; they were measuring something else.", ""]
+         "before `results/retrieval_diagnosis.md` found that the corpus was fetched in "
+         "PubMed's own order and held almost no passage stating an interface residue. That "
+         "report's attribution table holds each factor fixed in turn: the corpus is what the "
+         "original figures came from, and the labelling rule - also too loose - moved them "
+         "little. The earlier figures are superseded, not reinterpreted.", ""]
 
     # Which arm won is a fact in the data, not a story to be written around it.
     if vec is not None and kw is not None:
@@ -432,9 +449,11 @@ def rag_findings_block(data: dict) -> str:
         if with_rr > without_rr:
             L.append(f"* **The cross-encoder reranker helped**: recall@{k} {without_rr:.2f} "
                      f"without it, {with_rr:.2f} with it, changing the top-k on {changed} of "
-                     f"{total} questions. Note this reverses the first measurement of this "
-                     "stage, which was taken against the broken labels; the reversal is "
-                     "reported rather than quietly corrected.")
+                     f"{total} questions. This reverses the first measurement of this "
+                     "stage. `results/retrieval_diagnosis.md` attributes the reversal: on "
+                     "the corpus the first measurement used, reranking did lower recall "
+                     "under every labelling rule - that finding was right about its corpus, "
+                     "and the corpus is what changed under it.")
         elif without_rr > with_rr:
             L.append(f"* **The cross-encoder reranker made retrieval worse**: recall@{k} "
                      f"{without_rr:.2f} without it, {with_rr:.2f} with it, changing the top-k "

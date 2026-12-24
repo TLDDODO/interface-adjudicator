@@ -76,9 +76,10 @@ def _one(arm: str, case: Case, model: str, max_steps: int, log_path: Path, dry_r
             agent_c, base_c = _fake_clients(case)
             run_agent.make_client = lambda: agent_c
             baseline_mod.make_client = lambda: base_c
-        if arm == "agent":
+        if arm in {"agent", "agent_scripted"}:
             result, _ = run_agent.run(case.goal, model=model, max_steps=max_steps,
-                                      verbose=False, case=case)
+                                      verbose=False, case=case,
+                                      adaptive=arm == "agent")
         else:
             result, _ = baseline_mod.run_baseline(case, model=model)
         regions = (result or {}).get("predicted_regions")
@@ -91,10 +92,20 @@ def _one(arm: str, case: Case, model: str, max_steps: int, log_path: Path, dry_r
         run_agent.make_client, baseline_mod.make_client = saved
     s = scoring.score_case(rec["predicted_regions"], truth)
     rec.update(score=s["score"], per_protein=s["per_protein"])
-    lines = [x for x in _new_log_lines(log_path, 0) if x.get("kind") == arm]
+    kind = "baseline" if arm == "baseline" else "agent"
+    lines = [x for x in _new_log_lines(log_path, 0) if x.get("kind") == kind]
     line = lines[-1] if lines else {}
+    stop = line.get("stop") or {}
+    counts = stop.get("evidence_counts") or {}
+    total = sum(counts.values())
     rec.update(latency_s=line.get("wall_clock_s"), cost_usd=line.get("cost_usd"),
-               llm_calls=line.get("llm_calls"), tools=line.get("tools") if arm == "agent" else [])
+               llm_calls=line.get("llm_calls"),
+               tools=line.get("tools") if arm != "baseline" else [],
+               # For the loop comparison: how it stopped, and how much of what it
+               # collected came back pending.
+               stop_reason=stop.get("reason"), loop=stop.get("loop"),
+               pending_share=round(counts.get("pending", 0) / total, 4) if total else None,
+               still_unsupported=len(stop.get("still_unsupported") or []))
     return rec
 
 
@@ -123,11 +134,12 @@ def _summarise(runs: list[dict]) -> dict:
 
 
 def _case_block(case: Case, runs: dict) -> dict:
-    return {"id": case.id, "pair": f"{case.name_a}-{case.name_b}",
-            "uniprot": [case.uniprot_a, case.uniprot_b],
-            "ground_truth_pdb": case.ground_truth["pdb"],
-            "agent": {**_summarise(runs["agent"]), "runs": runs["agent"]},
-            "baseline": {**_summarise(runs["baseline"]), "runs": runs["baseline"]}}
+    block = {"id": case.id, "pair": f"{case.name_a}-{case.name_b}",
+             "uniprot": [case.uniprot_a, case.uniprot_b],
+             "ground_truth_pdb": case.ground_truth["pdb"]}
+    for arm, arm_runs in runs.items():
+        block[arm] = {**_summarise(arm_runs), "runs": arm_runs}
+    return block
 
 
 DEFAULT_CONCURRENCY = 4
@@ -148,8 +160,11 @@ def resolve_concurrency(concurrency: int | None, dry_run: bool) -> int:
     return max(1, concurrency)
 
 
+ARMS = ("agent", "baseline")        # the default pair; the loop comparison passes its own
+
+
 async def _gather(cases: list[Case], n_runs: int, model: str, max_steps: int, log_path: Path,
-                  dry_run: bool, concurrency: int) -> list[dict]:
+                  dry_run: bool, concurrency: int, arms: tuple[str, ...] = ARMS) -> list[dict]:
     """Run every (case, arm, repeat) with at most `concurrency` in flight, then reassemble
     the results in the original order. Each run writes its own log file; the lines are
     appended to the shared log afterwards, one run at a time."""
@@ -171,11 +186,10 @@ async def _gather(cases: list[Case], n_runs: int, model: str, max_steps: int, lo
         return rec
 
     try:
-        jobs = [(case, arm, i) for case in cases for i in range(n_runs)
-                for arm in ("agent", "baseline")]
+        jobs = [(case, arm, i) for case in cases for i in range(n_runs) for arm in arms]
         results = await asyncio.gather(*(one(*job) for job in jobs))
         by_case: dict[str, dict[str, list[dict]]] = {
-            c.id: {"agent": [], "baseline": []} for c in cases}
+            c.id: {arm: [] for arm in arms} for c in cases}
         for (case, arm, _), rec in zip(jobs, results):
             by_case[case.id][arm].append(rec)
         for runs in by_case.values():                    # gather preserves order within an arm
@@ -203,7 +217,7 @@ def _append_log(shared: Path, per_run: Path) -> None:
 
 def run_benchmark(cases: list[Case], n_runs: int, dry_run: bool = False, model: str = MODEL,
                   max_steps: int = 12, log_path: str | Path | None = None,
-                  concurrency: int | None = None) -> dict:
+                  concurrency: int | None = None, arms: tuple[str, ...] = ARMS) -> dict:
     tmp = None
     if dry_run and log_path is None:               # dry runs never touch results/runs.jsonl
         tmp = tempfile.TemporaryDirectory()
@@ -215,7 +229,7 @@ def run_benchmark(cases: list[Case], n_runs: int, dry_run: bool = False, model: 
     httpcache.reset_stats()
     try:
         out_cases = asyncio.run(_gather(cases, n_runs, model, max_steps, log_path, dry_run,
-                                        resolve_concurrency(concurrency, dry_run)))
+                                        resolve_concurrency(concurrency, dry_run), arms))
     finally:
         if prev_env is None:
             os.environ.pop("RUNLOG_PATH", None)
@@ -223,7 +237,7 @@ def run_benchmark(cases: list[Case], n_runs: int, dry_run: bool = False, model: 
             os.environ["RUNLOG_PATH"] = prev_env
     wall_clock_total_s = round(time.perf_counter() - started, 3)
     overall = {}
-    for arm in ("agent", "baseline"):
+    for arm in arms:
         allruns = [r for c in out_cases for r in c[arm]["runs"]]
         s = _summarise(allruns)
         s["stability"] = _mean([c[arm]["stability"] for c in out_cases])

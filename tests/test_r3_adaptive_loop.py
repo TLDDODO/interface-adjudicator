@@ -192,7 +192,11 @@ def test_a_scripted_run_leaves_the_decision_fields_empty(fake_llm, tmp_path):
     finally:
         runlog.LOG_PATH.reset(token)
     line = json.loads(log.read_text(encoding="utf-8").strip().splitlines()[-1])
-    assert line["decisions"] == [] and line["stop"] is None
+    # The stop record is kept for both loops so they can be compared; `decisions` is what a
+    # scripted run leaves empty, and `stop.loop` names which loop ran.
+    assert line["decisions"] == []
+    assert line["stop"]["loop"] == "scripted"
+    assert line["stop"]["reason"] == "submitted"
 
 
 def test_the_hard_step_cap_is_still_a_backstop(fake_llm):
@@ -201,3 +205,31 @@ def test_the_hard_step_cap_is_still_a_backstop(fake_llm):
     result, transcript = run_agent.run("goal", verbose=False, adaptive=True, max_steps=3)
     assert result is None, "no submission was made"
     assert len(transcript) == 3
+
+
+def test_the_adaptive_run_is_named_as_such_in_the_log(fake_llm, tmp_path):
+    log = tmp_path / "runs.jsonl"
+    token = runlog.LOG_PATH.set(str(log))
+    try:
+        fake_llm([_answer("WHY: submit.", [("submit_adjudication", {
+            "consensus_interface": ["C160"], "confidence": 0.3, "flags": [],
+            "reasoning": "x"})])])
+        run_agent.run("goal", verbose=False, adaptive=True)
+    finally:
+        runlog.LOG_PATH.reset(token)
+    line = json.loads(log.read_text(encoding="utf-8").strip().splitlines()[-1])
+    assert line["stop"]["loop"] == "adaptive"
+
+
+def test_the_benchmark_can_run_the_scripted_arm(monkeypatch):
+    """The comparison needs both loops behind the same scoring, so the arm is a benchmark
+    arm rather than a second runner."""
+    from agent import benchmark
+    seen = []
+    monkeypatch.setattr(benchmark.run_agent, "run",
+                        lambda goal, **kw: (seen.append(kw.get("adaptive")), (None, []))[1])
+    case = benchmark.load_cases("benchmark/")[0]
+    for arm in ("agent", "agent_scripted"):
+        benchmark._one(arm, case, "m", 4, tmp_log := __import__("pathlib").Path("/dev/null"),
+                       False)
+    assert seen == [True, False]

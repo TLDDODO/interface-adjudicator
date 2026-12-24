@@ -188,3 +188,62 @@ def test_the_eval_records_the_spans_behind_an_extrinsic_flag(monkeypatch):
     assert gen["retrieved_spans"] == [[1, 101]], "read strictly, from the residue context"
     assert gen["extrinsic_spans"] == [[1, 100]]
     assert gen["extrinsic_hallucination"] is True, "1-100 is not 1-101"
+
+
+# --- the leak filter under the new search order ----------------------------------------------
+def test_the_leak_filter_still_runs_on_the_relevance_sorted_search(monkeypatch):
+    """Relevance order with 25 abstracts pulls in older structural papers, which is exactly
+    where a pair's own complex papers live. The filter must be applied on that path too."""
+    from agent import literature
+    held_out = {"11111111", "22222222"}
+    seen_urls = []
+
+    def fake_get(url):
+        seen_urls.append(url)
+        if "esearch" in url:
+            # PubMed returns the held-out papers among the hits.
+            return ('{"esearchresult": {"idlist": ["11111111", "33333333", "22222222", '
+                    '"44444444", "55555555"]}}')
+        return "abstract text"
+
+    monkeypatch.setattr(literature, "_get", fake_get)
+    ids, _abstracts = literature.search_pubmed("MDM2 p53 interface", retmax=3,
+                                               exclude_pmids=held_out)
+    assert "sort=relevance" in seen_urls[0]
+    assert set(ids).isdisjoint(held_out), "a held-out PMID reached the agent"
+    assert ids == ["33333333", "44444444", "55555555"]
+    assert all(pmid not in seen_urls[-1] for pmid in held_out), \
+        "a held-out PMID must not even be fetched"
+
+
+def test_a_larger_retmax_does_not_let_a_held_out_paper_through(monkeypatch):
+    """The filter fetches extra hits to make up the count; the extras must be filtered too."""
+    from agent import literature
+    held_out = {f"{i}" * 8 for i in range(1, 5)}
+    monkeypatch.setattr(literature, "_get", lambda url: (
+        '{"esearchresult": {"idlist": ' +
+        str([f"{i}" * 8 for i in range(1, 10)]).replace("'", '"') + '}}'
+        if "esearch" in url else "abstract text"))
+    ids, _ = literature.search_pubmed("q", retmax=25, exclude_pmids=held_out)
+    assert set(ids).isdisjoint(held_out)
+
+
+def test_the_diagnosis_builds_its_corpora_through_the_leak_filter(monkeypatch):
+    """Both corpora in the attribution table, not just the current one."""
+    import diagnose_retrieval as diag
+    from agent import cases
+    calls = []
+    monkeypatch.setattr(diag, "search_pubmed",
+                        lambda query, retmax, exclude_pmids, sort: (
+                            calls.append({"retmax": retmax, "sort": sort,
+                                          "excluded": set(exclude_pmids)}), ([], ""))[1])
+    monkeypatch.setattr(diag.rag, "build_corpus", lambda pmids, config: ([], []))
+    case = cases.load_benchmark()[0]
+    for _name, params in diag.CORPORA:
+        diag.corpus_for(case, **params)
+    assert [c["sort"] for c in calls] == ["", "relevance"]
+    assert [c["retmax"] for c in calls] == [8, 25]
+    expected = set(diag.leakage.co_complex_pmids(case))
+    assert expected, "this benchmark case should have held-out papers"
+    assert all(c["excluded"] == expected for c in calls), \
+        "every corpus must be built with the pair's own complex papers excluded"

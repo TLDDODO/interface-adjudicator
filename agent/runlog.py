@@ -107,10 +107,11 @@ class RunRecorder:
         self.decisions.append({"step": step, "why": (why or "")[:400],
                                "missing": list(missing or []), "chose": list(chose or [])})
 
-    def stop_reason(self, reason: str, counts: dict, missing) -> None:
-        """How the run ended - submitted, out of budget, or at the step cap - and the
-        evidence it ended with."""
-        self.stop = {"reason": reason, "evidence_counts": dict(counts or {}),
+    def stop_reason(self, loop: str, reason: str, counts: dict, missing) -> None:
+        """Which loop ran, how the run ended - submitted, out of budget, or at the step cap -
+        and the evidence it ended with. Recorded for both loops so they can be compared;
+        `decisions` is what stays empty in a scripted run."""
+        self.stop = {"loop": loop, "reason": reason, "evidence_counts": dict(counts or {}),
                      "still_unsupported": list(missing or [])}
 
     def record(self, verdict) -> dict:

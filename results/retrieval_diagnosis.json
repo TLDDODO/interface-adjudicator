@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-24T15:00:52Z",
-  "command": "python scripts/diagnose_retrieval.py --models",
+  "generated_at": "2026-12-24T16:04:36Z",
+  "command": "python scripts/diagnose_retrieval.py",
   "summary": {
     "cases": 6,
     "cases_with_a_relevant_passage": 4,
@@ -35,10 +35,49 @@
       "keyword only + rerank": 0.2083,
       "keyword only, no rerank": 0.0417
     },
-    "models": {
-      "BAAI/bge-small-en-v1.5": 0.2083,
-      "sentence-transformers/all-MiniLM-L6-v2": 0.25,
-      "snowflake/snowflake-arctic-embed-s": 0.0
+    "attribution": {
+      "as it was: PubMed's own order, 8 abstracts | loose: any number range": {
+        "scorable_cases": 2,
+        "relevant_labels": 3,
+        "vector": 0.0,
+        "keyword": 0.75,
+        "final": 0.25
+      },
+      "as it was: PubMed's own order, 8 abstracts | residue context only": {
+        "scorable_cases": 2,
+        "relevant_labels": 2,
+        "vector": 0.0,
+        "keyword": 1.0,
+        "final": 0.5
+      },
+      "as it was: PubMed's own order, 8 abstracts | fixed: residue context + width cap": {
+        "scorable_cases": 2,
+        "relevant_labels": 2,
+        "vector": 0.0,
+        "keyword": 1.0,
+        "final": 0.5
+      },
+      "as it is now: relevance order, 25 abstracts | loose: any number range": {
+        "scorable_cases": 4,
+        "relevant_labels": 21,
+        "vector": 0.1771,
+        "keyword": 0.0729,
+        "final": 0.25
+      },
+      "as it is now: relevance order, 25 abstracts | residue context only": {
+        "scorable_cases": 4,
+        "relevant_labels": 20,
+        "vector": 0.1905,
+        "keyword": 0.0774,
+        "final": 0.2679
+      },
+      "as it is now: relevance order, 25 abstracts | fixed: residue context + width cap": {
+        "scorable_cases": 4,
+        "relevant_labels": 15,
+        "vector": 0.2083,
+        "keyword": 0.0417,
+        "final": 0.25
+      }
     }
   },
   "cases": [
@@ -48,6 +87,56 @@
       "pmids": [
         "25422469"
       ],
+      "attribution": {
+        "as it was: PubMed's own order, 8 abstracts | loose: any number range": {
+          "passages": 3,
+          "pmids": 1,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        },
+        "as it was: PubMed's own order, 8 abstracts | residue context only": {
+          "passages": 3,
+          "pmids": 1,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        },
+        "as it was: PubMed's own order, 8 abstracts | fixed: residue context + width cap": {
+          "passages": 3,
+          "pmids": 1,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        },
+        "as it is now: relevance order, 25 abstracts | loose: any number range": {
+          "passages": 3,
+          "pmids": 1,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        },
+        "as it is now: relevance order, 25 abstracts | residue context only": {
+          "passages": 3,
+          "pmids": 1,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        },
+        "as it is now: relevance order, 25 abstracts | fixed: residue context + width cap": {
+          "passages": 3,
+          "pmids": 1,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        }
+      },
       "reference_spans": [
         [
           6,
@@ -78,6 +167,56 @@
         "9463381",
         "15826183"
       ],
+      "attribution": {
+        "as it was: PubMed's own order, 8 abstracts | loose: any number range": {
+          "passages": 15,
+          "pmids": 5,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        },
+        "as it was: PubMed's own order, 8 abstracts | residue context only": {
+          "passages": 15,
+          "pmids": 5,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        },
+        "as it was: PubMed's own order, 8 abstracts | fixed: residue context + width cap": {
+          "passages": 15,
+          "pmids": 5,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        },
+        "as it is now: relevance order, 25 abstracts | loose: any number range": {
+          "passages": 15,
+          "pmids": 5,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        },
+        "as it is now: relevance order, 25 abstracts | residue context only": {
+          "passages": 15,
+          "pmids": 5,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        },
+        "as it is now: relevance order, 25 abstracts | fixed: residue context + width cap": {
+          "passages": 15,
+          "pmids": 5,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        }
+      },
       "reference_spans": [
         [
           93,
@@ -131,6 +270,56 @@
         "15468065",
         "16374872"
       ],
+      "attribution": {
+        "as it was: PubMed's own order, 8 abstracts | loose: any number range": {
+          "passages": 27,
+          "pmids": 8,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        },
+        "as it was: PubMed's own order, 8 abstracts | residue context only": {
+          "passages": 27,
+          "pmids": 8,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        },
+        "as it was: PubMed's own order, 8 abstracts | fixed: residue context + width cap": {
+          "passages": 27,
+          "pmids": 8,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        },
+        "as it is now: relevance order, 25 abstracts | loose: any number range": {
+          "passages": 79,
+          "pmids": 24,
+          "relevant": 1,
+          "vector": 0.0,
+          "keyword": 0.0,
+          "final": 0.0
+        },
+        "as it is now: relevance order, 25 abstracts | residue context only": {
+          "passages": 79,
+          "pmids": 24,
+          "relevant": 1,
+          "vector": 0.0,
+          "keyword": 0.0,
+          "final": 0.0
+        },
+        "as it is now: relevance order, 25 abstracts | fixed: residue context + width cap": {
+          "passages": 79,
+          "pmids": 24,
+          "relevant": 1,
+          "vector": 0.0,
+          "keyword": 0.0,
+          "final": 0.0
+        }
+      },
       "reference_spans": [
         [
           37,
@@ -305,9 +494,10 @@
         "document_vector_norm": 1.0,
         "query_vector_norm": 1.0,
         "metric": "faiss.IndexFlatIP over L2-normalised vectors, i.e. cosine",
+        "top1_chunk": "11278837#1",
         "faiss_top1_score": 0.771358,
-        "same_score_computed_by_hand": 0.635905,
-        "dot_product_query_vs_first_passage": 0.635905,
+        "same_chunk_dot_product_by_hand": 0.771358,
+        "faiss_matches_hand_computation": true,
         "cosine_between_prefixed_and_bare_query": 0.969752,
         "query_prefix_applied": "Represent this sentence for searching relevant passages: "
       },
@@ -399,20 +589,6 @@
         "vector only, no rerank": 0.0,
         "keyword only + rerank": 0.0,
         "keyword only, no rerank": 0.0
-      },
-      "probe_4_models": {
-        "BAAI/bge-small-en-v1.5": {
-          "recall_at_k": 0.0,
-          "best_rank_of_a_relevant_passage": 7
-        },
-        "sentence-transformers/all-MiniLM-L6-v2": {
-          "recall_at_k": 0.0,
-          "best_rank_of_a_relevant_passage": 11
-        },
-        "snowflake/snowflake-arctic-embed-s": {
-          "recall_at_k": 0.0,
-          "best_rank_of_a_relevant_passage": null
-        }
       }
     },
     {
@@ -445,6 +621,56 @@
         "42793175",
         "16159876"
       ],
+      "attribution": {
+        "as it was: PubMed's own order, 8 abstracts | loose: any number range": {
+          "passages": 33,
+          "pmids": 8,
+          "relevant": 2,
+          "vector": 0.0,
+          "keyword": 0.5,
+          "final": 0.5
+        },
+        "as it was: PubMed's own order, 8 abstracts | residue context only": {
+          "passages": 33,
+          "pmids": 8,
+          "relevant": 1,
+          "vector": 0.0,
+          "keyword": 1.0,
+          "final": 1.0
+        },
+        "as it was: PubMed's own order, 8 abstracts | fixed: residue context + width cap": {
+          "passages": 33,
+          "pmids": 8,
+          "relevant": 1,
+          "vector": 0.0,
+          "keyword": 1.0,
+          "final": 1.0
+        },
+        "as it is now: relevance order, 25 abstracts | loose: any number range": {
+          "passages": 77,
+          "pmids": 25,
+          "relevant": 6,
+          "vector": 0.16666666666666666,
+          "keyword": 0.16666666666666666,
+          "final": 0.3333333333333333
+        },
+        "as it is now: relevance order, 25 abstracts | residue context only": {
+          "passages": 77,
+          "pmids": 25,
+          "relevant": 6,
+          "vector": 0.16666666666666666,
+          "keyword": 0.16666666666666666,
+          "final": 0.3333333333333333
+        },
+        "as it is now: relevance order, 25 abstracts | fixed: residue context + width cap": {
+          "passages": 77,
+          "pmids": 25,
+          "relevant": 6,
+          "vector": 0.16666666666666666,
+          "keyword": 0.16666666666666666,
+          "final": 0.3333333333333333
+        }
+      },
       "reference_spans": [
         [
           25,
@@ -624,9 +850,10 @@
         "document_vector_norm": 1.0,
         "query_vector_norm": 1.0,
         "metric": "faiss.IndexFlatIP over L2-normalised vectors, i.e. cosine",
+        "top1_chunk": "16159876#0",
         "faiss_top1_score": 0.854084,
-        "same_score_computed_by_hand": 0.732058,
-        "dot_product_query_vs_first_passage": 0.732058,
+        "same_chunk_dot_product_by_hand": 0.854084,
+        "faiss_matches_hand_computation": true,
         "cosine_between_prefixed_and_bare_query": 0.973254,
         "query_prefix_applied": "Represent this sentence for searching relevant passages: "
       },
@@ -720,20 +947,6 @@
         "vector only, no rerank": 0.16666666666666666,
         "keyword only + rerank": 0.3333333333333333,
         "keyword only, no rerank": 0.16666666666666666
-      },
-      "probe_4_models": {
-        "BAAI/bge-small-en-v1.5": {
-          "recall_at_k": 0.16666666666666666,
-          "best_rank_of_a_relevant_passage": 1
-        },
-        "sentence-transformers/all-MiniLM-L6-v2": {
-          "recall_at_k": 0.3333333333333333,
-          "best_rank_of_a_relevant_passage": 1
-        },
-        "snowflake/snowflake-arctic-embed-s": {
-          "recall_at_k": 0.0,
-          "best_rank_of_a_relevant_passage": 9
-        }
       }
     },
     {
@@ -766,6 +979,56 @@
         "10082561",
         "8649992"
       ],
+      "attribution": {
+        "as it was: PubMed's own order, 8 abstracts | loose: any number range": {
+          "passages": 30,
+          "pmids": 8,
+          "relevant": 1,
+          "vector": 0.0,
+          "keyword": 1.0,
+          "final": 0.0
+        },
+        "as it was: PubMed's own order, 8 abstracts | residue context only": {
+          "passages": 30,
+          "pmids": 8,
+          "relevant": 1,
+          "vector": 0.0,
+          "keyword": 1.0,
+          "final": 0.0
+        },
+        "as it was: PubMed's own order, 8 abstracts | fixed: residue context + width cap": {
+          "passages": 30,
+          "pmids": 8,
+          "relevant": 1,
+          "vector": 0.0,
+          "keyword": 1.0,
+          "final": 0.0
+        },
+        "as it is now: relevance order, 25 abstracts | loose: any number range": {
+          "passages": 89,
+          "pmids": 25,
+          "relevant": 6,
+          "vector": 0.16666666666666666,
+          "keyword": 0.0,
+          "final": 0.16666666666666666
+        },
+        "as it is now: relevance order, 25 abstracts | residue context only": {
+          "passages": 89,
+          "pmids": 25,
+          "relevant": 6,
+          "vector": 0.16666666666666666,
+          "keyword": 0.0,
+          "final": 0.16666666666666666
+        },
+        "as it is now: relevance order, 25 abstracts | fixed: residue context + width cap": {
+          "passages": 89,
+          "pmids": 25,
+          "relevant": 6,
+          "vector": 0.16666666666666666,
+          "keyword": 0.0,
+          "final": 0.16666666666666666
+        }
+      },
       "reference_spans": [
         [
           27,
@@ -945,9 +1208,10 @@
         "document_vector_norm": 1.0,
         "query_vector_norm": 1.0,
         "metric": "faiss.IndexFlatIP over L2-normalised vectors, i.e. cosine",
+        "top1_chunk": "7784076#1",
         "faiss_top1_score": 0.82515,
-        "same_score_computed_by_hand": 0.613755,
-        "dot_product_query_vs_first_passage": 0.613755,
+        "same_chunk_dot_product_by_hand": 0.82515,
+        "faiss_matches_hand_computation": true,
         "cosine_between_prefixed_and_bare_query": 0.974838,
         "query_prefix_applied": "Represent this sentence for searching relevant passages: "
       },
@@ -1045,20 +1309,6 @@
         "vector only, no rerank": 0.16666666666666666,
         "keyword only + rerank": 0.0,
         "keyword only, no rerank": 0.0
-      },
-      "probe_4_models": {
-        "BAAI/bge-small-en-v1.5": {
-          "recall_at_k": 0.16666666666666666,
-          "best_rank_of_a_relevant_passage": 2
-        },
-        "sentence-transformers/all-MiniLM-L6-v2": {
-          "recall_at_k": 0.16666666666666666,
-          "best_rank_of_a_relevant_passage": 1
-        },
-        "snowflake/snowflake-arctic-embed-s": {
-          "recall_at_k": 0.0,
-          "best_rank_of_a_relevant_passage": 6
-        }
       }
     },
     {
@@ -1091,6 +1341,56 @@
         "16569214",
         "9001246"
       ],
+      "attribution": {
+        "as it was: PubMed's own order, 8 abstracts | loose: any number range": {
+          "passages": 24,
+          "pmids": 8,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        },
+        "as it was: PubMed's own order, 8 abstracts | residue context only": {
+          "passages": 24,
+          "pmids": 8,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        },
+        "as it was: PubMed's own order, 8 abstracts | fixed: residue context + width cap": {
+          "passages": 24,
+          "pmids": 8,
+          "relevant": 0,
+          "vector": null,
+          "keyword": null,
+          "final": null
+        },
+        "as it is now: relevance order, 25 abstracts | loose: any number range": {
+          "passages": 78,
+          "pmids": 25,
+          "relevant": 8,
+          "vector": 0.375,
+          "keyword": 0.125,
+          "final": 0.5
+        },
+        "as it is now: relevance order, 25 abstracts | residue context only": {
+          "passages": 78,
+          "pmids": 25,
+          "relevant": 7,
+          "vector": 0.42857142857142855,
+          "keyword": 0.14285714285714285,
+          "final": 0.5714285714285714
+        },
+        "as it is now: relevance order, 25 abstracts | fixed: residue context + width cap": {
+          "passages": 78,
+          "pmids": 25,
+          "relevant": 2,
+          "vector": 0.5,
+          "keyword": 0.0,
+          "final": 0.5
+        }
+      },
       "reference_spans": [
         [
           21,
@@ -1266,9 +1566,10 @@
         "document_vector_norm": 1.0,
         "query_vector_norm": 1.0,
         "metric": "faiss.IndexFlatIP over L2-normalised vectors, i.e. cosine",
+        "top1_chunk": "8011639#0",
         "faiss_top1_score": 0.776795,
-        "same_score_computed_by_hand": 0.661465,
-        "dot_product_query_vs_first_passage": 0.661465,
+        "same_chunk_dot_product_by_hand": 0.776795,
+        "faiss_matches_hand_computation": true,
         "cosine_between_prefixed_and_bare_query": 0.97343,
         "query_prefix_applied": "Represent this sentence for searching relevant passages: "
       },
@@ -1360,20 +1661,6 @@
         "vector only, no rerank": 0.5,
         "keyword only + rerank": 0.5,
         "keyword only, no rerank": 0.0
-      },
-      "probe_4_models": {
-        "BAAI/bge-small-en-v1.5": {
-          "recall_at_k": 0.5,
-          "best_rank_of_a_relevant_passage": 3
-        },
-        "sentence-transformers/all-MiniLM-L6-v2": {
-          "recall_at_k": 0.5,
-          "best_rank_of_a_relevant_passage": 4
-        },
-        "snowflake/snowflake-arctic-embed-s": {
-          "recall_at_k": 0.0,
-          "best_rank_of_a_relevant_passage": null
-        }
       }
     }
   ],

@@ -69,11 +69,43 @@ def label(chunks, spans, *, require_context: bool, width_cap: float | None) -> l
                             width_cap=width_cap)
 
 
-def corpus_for(case) -> tuple[list[dict], list[dict], list[str]]:
+def corpus_for(case, *, sort: str = "relevance", retmax: int | None = None
+               ) -> tuple[list[dict], list[dict], list[str]]:
     exclude = leakage.co_complex_pmids(case) if case.benchmark else ()
-    pmids, _ = search_pubmed(case.literature_query, retmax=RETMAX, exclude_pmids=exclude)
+    pmids, _ = search_pubmed(case.literature_query, retmax=retmax or RETMAX,
+                             exclude_pmids=exclude, sort=sort)
     records, chunks = rag.build_corpus(list(pmids), rag.RagConfig())
     return records, chunks, list(pmids)
+
+
+# The two corpora and the two labelling rules, so cause can be attributed instead of
+# asserted. The first measurement of this pipeline used the first of each.
+CORPORA = [("as it was: PubMed's own order, 8 abstracts", {"sort": "", "retmax": 8}),
+           ("as it is now: relevance order, 25 abstracts", {"sort": "relevance", "retmax": 25})]
+RULES = [("loose: any number range", {"require_context": False, "width_cap": None}),
+         ("residue context only", {"require_context": True, "width_cap": None}),
+         ("fixed: residue context + width cap", {"require_context": True, "width_cap": 2.0})]
+
+
+def attribute(case, question, spans, k) -> dict:
+    """recall@k for every (corpus, labelling rule) pair.
+
+    For a fixed corpus the rankings do not depend on the labelling rule - only the labels
+    do - so each corpus is retrieved once and scored against each rule.
+    """
+    out = {}
+    for corpus_name, params in CORPORA:
+        _records, chunks, pmids = corpus_for(case, **params)
+        found = rag.retrieve(chunks, question, rag.RagConfig())
+        for rule_name, kw in RULES:
+            gold = rag.relevant_ids(chunks, spans, **kw)
+            out[f"{corpus_name} | {rule_name}"] = {
+                "passages": len(chunks), "pmids": len(pmids), "relevant": len(gold),
+                "vector": rag.recall_at_k(found["vector_ranked_ids"], gold, k),
+                "keyword": rag.recall_at_k(found["keyword_ranked_ids"], gold, k),
+                "final": rag.recall_at_k(found["top_k_ids_after_rerank"], gold, k),
+            }
+    return out
 
 
 def probe_1(chunks) -> dict:
@@ -100,18 +132,22 @@ def probe_3(chunks, question) -> dict:
     qry = rag.embed([question], query=True)
     bare = rag.embed([question], query=True, query_prefix=False)
     store = rag.VectorStore(chunks)
-    faiss_score = store.search(question, 1)
-    manual = float(np.dot(rag.embed([question], query=True)[0],
-                          rag.embed([chunks[0]["text"]])[0]))
-    by_hand = {c["id"]: s for c, s in store.search(question, len(chunks))}
+    top = store.search(question, 1)
+    # The check is FAISS's score against a hand-computed dot product FOR THE SAME CHUNK.
+    # Comparing FAISS's top-1 against the first chunk in the list compares two different
+    # passages and proves nothing - which is what this probe did until it was re-read.
+    top_chunk, top_score = (top[0] if top else (chunks[0], float("nan")))
+    by_hand = float(np.dot(rag.embed([question], query=True)[0],
+                           rag.embed([top_chunk["text"]])[0]))
     return {
         "model": rag.EMBED_MODEL, "dim_document": int(doc.shape[1]), "dim_query": int(qry.shape[1]),
         "document_vector_norm": round(float(np.linalg.norm(doc[0])), 6),
         "query_vector_norm": round(float(np.linalg.norm(qry[0])), 6),
         "metric": "faiss.IndexFlatIP over L2-normalised vectors, i.e. cosine",
-        "faiss_top1_score": round(faiss_score[0][1], 6) if faiss_score else None,
-        "same_score_computed_by_hand": round(by_hand.get(chunks[0]["id"], float("nan")), 6),
-        "dot_product_query_vs_first_passage": round(manual, 6),
+        "top1_chunk": top_chunk["id"],
+        "faiss_top1_score": round(top_score, 6),
+        "same_chunk_dot_product_by_hand": round(by_hand, 6),
+        "faiss_matches_hand_computation": abs(top_score - by_hand) < 1e-5,
         "cosine_between_prefixed_and_bare_query": round(float(np.dot(qry[0], bare[0])), 6),
         "query_prefix_applied": rag.QUERY_PREFIX,
     }
@@ -165,6 +201,7 @@ def run(*, compare_models: bool) -> dict:
             label_audit.append(why)
         question = question_for(case)
         entry = {"case": case.id, "question": question, "pmids": pmids,
+                 "attribution": attribute(case, question, spans, k),
                  "reference_spans": [list(s) for s in spans],
                  "probe_1_index": probe_1(chunks),
                  "labels": {"loose_any_number_range": len(loose),
@@ -218,6 +255,16 @@ def run(*, compare_models: bool) -> dict:
             for arm in ("vector", "keyword", "fused_before_rerank", "final_after_rerank")},
         "configurations": {name: _mean([c["configurations"][name] for c in scored])
                            for name, _ in CONFIGURATIONS},
+        # Averaged only over the cases that have a relevant passage IN THAT CELL, since the
+        # labelling rule is what decides which cases are scorable at all.
+        "attribution": {
+            key: {"scorable_cases": sum(1 for c in per_case
+                                        if c["attribution"][key]["relevant"] > 0),
+                  "relevant_labels": sum(c["attribution"][key]["relevant"] for c in per_case),
+                  **{arm: _mean([c["attribution"][key][arm] for c in per_case
+                                 if c["attribution"][key]["relevant"] > 0])
+                     for arm in ("vector", "keyword", "final")}}
+            for key in per_case[0]["attribution"]},
     }
     if compare_models:
         summary["models"] = {
@@ -240,25 +287,27 @@ def render(data: dict) -> str:
           f"page is read from `results/retrieval_diagnosis.json`, which that command writes. "
           f"No LLM calls: this measures retrieval only.", "",
           "## What was actually wrong", "",
-          "Three separate defects, found in this order. Only the third is about retrieval "
-          "quality at all; the first two meant the metric was not measuring what it claimed.", "",
+          "Three defects were found, in this order. Which of them produced the original "
+          "numbers is **measured below, not asserted** - an earlier draft of this report "
+          "claimed the labelling defect was the cause, and the attribution table did not "
+          "support it.", "",
           "**1. The relevance labels counted any number range as a residue range.** "
-          f"`agent/rag.py`'s `SPAN` matched `45-50% of CRC` and `24-48 h` as readily as "
-          f"`residues 15-29`. Across these cases the loose rule produced "
-          f"{s['labels_loose']} labels; requiring the text to introduce the range as residues "
-          f"leaves {s['labels_residue_context_only']}, and also dropping a range more than "
-          f"2x wider than the reference interface leaves {s['labels_fixed_rule']}. The "
-          f"audit of every dropped label is in the JSON under `label_audit`.", "",
-          "**2. The corpus was fetched newest-first and was too small.** `search_pubmed` sent "
-          "no `sort`, so PubMed returned the most recent papers naming both proteins - 2026 "
-          "cell-biology work that states no interface residues - and the structural papers "
-          "that do state them never arrived. Sorting by relevance and fetching "
-          f"{s['retmax']} instead of 8 abstracts is what put residue-stating passages in the "
-          "index at all.", "",
+          f"`agent/rag.py`'s `SPAN` matches any `N-M`. Across these cases the loose rule "
+          f"produces {s['labels_loose']} labels; requiring the text to introduce the range as "
+          f"residues leaves {s['labels_residue_context_only']}, and also dropping a range "
+          f"more than 2x wider than the reference interface leaves {s['labels_fixed_rule']}. "
+          "Every label the fixed rule removes is listed below, with the text that produced "
+          "it, so the reader can judge each one.", "",
+          "**2. The corpus was fetched in PubMed's own order and was too small.** "
+          "`search_pubmed` sent no `sort`, so PubMed returned the most recent papers naming "
+          "both proteins - 2026 cell-biology work that states no interface residues - and the "
+          f"structural papers that do state them never arrived. Sorting by relevance and "
+          f"fetching {s['retmax']} instead of 8 abstracts is what put residue-stating "
+          "passages into the index.", "",
           "**3. The query was embedded without the model's query instruction.** "
           "`BAAI/bge-small-en-v1.5` is trained asymmetrically: passages bare, queries behind "
           "\"Represent this sentence for searching relevant passages: \". Both sides were "
-          "embedded bare, so the query sat in the wrong region of the space.", "",
+          "embedded bare.", "",
           "## Probe 1 - what is in the index", "",
           "| case | passages | chars min / median / max | empty | relevant passages |",
           "|---|---|---|---|---|"]
@@ -286,9 +335,11 @@ def render(data: dict) -> str:
         L += [f"**`{c['case']}`** - model `{q['model']}`, query dim {q['dim_query']} = document "
               f"dim {q['dim_document']}; both vectors are unit length "
               f"({q['query_vector_norm']} and {q['document_vector_norm']}); the metric is "
-              f"{q['metric']}. FAISS's top-1 score {q['faiss_top1_score']} equals the same "
-              f"score computed by hand ({q['same_score_computed_by_hand']}), so the index is "
-              f"not mis-scoring. The prefixed and bare query vectors have cosine "
+              f"{q['metric']}. For the same passage (`{q['top1_chunk']}`) FAISS scores "
+              f"{q['faiss_top1_score']} and a dot product computed by hand gives "
+              f"{q['same_chunk_dot_product_by_hand']} - equal: "
+              f"{q['faiss_matches_hand_computation']}, so the index is not mis-scoring. "
+              f"The prefixed and bare query vectors have cosine "
               f"{q['cosine_between_prefixed_and_bare_query']} - the prefix moves the query, "
               f"which is the defect probe 3 was there to find.", ""]
         r = c.get("probe_5_rerank")
@@ -310,6 +361,55 @@ def render(data: dict) -> str:
                  f"{_pct(s['recall_without_query_prefix'][arm])} | "
                  f"{_pct(s['recall_without_rerank'][arm])} |")
     L.append("")
+    attr = s.get("attribution") or {}
+    if attr:
+        L += ["### Which defect produced the original numbers", "",
+              "The same cases, retrieved under each corpus and scored under each labelling "
+              "rule. For a fixed corpus the rankings do not change with the rule — only the "
+              "labels do — so each corpus was retrieved once. The original measurement is the "
+              "top-left cell: PubMed's own order, 8 abstracts, any number range counted as a "
+              "residue range.", "",
+              f"| corpus | labelling rule | cases with a relevant passage | labels | "
+              f"ceiling | vector | keyword | final |",
+              "|---|---|---|---|---|---|---|---|"]
+        for key, row in attr.items():
+            corpus, rule = key.split(" | ")
+            # recall@k cannot exceed k/relevant when a case has more than k relevant
+            # passages, so a cell with many labels is scored against a lower maximum. Without
+            # this column the keyword arm looks like it collapsed between the two corpora.
+            per_case = [c["attribution"][key]["relevant"] for c in data["cases"]
+                        if c["attribution"][key]["relevant"] > 0]
+            ceiling = (sum(min(s["k"], n) / n for n in per_case) / len(per_case)
+                       if per_case else None)
+            L.append(f"| {corpus} | {rule} | {row['scorable_cases']}/{s['cases']} | "
+                     f"{row['relevant_labels']} | {_pct(ceiling)} | {_pct(row['vector'])} | "
+                     f"{_pct(row['keyword'])} | {_pct(row['final'])} |")
+        L += ["", "A cell averages only over the cases that have a relevant passage *in that "
+              "cell*, because the labelling rule decides which cases are scorable at all, and "
+              "`ceiling` is the highest recall@k those cases allow: a case with more relevant "
+              "passages than k cannot be fully recalled in k slots.", ""]
+        # The conclusion is read off the table rather than written around it.
+        old_keys = [k for k in attr if k.startswith("as it was")]
+        new_keys = [k for k in attr if k.startswith("as it is now")]
+        if old_keys and new_keys:
+            old_vec = [attr[k]["vector"] for k in old_keys if attr[k]["vector"] is not None]
+            new_vec = [attr[k]["vector"] for k in new_keys if attr[k]["vector"] is not None]
+            label_spread = (f"{min(old_vec):.2f}-{max(old_vec):.2f}" if old_vec else "n/a")
+            L += ["**What this attributes, and to what.** Holding the old corpus fixed and "
+                  f"changing only the labelling rule leaves dense recall@{s['k']} at "
+                  f"{label_spread} - the labelling rule is not what produced the 0.00. "
+                  "Changing the corpus moves it to "
+                  f"{min(new_vec):.2f}-{max(new_vec):.2f}. **Defect 2, the corpus, is what "
+                  "the measurement attributes the original dense figure to.** Defect 1 is "
+                  "still a defect - a percentage or a page range should never have counted as "
+                  "a residue range - but its effect on the original numbers is small, and an "
+                  "earlier draft of this report claimed otherwise.", "",
+                  "The keyword arm reads as collapsing between the two corpora "
+                  f"({_pct(attr[old_keys[-1]]['keyword'])} to "
+                  f"{_pct(attr[new_keys[-1]]['keyword'])}). Read it against the ceiling "
+                  "column before concluding that: the new corpus has many more relevant "
+                  "passages per case, so the same five slots are scored against a larger "
+                  "denominator. Part of that drop is the denominator, not the arm.", ""]
     if s.get("configurations"):
         best = max((v for v in s["configurations"].values() if v is not None), default=None)
         L += ["### Which arms to keep", "",
@@ -321,9 +421,12 @@ def render(data: dict) -> str:
         L += ["", "The keyword arm is the weak one on this corpus, and reciprocal rank fusion "
               "costs more than it adds: fusing a weak ranking with a better one drags the "
               "better one down, which is why the fused column sits below the vector column. "
-              "The cross-encoder is what recovers it. Note this reverses the earlier T7 "
-              "finding that reranking hurt - that measurement was made against the labels "
-              "defect 1 produced, and is superseded rather than reinterpreted.", ""]
+              "The cross-encoder is what recovers it. **No arm is switched off**: the "
+              "current default is already tied for best end to end, so nothing here confirms "
+              "an arm as worse. This does reverse the earlier finding that reranking hurt, "
+              "and the attribution table says why: on the corpus that finding was measured "
+              "on, reranking did lower recall under every labelling rule. It was right about "
+              "its corpus, and the corpus is what changed under it.", ""]
     if "models" in s:
         L += ["## Probe 4 - is the embedding model the bottleneck?", "",
               "fastembed, the installed embedding backend, ships **no biomedical-domain "

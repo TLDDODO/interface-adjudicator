@@ -339,7 +339,6 @@ RESIDUE_SPAN = re.compile(
     # "Raf55-132", "p21(141-160)" - a protein name with the range attached, no space
     r"(?<![\d\s])[A-Za-z]{2,10}\(?(?<!\d)(\d{1,4})\s*(?:-|–|—)\s*(\d{1,4})(?!\d)"
     r"|"
-    r"|"
     # "1-130 of raf-1" - the range first, the protein right after
     r"(?<!\d)(\d{1,4})\s*(?:-|–|—|to)\s*(\d{1,4})(?!\d)\s+of\s+[A-Za-z]"
     r")", re.I)
@@ -381,9 +380,9 @@ def spans(text: str, *, require_context: bool = False) -> set[tuple[int, int]]:
         to be checked - reading claims strictly would hide hallucinations;
       * SUPPORT is read strictly, so "45-50% of CRC" cannot support a residue claim -
         reading support loosely lets noise vouch for an answer.
-    Measured consequence of the loose reading on this corpus, before it was split:
-    `results/retrieval_diagnosis.md` shows 2 of 3 relevance labels were a percentage and
-    another protein's residues.
+    `results/retrieval_diagnosis.md` measures what each reading does to the labels, and its
+    attribution table shows how much of the original recall figures the labelling actually
+    explains - which is less than the first draft of that report claimed.
     """
     pattern = RESIDUE_SPAN if require_context else SPAN
     found = set()
