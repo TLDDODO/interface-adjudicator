@@ -5,6 +5,28 @@
 *An autonomous LLM agent that adjudicates protein–protein interfaces from real evidence.*
 **Case study: FAT10–MAD2.**
 
+<!-- mcp-name: io.github.TLDDODO/interface-adjudicator -->
+
+## Install and run it in one command
+
+```bash
+uvx --from interface-adjudicator interface-adjudicator-web   # web client on :8000
+uvx interface-adjudicator                                     # MCP server on stdio
+```
+
+Not yet uploaded to PyPI — that is a one-way public action needing the owner's credentials,
+and the two remaining commands are written out in [`docs/zero_install.md`](docs/zero_install.md)
+rather than run. Everything up to the upload is verified from a locally built wheel in a clean
+virtualenv: `pip install` 8 s, `GET /health` 200 after 1 s, `GET /` 200 serving the real
+22,456-byte page, and `uvx --from ./dist/*.whl interface-adjudicator-web` answering on the
+homepage **3 s** after one command. Reproduce with
+`python -m build --wheel && python scripts/measure_cold_start.py`.
+
+```bash
+git clone https://github.com/TLDDODO/sv-agent-poc && cd sv-agent-poc   # from source
+pip install -r requirements.txt && ./scripts/start_demo.sh             # .bat on Windows
+```
+
 ## What it is
 
 The Interface Adjudicator is an autonomous LLM agent for structural- and computational-biology

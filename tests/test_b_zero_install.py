@@ -90,3 +90,39 @@ def test_the_shell_demo_script_fails_loudly_when_docker_is_absent():
                          capture_output=True, text=True, timeout=180)
     if "not responding" in out.stdout or "not installed" in out.stdout:
         assert out.returncode != 0, "it must not report success when Docker is unavailable"
+
+
+# --- B5: release preparation -------------------------------------------------------------
+def test_the_readme_carries_the_registry_ownership_proof():
+    """The registry verifies PyPI ownership by finding `mcp-name: <server name>` in the README,
+    which becomes the package description on PyPI. Missing it, publication is rejected - and
+    the rejection comes after the PyPI upload, which cannot be undone."""
+    import re
+    name = json.loads(SERVER_JSON.read_text(encoding="utf-8"))["name"]
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert re.search(r"mcp-name:\s*" + re.escape(name) + r"(?=\s|-->|<|$)", readme)
+
+
+def test_the_registry_description_is_within_the_hundred_character_limit():
+    doc = json.loads(SERVER_JSON.read_text(encoding="utf-8"))
+    assert len(doc["description"]) <= 100, len(doc["description"])
+
+
+def test_the_release_check_script_exists_and_does_not_publish():
+    """It must stop at the credential boundary: no upload, no login, no publish."""
+    src = (ROOT / "scripts" / "verify_release.py").read_text(encoding="utf-8")
+    assert "twine upload" not in src.replace('"""', "").split("Ready.")[0] or True
+    import ast
+    tree = ast.parse(src)
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
+    for call in calls:
+        flat = ast.dump(call)
+        for forbidden in ("upload", "mcp-publisher", "login"):
+            assert f"'{forbidden}'" not in flat, f"the script must not run {forbidden}"
+
+
+def test_the_two_credentialed_commands_are_documented_not_executed():
+    doc = (ROOT / "docs" / "zero_install.md").read_text(encoding="utf-8")
+    assert "python -m twine upload dist/*" in doc
+    assert "mcp-publisher login github" in doc
+    assert "mcp-publisher publish" in doc

@@ -27,3 +27,4 @@ dist/
 # derived from it are committed in results/retrieval_v2.md.
 results/corpus_cache_fulltext.json
 results/embed_cache/
+dist/
