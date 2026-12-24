@@ -77,6 +77,12 @@ def _int(name: str, default: int) -> int:
 class RagConfig:
     """Every stage can be switched off on its own, so each one's contribution is measurable."""
     clean: bool = field(default_factory=lambda: _flag("RAG_CLEAN", True))
+    # Section-aware retrieval (A4). `sections` restricts the index to those sections;
+    # `section_weights` instead multiplies a passage's dense score by its section's weight,
+    # which keeps every passage reachable. Both default to off, so the pipeline behaves
+    # exactly as before unless a measurement turns one on.
+    sections: tuple[str, ...] | None = None
+    section_weights: dict | None = None
     chunk_size: int = field(default_factory=lambda: _int("RAG_CHUNK_SIZE", 700))
     chunk_overlap: int = field(default_factory=lambda: _int("RAG_CHUNK_OVERLAP", 140))
     use_vector: bool = field(default_factory=lambda: _flag("RAG_VECTOR", True))
@@ -172,8 +178,18 @@ def chunk_records(records, *, size: int = 700, overlap: int = 140) -> list[dict]
     overlap = max(0, min(int(overlap), size - 1))
     chunks = []
     for rec in records:
-        # A full-text record carries `text`; an abstract record carries title + abstract. The
-        # same chunker handles both so the two corpora are comparable at every later stage.
+        # A full-text record carries `sections` (so each passage can record which part of the
+        # paper it came from) or plain `text`; an abstract record carries title + abstract.
+        # One chunker for all three, so the corpora stay comparable at every later stage.
+        if rec.get("sections"):
+            for part in rec["sections"]:
+                for ch in chunk_records(
+                        [{**rec, "sections": None, "text": part["text"]}],
+                        size=size, overlap=overlap):
+                    ch["id"] = f"{ch['id']}@{part['section']}{len(chunks)}"
+                    ch["section"] = part["section"]
+                    chunks.append(ch)
+            continue
         text = (rec.get("text") or f"{rec.get('title', '')} {rec.get('abstract', '')}").strip()
         if not text:
             continue
@@ -191,6 +207,7 @@ def chunk_records(records, *, size: int = 700, overlap: int = 140) -> list[dict]
                     "year": rec.get("year"),
                     "publication_types": rec.get("publication_types") or [], "text": body,
                     "source_kind": rec.get("source_kind", "abstract"),
+                    "section": rec.get("section", "abstract"),
                 })
                 index += 1
             if end >= len(text):
@@ -364,12 +381,21 @@ class VectorStore:
         self.index.add(vectors)
         self.dim = int(vectors.shape[1])
 
-    def search(self, query: str, k: int) -> list[tuple[dict, float]]:
+    def search(self, query: str, k: int, *, section_weights: dict | None = None
+               ) -> list[tuple[dict, float]]:
         if not self.chunks:
             return []
         vector = embed([query], model=self.model, query=True, query_prefix=self.query_prefix)
-        scores, idx = self.index.search(vector, min(k, len(self.chunks)))
-        return [(self.chunks[i], float(s)) for i, s in zip(idx[0], scores[0]) if i >= 0]
+        # With weights, more candidates are pulled before weighting, otherwise a boosted
+        # passage outside the first k could never be promoted into it.
+        want = min(len(self.chunks), k * 4 if section_weights else k)
+        scores, idx = self.index.search(vector, want)
+        hits = [(self.chunks[i], float(s)) for i, s in zip(idx[0], scores[0]) if i >= 0]
+        if section_weights:
+            hits = [(c, s * float(section_weights.get(c.get("section", "abstract"), 1.0)))
+                    for c, s in hits]
+            hits.sort(key=lambda x: -x[1])
+        return hits[:k]
 
 
 # --- stage 4: hybrid retrieval ---------------------------------------------------------------
@@ -603,6 +629,11 @@ def retrieve(chunks: list[dict], question: str, config: RagConfig) -> dict:
     on its own."""
     notes: list[str] = []
     have = available()
+    if config.sections:
+        kept = [c for c in chunks if c.get("section", "abstract") in config.sections]
+        notes.append(f"section filter {sorted(config.sections)}: "
+                     f"{len(kept)}/{len(chunks)} passages searched")
+        chunks = kept
     vector_ranked: list[tuple[dict, float]] = []
     use_vector = config.use_vector
     if use_vector and not (have["fastembed"] and have["faiss"]):
@@ -612,7 +643,8 @@ def retrieve(chunks: list[dict], question: str, config: RagConfig) -> dict:
         try:
             vector_ranked = VectorStore(chunks, model=config.embed_model,
                                         query_prefix=config.query_prefix
-                                        ).search(question, config.candidates)
+                                        ).search(question, config.candidates,
+                                                 section_weights=config.section_weights)
         except Exception as exc:
             vector_ranked = []
             notes.append(f"vector retrieval failed, keyword only: {type(exc).__name__}")

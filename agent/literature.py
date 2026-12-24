@@ -100,10 +100,78 @@ def _strip_xml(xml: str) -> str:
     return re.sub(r"\s+", " ", body).strip()
 
 
-def fetch_full_text(pmcid: str) -> str | None:
+# Which part of a paper a passage came from. Interface residues are stated in Results and
+# Methods; the rest is either prose about them or not about the paper's findings at all.
+SECTIONS = ("abstract", "introduction", "methods", "results", "discussion", "other")
+# Dropped from the index entirely: these carry number ranges that look exactly like residue
+# ranges (page ranges, panel numbers, grant numbers) and never state a finding.
+JUNK_SECTIONS = ("references", "figure_caption", "affiliation", "supplementary",
+                 "acknowledgements")
+
+_SECTION_WORDS = {
+    "abstract": ("abstract", "summary"),
+    "introduction": ("introduction", "background"),
+    "methods": ("methods", "materials", "experimental", "methodology", "procedures",
+                "protocol"),
+    "results": ("results", "findings"),
+    "discussion": ("discussion", "conclusion", "conclusions", "perspectives"),
+}
+
+
+def classify_section(title: str) -> str:
+    """A JATS section title to one of SECTIONS. Numbered titles ('3. Results') are common."""
+    low = re.sub(r"^[\d.\s]+", "", (title or "").strip().lower())
+    for name, words in _SECTION_WORDS.items():
+        if any(w in low for w in words):
+            return name
+    return "other"
+
+
+def split_sections(xml: str) -> list[dict]:
+    """Full text as `[{section, text}]`, with the junk sections dropped.
+
+    Returns sections rather than one string so each passage can carry where it came from, and
+    so a reference list is never indexed: a reference list is a dense block of page ranges
+    that the residue-range pattern cannot tell from real ones.
+    """
+    out = []
+    abstract = re.search(r"<abstract\b.*?</abstract>", xml, flags=re.S)
+    if abstract:
+        text = _strip_xml(f"<body>{abstract.group(0)}</body>")
+        if text:
+            out.append({"section": "abstract", "text": text})
+    body = re.search(r"<body\b.*?</body>", xml, flags=re.S)
+    if not body:
+        return out
+    inner = body.group(0)
+    # Figure and table captions go with the junk: panel letters and numbers, no findings.
+    inner = re.sub(r"<(fig|table-wrap)\b.*?</\1>", " ", inner, flags=re.S)
+    parts = re.split(r"(?=<sec\b)", inner)
+    # Splitting on <sec> flattens the nesting, so "2.4 Thermodynamics profiling" arrives with
+    # no sign that it sits inside Methods. A subsection inherits the last section that did
+    # classify: without this most of a paper lands in "other" and section filtering is
+    # pointless. Measured on one paper: 23 of 29 parts were "other" before this.
+    current = "other"
+    for part in parts:
+        title = re.search(r"<title>(.*?)</title>", part, flags=re.S)
+        name = classify_section(_strip_xml(f"<body>{title.group(1)}</body>")
+                               if title else "")
+        if name == "other":
+            name = current
+        else:
+            current = name
+        text = _strip_xml(f"<body>{part}</body>")
+        if text:
+            out.append({"section": name, "text": text})
+    return out
+
+
+def fetch_full_text(pmcid: str, *, sections: bool = False):
     """Open-access full text for one PMC id, or None when Europe PMC has none.
 
-    No API key and no registration; `www.ebi.ac.uk` is the same host PDBe is already on.
+    With `sections=True` returns `[{section, text}]` instead of one string, so each passage
+    can record which part of the paper it came from. No API key and no registration;
+    `www.ebi.ac.uk` is the same host PDBe is already on.
     """
     try:
         raw = _get(f"{EUROPEPMC}/{pmcid}/fullTextXML")
@@ -114,6 +182,9 @@ def fetch_full_text(pmcid: str) -> str | None:
         metrics.call("EuropePMC", 0, ok=False)
         return None
     metrics.call("EuropePMC", 1)
+    if sections:
+        parts = split_sections(raw)
+        return parts or None
     text = _strip_xml(raw)
     return text or None
 
@@ -153,15 +224,17 @@ def search_europepmc(query: str, retmax: int = 5, exclude_pmids=(), *, want_full
         pmcid = hit.get("pmcid")
         if not pmid or pmid in excluded:
             continue                                 # leak filter, before any fetch
-        text, kind = (hit.get("abstractText") or ""), "abstract"
+        text, kind, sections = (hit.get("abstractText") or ""), "abstract", None
         if want_full_text and pmcid and hit.get("isOpenAccess") == "Y":
-            full = fetch_full_text(pmcid)
+            full = fetch_full_text(pmcid, sections=True)
             if full:
-                text, kind = full, "full_text"
+                sections, kind = full, "full_text"
+                text = " ".join(part["text"] for part in full)
         if not text:
             continue
         records.append({"pmid": pmid, "pmcid": pmcid, "source_kind": kind,
-                        "title": hit.get("title") or "", "text": text})
+                        "title": hit.get("title") or "", "text": text,
+                        "sections": sections})
         ids.append(pmid)
         if len(ids) >= retmax:
             break

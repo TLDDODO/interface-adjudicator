@@ -23,7 +23,8 @@ def test_a_held_out_paper_is_never_returned_and_its_full_text_never_fetched(monk
         {"resultList": {"result": [_hit("11111111"), _hit("33333333"), _hit("22222222"),
                                    _hit("44444444")]}}))
     monkeypatch.setattr(literature, "fetch_full_text",
-                        lambda pmcid: fetched.append(pmcid) or "residues 10-20 of the body")
+                        lambda pmcid, sections=False: fetched.append(pmcid) or [
+                            {"section": "results", "text": "residues 10-20 of the body"}])
     ids, records = literature.search_europepmc("q", retmax=4, exclude_pmids=held_out)
     assert set(ids).isdisjoint(held_out)
     assert ids == ["33333333", "44444444"]
@@ -43,7 +44,8 @@ def test_every_benchmark_pair_keeps_its_own_complex_papers_out_of_the_full_text(
     hits = [_hit(p) for p in sorted(banned)[:3]] + [_hit("99999999")]
     monkeypatch.setattr(literature, "_get",
                         lambda url: json.dumps({"resultList": {"result": hits}}))
-    monkeypatch.setattr(literature, "fetch_full_text", lambda pmcid: "residues 1-50")
+    monkeypatch.setattr(literature, "fetch_full_text", lambda pmcid, sections=False: [
+        {"section": "results", "text": "residues 1-50"}])
     ids, records = literature.search_europepmc("q", retmax=5, exclude_pmids=banned)
     assert set(ids).isdisjoint(banned)
     assert all(r["pmid"] not in banned for r in records)
@@ -57,7 +59,8 @@ def test_the_filter_is_applied_before_the_body_is_downloaded(monkeypatch):
         order.append("search"),
         json.dumps({"resultList": {"result": [_hit("11111111"), _hit("55555555")]}}))[1])
     monkeypatch.setattr(literature, "fetch_full_text",
-                        lambda pmcid: order.append("fetch") or "body")
+                        lambda pmcid, sections=False: order.append("fetch") or [
+                            {"section": "results", "text": "body"}])
     literature.search_europepmc("q", retmax=1, exclude_pmids={"11111111"})
     assert order == ["search", "fetch"], "only the kept paper's body should be fetched"
 
@@ -66,8 +69,8 @@ def test_the_filter_is_applied_before_the_body_is_downloaded(monkeypatch):
 def test_a_paper_without_open_access_full_text_falls_back_to_its_abstract(monkeypatch):
     monkeypatch.setattr(literature, "_get", lambda url: json.dumps(
         {"resultList": {"result": [_hit("1", pmcid=None, oa="N", abstract="only an abstract")]}}))
-    monkeypatch.setattr(literature, "fetch_full_text",
-                        lambda pmcid: pytest.fail("must not be called without open access"))
+    monkeypatch.setattr(literature, "fetch_full_text", lambda pmcid, sections=False:
+                        pytest.fail("must not be called without open access"))
     _ids, records = literature.search_europepmc("q", retmax=1)
     assert records[0]["source_kind"] == "abstract"
     assert records[0]["text"] == "only an abstract"
@@ -76,7 +79,7 @@ def test_a_paper_without_open_access_full_text_falls_back_to_its_abstract(monkey
 def test_a_full_text_that_cannot_be_retrieved_degrades_to_the_abstract(monkeypatch):
     monkeypatch.setattr(literature, "_get", lambda url: json.dumps(
         {"resultList": {"result": [_hit("1", abstract="the abstract")]}}))
-    monkeypatch.setattr(literature, "fetch_full_text", lambda pmcid: None)
+    monkeypatch.setattr(literature, "fetch_full_text", lambda pmcid, sections=False: None)
     _ids, records = literature.search_europepmc("q", retmax=1)
     assert records[0]["source_kind"] == "abstract" and records[0]["text"] == "the abstract"
 
@@ -177,3 +180,77 @@ def test_a_two_tower_model_embeds_passages_with_the_document_encoder(monkeypatch
     rag.embed(["a passage"], model="ncbi/MedCPT-Query-Encoder")
     rag.embed(["a query"], query=True, model="ncbi/MedCPT-Query-Encoder")
     assert seen == ["ncbi/MedCPT-Article-Encoder", "ncbi/MedCPT-Query-Encoder"]
+
+
+# --- A3/A4: sections ---------------------------------------------------------------------
+JATS = """<article><front><article-meta><abstract><p>An abstract naming residues 1-10.</p>
+</abstract></article-meta></front><body>
+<sec><title>1. Introduction</title><p>Background prose.</p></sec>
+<sec><title>2. Methods</title><p>Cells were grown.</p>
+  <sec><title>2.4 Thermodynamics</title><p>A nested methods subsection.</p></sec></sec>
+<sec><title>3. Results</title><p>Binding involves residues 15-29.</p>
+  <sec><title>3.2 Benchmarking</title><p>A nested results subsection.</p></sec></sec>
+<sec><title>4. Discussion</title><p>We discuss it.</p></sec>
+<fig><caption><p>Figure 1. Panels 1-4 of the structure.</p></caption></fig>
+<table-wrap><caption><p>Table 2, rows 10-20.</p></caption></table-wrap>
+</body><back><ref-list><ref>Cell 74, 205-214</ref></ref-list>
+<ack><p>Grant 100-200.</p></ack></back></article>"""
+
+
+def test_sections_are_classified_and_subsections_inherit_their_parent():
+    parts = literature.split_sections(JATS)
+    got = {p["section"] for p in parts}
+    assert got == {"abstract", "introduction", "methods", "results", "discussion"}
+    assert "other" not in got, "a nested subsection must inherit its parent section"
+    results = " ".join(p["text"] for p in parts if p["section"] == "results")
+    assert "residues 15-29" in results and "nested results subsection" in results
+    methods = " ".join(p["text"] for p in parts if p["section"] == "methods")
+    assert "nested methods subsection" in methods
+
+
+@pytest.mark.parametrize("junk", ["205-214", "Panels 1-4", "rows 10-20", "Grant 100-200"])
+def test_junk_number_ranges_never_reach_the_index(junk):
+    """References, figure and table captions and acknowledgements carry number ranges that
+    the residue pattern cannot tell from real ones."""
+    everything = " ".join(p["text"] for p in literature.split_sections(JATS))
+    assert junk not in everything
+
+
+def test_chunks_carry_the_section_they_came_from():
+    records = [{"pmid": "1", "title": "t", "source_kind": "full_text",
+                "sections": literature.split_sections(JATS)}]
+    chunks = rag.chunk_records(records, size=200, overlap=40)
+    assert chunks, "sections should produce chunks"
+    assert all("section" in c for c in chunks)
+    assert {c["section"] for c in chunks} <= set(literature.SECTIONS)
+    assert len({c["id"] for c in chunks}) == len(chunks), "chunk ids must stay unique"
+
+
+def test_the_section_filter_restricts_what_is_searched():
+    chunks = [{"id": "a", "text": "residues 15-29 bind", "section": "results"},
+              {"id": "b", "text": "residues 15-29 bind", "section": "introduction"}]
+    cfg = rag.RagConfig(sections=("results",), use_vector=False)
+    out = rag.retrieve(chunks, "which residues bind?", cfg)
+    assert "b" not in out["top_k_ids_after_rerank"]
+    assert any("section filter" in n for n in out["notes"])
+
+
+def test_section_weighting_promotes_a_boosted_section_without_excluding_others(monkeypatch):
+    import numpy as np
+    chunks = [{"id": "intro", "text": "x", "section": "introduction"},
+              {"id": "res", "text": "y", "section": "results"}]
+    store = rag.VectorStore.__new__(rag.VectorStore)
+    store.chunks, store.model, store.query_prefix = chunks, "m", False
+
+    class FakeIndex:
+        d = 2
+        def search(self, v, k):                                    # noqa: E301
+            return np.array([[0.9, 0.5]]), np.array([[0, 1]])      # intro scores higher
+
+    store.index = FakeIndex()
+    monkeypatch.setattr(rag, "embed", lambda *a, **k: np.zeros((1, 2), dtype="float32"))
+    plain = [c["id"] for c, _ in store.search("q", 2)]
+    assert plain == ["intro", "res"]
+    weighted = [c["id"] for c, _ in store.search("q", 2, section_weights={"results": 3.0})]
+    assert weighted == ["res", "intro"], "weighting should reorder"
+    assert set(weighted) == {"res", "intro"}, "weighting must not drop a section"
