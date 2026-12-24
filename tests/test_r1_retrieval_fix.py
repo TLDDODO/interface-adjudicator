@@ -88,14 +88,33 @@ def test_the_query_prefix_is_applied_to_queries_only_and_only_for_bge(monkeypatc
             return [[1.0, 0.0] for _ in texts]
 
     monkeypatch.setattr(rag, "_embedder", lambda model=None: FakeEmbedder())
-    rag.embed(["a passage"])
-    rag.embed(["a question"], query=True)
-    rag.embed(["a question"], query=True, query_prefix=False)
+    # Named explicitly rather than taken from the default: the default is now MiniLM, which is
+    # symmetric, and this test is about bge's asymmetry.
+    bge = "BAAI/bge-small-en-v1.5"
+    rag.embed(["a passage"], model=bge)
+    rag.embed(["a question"], query=True, model=bge)
+    rag.embed(["a question"], query=True, query_prefix=False, model=bge)
     rag.embed(["a question"], query=True, model="sentence-transformers/all-MiniLM-L6-v2")
     assert captured[0] == ["a passage"], "passages are embedded bare"
     assert captured[1] == [rag.QUERY_PREFIX + "a question"]
     assert captured[2] == ["a question"], "the prefix has its own switch"
     assert captured[3] == ["a question"], "only bge is trained with this instruction"
+
+
+def test_the_default_model_does_not_get_bges_instruction_prefix(monkeypatch):
+    """The default was switched to a symmetric model; the prefix must follow the model, not
+    stay switched on out of habit."""
+    captured = []
+
+    class FakeEmbedder:
+        def embed(self, texts):
+            captured.append(list(texts))
+            return [[1.0, 0.0] for _ in texts]
+
+    monkeypatch.setattr(rag, "_embedder", lambda model=None: FakeEmbedder())
+    rag.embed(["a question"], query=True)
+    assert captured[0] == ["a question"]
+    assert not rag.EMBED_MODEL.startswith("BAAI/bge")
 
 
 def test_embedders_are_cached_per_model_not_globally(monkeypatch):
@@ -111,8 +130,8 @@ def test_embedders_are_cached_per_model_not_globally(monkeypatch):
     monkeypatch.setattr(rag, "_MODELS", {})
     rag._embedder()
     rag._embedder()
-    rag._embedder("sentence-transformers/all-MiniLM-L6-v2")
-    assert built == [rag.EMBED_MODEL, "sentence-transformers/all-MiniLM-L6-v2"]
+    rag._embedder("BAAI/bge-small-en-v1.5")
+    assert built == [rag.EMBED_MODEL, "BAAI/bge-small-en-v1.5"]
 
 
 # --- the fixed relevance rule -----------------------------------------------------------------

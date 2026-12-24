@@ -73,8 +73,8 @@ don't want to use the web page or an MCP client directly.*
 | HTTP cache hit rate during that run | 90.9% (180/198) | `python scripts/run_benchmark.py --runs 3` |
 | Literature answers with an *intrinsic* hallucination (contradicts the passage they cite) | 0% of 6 — 3 of them named a residue span, so the span check applied to 3; the other 3 reported no numbers and could not be contradicted | `python scripts/run_rag_eval.py` |
 | Literature answers with an *extrinsic* hallucination (unsupported by any retrieved passage) | 17% of 6 — 3 of them named a residue span, so the span check applied to 3; the other 3 reported no numbers and could not be contradicted | `python scripts/run_rag_eval.py` |
-| Literature answers whose every citation was verified | 83% of 6 | `python scripts/run_rag_eval.py` |
-| Retrieval recall@5 — keyword arm vs dense arm | 0.04 vs 0.21 (on 4 of 6 questions that had a scorable passage) | `python scripts/run_rag_eval.py` |
+| Literature answers whose every citation was verified | 100% of 6 | `python scripts/run_rag_eval.py` |
+| Retrieval recall@5 — keyword arm vs dense arm | 0.04 vs 0.25 (on 4 of 6 questions that had a scorable passage) | `python scripts/run_rag_eval.py` |
 | Effect of cross-encoder reranking on recall@5 | 0.04 without it, 0.25 with it (+0.21) | `python scripts/run_rag_eval.py` |
 | Relevance labels the loose rule produced, and what survives the fixed rule | 21 → 15 over 6 cases (1 removed for having no residue context, 5 for being wider than the interface) | `python scripts/diagnose_retrieval.py` |
 | Dense recall@5 under the original measurement's corpus and labels, against the current ones | 0.00 → 0.21 (the full attribution table is in `results/retrieval_diagnosis.md`) | `python scripts/diagnose_retrieval.py` |

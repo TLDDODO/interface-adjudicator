@@ -45,7 +45,11 @@ from pathlib import Path
 from . import net
 
 EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
-EMBED_MODEL = "BAAI/bge-small-en-v1.5"
+# Chosen by measurement, not by reputation: higher dense recall@5 than bge-small on both the
+# abstract and the full-text corpus, and about 20x faster to embed the same passages. Three
+# biomedical encoders (MedCPT, PubMedBERT, SPECTER2) all scored lower. The table and the
+# reproduction command are in results/retrieval_v2.md. Override with RAG_EMBED_MODEL.
+EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
 
 # fastembed reaches the Hub through its Xet backend by default, which not every network
