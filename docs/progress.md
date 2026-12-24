@@ -595,3 +595,147 @@ reviewer 对 R1–R4 的 BLOCK（9 条）已全部修完，见 commit 2415f14。
 4. 摘要语料 vs 全文语料，用上表最好的两个模型并排报 recall@5，写进
    `results/retrieval_v2.md` 第 3 节（已占位）。
 5. 之后：四路最终 recall@5 → 定默认开关 → 写 `docs/rag_pipeline.md` → 重跑 benchmark。
+
+---
+
+## 本轮（A/B）：让检索真的工作 + 让别人能装上
+
+### [x] A1 — 嵌入模型按作者规定的用法用上，先体检再报数
+
+**体检（自检索）**：把语料原文逐字当 query，正确配置的模型必须把它所属 chunk 排第 1。
+脚本 `scripts/health_check_retrieval.py`，报告 `results/retrieval_health.json`。
+语料 `mdm2_p53`，77 段，每个模型 8 个探针 —— **五个模型全部 8/8 通过，向量全部已归一化**。
+
+逐项确认（打印在体检报告里）：
+
+| 模型 | query 侧 | doc 侧 | 前缀 | 池化 | 维度 |
+|---|---|---|---|---|---|
+| `sentence-transformers/all-MiniLM-L6-v2` | 同 | 同 | 无 | fastembed 默认 | 384 |
+| `BAAI/bge-small-en-v1.5` | 同 | 同 | **有**（已确认加上） | fastembed 默认 | 384 |
+| `ncbi/MedCPT-Query-Encoder` | Query-Encoder | **Article-Encoder** | 无 | cls | 768 |
+| `NeuML/pubmedbert-base-embeddings` | 同 | 同 | 无 | mean | 768 |
+| `allenai/specter2_base` | 同 | 同 | 无 | cls | 768 |
+
+**SPECTER2 之前确实接错了**（你说对了）。两个 bug：
+1. 只加载了 base，没加 proximity adapter —— 测的根本不是 SPECTER2。
+2. 加载后 **forward 里没生效**：`load_adapter(set_active=True)` 只是加载，库只打一句
+   "There are adapters available but none are activated"。要 `set_active_adapters()`。
+   现在加了 `assert model.active_adapters is not None`，不会再静默退化。
+
+证明 adapter 真起作用：同一句话加 adapter 与不加的向量 **cosine 0.95**（不是 1.0）。
+**修正后的数**：dense recall@5 **0.0417 不变**，端到端 **0.0833 → 0.2083**。旧行已替换，不并列。
+
+**PubMedBERT 不是原始 MLM**：`NeuML/pubmedbert-base-embeddings` 的 HF 元数据是
+`library_name: sentence-transformers`、`pipeline_tag: sentence-similarity`，带
+`1_Pooling/config.json`（`pooling_mode_mean_tokens: true`，与代码里用的 mean 一致）。
+所以这一行是"这个模型用对了之后的真实表现"，保留，**不删、也不当作"生物医学模型不行"的证据**。
+
+**嵌入缓存 key 之前也是错的**：只按模型名做 key，加/不加 adapter 是两个不同编码器却共用一个
+key，会把旧配置的向量喂给新配置。现在 key 覆盖 adapter、池化、doc 侧塔。
+
+同一批 query、同一语料 recall@5（摘要语料，15 个标注，4 个可评案例，天花板 0.9167）：
+
+| 模型 | vector | 占天花板 | final（重排后） |
+|---|---|---|---|
+| `all-MiniLM-L6-v2` **（默认）** | **0.2500** | 0.2727 | 0.2500 |
+| `BAAI/bge-small-en-v1.5` | 0.2083 | 0.2272 | 0.2500 |
+| `ncbi/MedCPT-Query-Encoder` | 0.1250 | 0.1364 | 0.2500 |
+| `NeuML/pubmedbert-base-embeddings` | 0.0417 | 0.0455 | 0.0833 |
+| `allenai/specter2_base`（带 adapter） | 0.0417 | 0.0455 | 0.2083 |
+
+按数据定默认：`all-MiniLM-L6-v2`（两个语料都最高，且快约 20 倍）。
+
+复现：`python scripts/health_check_retrieval.py` → `python scripts/compare_embedders.py --model <名字>`
+
+### [x] A2 — cross-encoder 重排：查了三种接线错误，都不存在
+
+打印了重排前后的候选与分数（`mdm2_p53`）：
+
+```
+BEFORE（融合 top-5）            AFTER（重排 top-5，含分数）
+ 1. 10781812#1                  1. 16159876#0   +8.0925  GOLD
+ 2. 10781812#2                  2. 32337406#3   +6.5558
+ 3. 10781812#0                  3. 10781812#0   +6.3039
+ 4. 16159876#0   GOLD           4. 10781812#1   +6.3002
+ 5. 32337406#3                  5. 10781812#2   +5.7133
+```
+
+说出界面残基的那段 **从第 4 升到第 1，且分数最高**。三项逐一确认并加测试钉住
+（`tests/test_a2_rerank.py`，7 个测试）：降序取 top-k（负 logit 也正确）、pair 是
+`(query, documents)`（断言在记录下来的调用上）、用的是 `TextCrossEncoder` 不是双编码器。
+
+**那 0.75 → 0.25 是什么？不是符号错，是语料。** `results/retrieval_diagnosis.md` 的归因表
+早就测出来：在那个语料上，**任何**标注规则下重排都压低召回 —— 而那个语料的"相关"段落是
+百分比（`45-50% of CRC`）和别的蛋白的残基，cross-encoder 读懂真问题后把它们排下去是**对的**，
+是被垃圾标注罚了分。在修正后的语料上重排值 **+0.21**（0.0417 → 0.2500）。
+
+### [x] A3+A4 — 章节标签、剔垃圾、按章节检索（代码与测试已落地，数字待重测）
+
+`agent/literature.py` 新增 `split_sections()`：JATS → abstract / introduction / methods /
+results / discussion，**子章节继承父章节** —— 不继承的话一篇论文 29 段里有 23 段落到
+"other"，按章节检索就没意义了。修好后同一篇论文的构成：
+results 42.1%、discussion 21.3%、methods 19.1%、introduction 13.8%、abstract 3.7%，无未分类。
+
+A3 剔除出索引：参考文献列表、图注、表注、致谢、作者单位 —— 这些正是页码范围、图版编号、
+基金号所在的地方，残基正则分不出它们和真残基范围。4 个参数化测试钉住每类都进不了索引。
+
+A4：`RagConfig` 新增 `sections`（限制索引）与 `section_weights`（给 dense 分数加权，
+每段仍可被检索到；先多取 4 倍候选，否则被加权的段落根本进不了 top-k）。两者**默认关**。
+
+**待办**：全文语料正在按章节重建（后台运行中，`--corpus fulltext --refresh-corpus`），
+重建完报三种配置的 recall@5：不过滤 / 只 Results+Methods / 加权，再决定全文默认开关。
+
+### [x] B1 — uvx 一条命令起服务（在干净环境里真跑了，不是断言）
+
+| 步骤 | 结果 |
+|---|---|
+| 构建 wheel | 156 KB |
+| 干净 venv 里 `pip install` | 8 秒 |
+| `GET /health` | 200，1 秒后 |
+| `GET /` | **200，22,456 字节，真页面**（`<title>蛋白质界面裁决器</title>`） |
+| `uvx --from <wheel> interface-adjudicator-web` | 首页 200，**一条命令 3 秒** |
+
+上一轮那个 wheel 漏打包首页、`/health` 返 200 而 `/` 返 500 的 bug **确实已修**：
+`api/index.html` 在 wheel 里，`/` 真的把它发出来了。测试断言的是首页能渲染，不只是进程能起。
+
+复现：`python -m build --wheel && python scripts/measure_cold_start.py`
+
+### [x] B2 — server.json 符合官方 schema
+
+用 `jsonschema` 对着官方 2025-12-11 schema **真校验过**（不是看一眼）：**通过**。
+name = `io.github.TLDDODO/interface-adjudicator`；`packages[]` 声明 stdio，
+`remotes[]` 声明 streamable-http。MCP stdio server 也直接驱动过，能正确回 `initialize`。
+
+### [x] B3 — start_demo.sh 与 .bat 一致
+
+语法通过；两边覆盖相同步骤（两个端口、docker compose）；Docker 不可用时**非零退出**而不是
+假装成功 —— 这个容器里正好没有 Docker 守护进程，所以被实际跑到的是这条优雅失败路径。
+**Docker 本身在本环境不可用**，所以容器路径是靠脚本逻辑 + 上面的 uvx 路径验证的，
+不是靠真的 compose 起一遍。
+
+### [x] B4 — README 第一屏
+
+一句话定位 + 一条安装命令（新增，带上面实测的秒数）+ 结果表（本来就是脚本生成、每行附复现命令）。
+"hand-written ReAct loop, no agent framework" 本来就在第一屏。
+
+### [x] B5 — 发布准备（查出一个会白白浪费一次不可撤销上传的硬坑）
+
+新增 `scripts/verify_release.py`，**26 项检查全过**，并且**刻意停在凭据边界**
+（有个测试解析它的 AST，证明它从不调用 upload / login / publish）。
+
+查出的硬坑：**MCP Registry 验证 PyPI 包所有权的方式，是在包 README（会变成 PyPI 上的包描述）
+里找 `mcp-name: <server name>` 这个字符串**。我们之前没有 —— 而这个拒绝发生在 PyPI 上传
+**之后**，上传不可撤销。现在它作为 HTML 注释写在 `README.md` 标语下面，脚本和测试都查。
+Registry 还限制 description ≤ 100 字符（我们 81），也一并查。
+
+这两条和 publisher CLI 的命令都是**从 registry 自己的文档里抄的**：我先试的文档 URL 404，
+所以没凭记忆写，而是克隆了 `modelcontextprotocol/registry`，直接读
+`docs/modelcontextprotocol-io/package-types.mdx` 与 `quickstart.mdx`。文档里记了出处和日期。
+
+**最后两条需要你凭据的命令写在 `docs/zero_install.md`，没有替你执行**，并写清了顺序为什么重要
+（先 PyPI，因为 registry 要读上传后描述里的 `mcp-name`）和怎么验证成功（首页必须能开，
+`/health` 返 200 不算数）。
+
+复现：`python scripts/verify_release.py`
+
+**测试**：617 passed, 5 skipped（离线、无 API key）。
