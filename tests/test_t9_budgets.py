@@ -301,3 +301,62 @@ def test_show_observed_also_prints_the_per_run_maxima(budget_file, log):
     prompt_row = [l for l in out.stdout.splitlines() if l.startswith("prompt_tokens")][0]
     assert "1000" in prompt_row and "5000" in prompt_row     # observed, then its budget
     assert "exact" in out.stdout, "the per-run figures must be marked exact, not approximate"
+
+
+# --- breaches from before the enforcement date -----------------------------------------------
+def _run_with_a_breach(stamp: str) -> dict:
+    return {"kind": "agent", "case": "x", "timestamp": stamp,
+            "tool_calls": [{"tool": "validate_residues", "approx_output_tokens": 99999}]}
+
+
+def test_a_breach_after_the_enforcement_date_still_fails():
+    data = {"enforced_from": "2026-12-24T16:30:00Z",
+            "tools": {"validate_residues": {"max_approx_out_tokens": 4000}}}
+    report = B.check([_run_with_a_breach("2026-12-25T00:00:00Z")], data)
+    assert report["status"] == "over_budget"
+    assert len(report["violations"]) == 1 and not report["fixed_breaches"]
+
+
+def test_a_breach_before_it_is_reported_rather_than_dropped():
+    data = {"enforced_from": "2026-12-24T16:30:00Z",
+            "tools": {"validate_residues": {"max_approx_out_tokens": 4000}}}
+    report = B.check([_run_with_a_breach("2026-12-24T16:14:24Z")], data)
+    assert report["status"] == "ok", "an old breach must not fail every later check"
+    assert not report["violations"]
+    assert len(report["fixed_breaches"]) == 1, "it must still be reported, not dropped"
+    assert report["fixed_breaches"][0]["observed"] == 99999
+
+
+def test_without_an_enforcement_date_every_breach_counts():
+    data = {"tools": {"validate_residues": {"max_approx_out_tokens": 4000}}}
+    report = B.check([_run_with_a_breach("2020-01-01T00:00:00Z")], data)
+    assert report["status"] == "over_budget" and not report["fixed_breaches"]
+
+
+def test_the_waived_breach_is_printed_even_on_a_pass(tmp_path, capsys):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import check_budgets
+    runs = tmp_path / "runs.jsonl"
+    runs.write_text(json.dumps(_run_with_a_breach("2026-12-24T16:14:24Z")) + "\n",
+                    encoding="utf-8")
+    cfg = tmp_path / "budgets.yaml"
+    cfg.write_text('enforced_from: "2026-12-24T16:30:00Z"\n'
+                   "tools:\n  validate_residues: {max_approx_out_tokens: 4000}\n",
+                   encoding="utf-8")
+    code = check_budgets.main(["--budgets", str(cfg), "--runs", str(runs),
+                               "--out", str(tmp_path / "budgets.json")])
+    out = capsys.readouterr().out
+    assert code == 0 and "within budget" in out
+    assert "already fixed" in out and "99999" in out
+
+
+def test_the_committed_config_documents_every_waiver():
+    """A date with no stated reason is a silent waiver."""
+    text = (ROOT / "config" / "budgets.yaml").read_text(encoding="utf-8")
+    data = B.load()
+    if data.get("enforced_from"):
+        assert str(data["enforced_from"]) in text
+        report = B.check(B.read_runs(), data)
+        for v in report["fixed_breaches"]:
+            stamp = v["where"].split()[-1]
+            assert stamp in text, f"waived breach at {stamp} is not explained in budgets.yaml"

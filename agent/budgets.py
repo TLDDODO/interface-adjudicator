@@ -134,14 +134,29 @@ def check(runs: list[dict], budgets: dict, *, strict: bool = False) -> dict:
             violations.append(Violation("tool", name, "has no budget entry", 1, 0,
                                         "--strict"))
 
+    # A breach stays in the run log for good, so without this every later check would fail on
+    # it and the check would stop meaning anything. `enforced_from` in config/budgets.yaml
+    # names the point from which the current code is held responsible; anything earlier is
+    # still reported, under `fixed_breaches`, with the timestamp that puts it before the
+    # line. Nothing is dropped, and raising `enforced_from` to silence a current breach would
+    # show up as a moved date in the diff.
+    since = str(budgets.get("enforced_from") or "")
+    fixed = [v for v in violations if since and v.where and v.where.split()[-1] < since]
+    violations = [v for v in violations if v not in fixed]
+
     return {
         "status": "ok" if not violations else "over_budget",
         "runs_checked": len(runs),
         "tool_calls_checked": checked_calls,
         "violations": [v.__dict__ for v in violations],
+        "enforced_from": since or None,
+        "fixed_breaches": [v.__dict__ for v in fixed],
         "tools_without_a_budget": sorted(unbudgeted),
         # Said plainly so a green check is not read as more than it is.
-        "note": ("A pass means no recorded call exceeded its budget. Runs that were never "
-                 "logged are not checked, and calls logged before per-call timing existed "
-                 "carry no seconds or size and are skipped rather than guessed at."),
+        "note": ("A pass means no recorded call since `enforced_from` exceeded its budget. "
+                 "Runs that were never logged are not checked, and calls logged before "
+                 "per-call timing existed carry no seconds or size and are skipped rather "
+                 "than guessed at. `fixed_breaches` lists breaches from before that date: "
+                 "they happened, they are kept in the log and reported here, and the change "
+                 "that stopped them recurring is named in config/budgets.yaml."),
     }

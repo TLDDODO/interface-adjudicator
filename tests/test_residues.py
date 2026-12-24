@@ -82,3 +82,51 @@ def test_md_labels_match_real_uniprot_sequence():
     out = tools.validate_residues("O15205", labels)
     assert "error" not in out, out
     assert out["n_mismatches"] == 0, [v for v in out["validated"] if not v["valid"]]
+
+
+# --- the per-residue list cannot grow without bound ------------------------------------------
+def _long_sequence(monkeypatch, n=400):
+    from agent import tools, net
+    seq = "M" + "A" * (n - 1)
+    monkeypatch.setattr(net, "fetch", lambda url, source=None: (">x\n" + seq).encode())
+    return tools, seq
+
+
+def test_a_long_residue_list_is_capped_but_counts_stay_exact(monkeypatch):
+    tools, _ = _long_sequence(monkeypatch)
+    residues = [f"A{i}" for i in range(2, 302)]        # 300 valid residues
+    out = tools.validate_residues("P00000", residues)
+    assert out["n_checked"] == 300
+    assert out["n_mismatches"] == 0
+    assert len(out["validated"]) == tools.VALIDATED_CAP
+    assert out["n_valid_omitted"] == 300 - tools.VALIDATED_CAP
+    assert "are not listed individually" in out["note"]
+
+
+def test_the_cap_never_drops_a_residue_that_failed_its_check(monkeypatch):
+    tools, _ = _long_sequence(monkeypatch)
+    # 300 valid plus 10 that do not match the sequence, the mismatches last in the input.
+    residues = [f"A{i}" for i in range(2, 302)] + [f"W{i}" for i in range(2, 12)]
+    out = tools.validate_residues("P00000", residues)
+    assert out["n_mismatches"] == 10
+    reported_bad = [v for v in out["validated"] if not v["valid"]]
+    assert len(reported_bad) == 10, "a mismatch was dropped by the cap"
+    assert {v["residue"] for v in reported_bad} == {f"W{i}" for i in range(2, 12)}
+
+
+def test_a_short_list_is_returned_whole_and_unchanged(monkeypatch):
+    tools, _ = _long_sequence(monkeypatch)
+    out = tools.validate_residues("P00000", ["A5", "A6"])
+    assert len(out["validated"]) == 2
+    assert "n_valid_omitted" not in out and "note" not in out
+
+
+def test_the_capped_output_stays_within_its_budget(monkeypatch):
+    """The cap exists because of a budget breach, so the budget is what it is tested against."""
+    import json
+    from agent import budgets
+    tools, _ = _long_sequence(monkeypatch)
+    out = tools.validate_residues("P00000", [f"A{i}" for i in range(2, 402)])
+    approx = len(json.dumps(out)) // 4
+    limit = budgets.load()["tools"]["validate_residues"]["max_approx_out_tokens"]
+    assert approx < limit, f"{approx} approx tokens still exceeds the budget of {limit}"

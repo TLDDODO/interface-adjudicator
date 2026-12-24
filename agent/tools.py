@@ -306,6 +306,9 @@ def map_residues(residues: list, uniprot: str, domain_lo: int = NTERM_UBL_RANGE[
     return {"mappings": [asdict(m) for m in ms]}
 
 
+VALIDATED_CAP = 80        # per-residue records returned; mismatches are never dropped
+
+
 def validate_residues(uniprot: str, residues: list) -> dict:
     """Ground-truth check: fetch the real UniProt sequence and verify each
     predicted residue label (e.g. 'L9') matches the actual amino acid at that
@@ -337,8 +340,25 @@ def validate_residues(uniprot: str, residues: list) -> dict:
                     "valid": actual == aa})
     n_bad = sum(1 for v in out if not v.get("valid"))
     metrics.call("UniProt", len(residues))
-    return {"uniprot": uniprot, "sequence_length": len(seq),
-            "n_mismatches": n_bad, "validated": out}
+    res = {"uniprot": uniprot, "sequence_length": len(seq),
+           "n_mismatches": n_bad, "n_checked": len(out), "validated": out}
+    if len(out) > VALIDATED_CAP:
+        # One run asked this tool to check a whole domain and the per-residue list came back
+        # at 12k tokens, three times the next largest of 255 recorded calls and over the
+        # budget in config/budgets.yaml. The list is capped rather than the budget raised.
+        # Every mismatch is kept whatever the cap: a truncation must never be able to hide a
+        # residue that failed its check. Only residues that passed are dropped, and the count
+        # of dropped ones is reported, so nothing is silently missing.
+        bad = [v for v in out if not v.get("valid")]
+        good = [v for v in out if v.get("valid")]
+        keep = good[:max(0, VALIDATED_CAP - len(bad))]
+        res["validated"] = bad + keep
+        res["n_valid_omitted"] = len(good) - len(keep)
+        res["note"] = (f"{len(out)} residues checked; every one of the {len(bad)} that failed "
+                       f"is listed, plus {len(keep)} of the {len(good)} that passed. "
+                       f"{res['n_valid_omitted']} passing residues are not listed "
+                       f"individually. n_mismatches counts all {len(out)}.")
+    return res
 
 
 DISPATCH = {

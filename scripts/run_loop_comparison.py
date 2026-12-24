@@ -99,8 +99,15 @@ def render(data: dict) -> str:
     L += ["", "`submitted` means the agent called `submit_adjudication` itself. A `budget:` "
           "reason means a per-run limit in `config/budgets.yaml` was reached and the agent "
           "was asked to submit what it had with the rest marked pending. `step cap` means it "
-          "never submitted.", "",
-          "## Per case", "",
+          "never submitted.", ""]
+    if (s["agent"]["stop_reasons"].get("submitted") == s["agent"]["runs"]
+            and not any(r.startswith("budget") for r in s["agent"]["stop_reasons"])):
+        L += ["This is worth stating rather than passing over: **every adaptive run stopped by "
+              "submitting on its own, so the budget ceiling never fired**. On these cases the "
+              "agent was already stopping of its own accord well before any limit, which is "
+              "one reason the two arms look alike - the stop condition had nothing to do. The "
+              "budget path is exercised by a test, not by this measurement.", ""]
+    L += ["## Per case", "",
           "| case | adaptive | scripted | adaptive rounds | scripted rounds |",
           "|---|---|---|---|---|"]
     for c in data["cases"]:

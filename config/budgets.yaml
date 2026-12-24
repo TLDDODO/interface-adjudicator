@@ -1,6 +1,19 @@
 # Per-tool and per-run budgets, enforced by `python scripts/check_budgets.py` and by CI
 # (.github/workflows/tests.yml). Over budget fails the build.
 #
+# enforced_from: runs before this timestamp are not failed on, because a breach stays in
+# results/runs.jsonl for good and would otherwise fail every check from then on. They are
+# still reported, as `fixed_breaches` in results/budgets.json, and the check prints them.
+# What is waived here, and why:
+#   2026-12-24T16:14:24Z  validate_residues returned 12161 approx tokens on rash_raf1, over
+#   the 4000 below. Cause: the tool returned one record per residue with no limit, and that
+#   run asked it to check a whole domain. Fixed in agent/tools.py by VALIDATED_CAP, which
+#   caps the per-residue list while keeping every mismatch and reporting how many passing
+#   residues are not listed - the budget was not raised. Tests:
+#   tests/test_residues.py::test_a_long_residue_list_is_capped_but_counts_stay_exact and
+#   ::test_the_cap_never_drops_a_residue_that_failed_its_check.
+enforced_from: "2026-12-24T16:30:00Z"
+#
 # Why these numbers: they are headroom above what the committed runs in results/runs.jsonl
 # actually measured, not targets invented in advance. `python scripts/check_budgets.py
 # --show-observed` prints the observed maximum next to each budget, so the margin is visible

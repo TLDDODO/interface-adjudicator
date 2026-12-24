@@ -25,6 +25,16 @@ That is a deliberate choice, not an omission: the loop is ~200 lines in
 and testable, and nothing decides anything on your behalf behind an abstraction. The tools
 and their JSON schema are in [`agent/tools.py`](agent/tools.py).
 
+The loop decides its own next move. After every tool returns, the current evidence state —
+what has been collected, each item labelled live / cited / pending, and which protein still
+has nothing supporting it — goes back to the model, which chooses the next tool, the debate,
+or to stop; the run log records that choice and the reason for it. It stops when the agent
+submits, or at the per-run ceiling in [`config/budgets.yaml`](config/budgets.yaml), not after
+a fixed number of rounds. `AGENT_ADAPTIVE=0` switches back to the scripted flow.
+**On the benchmark this did not improve the score** — the measurement is in
+[`results/adaptive_loop.md`](results/adaptive_loop.md) and in the table below, reported as it
+came out.
+
 The four mechanisms worth reading first, each with its file:
 
 | mechanism | where | what it does |
@@ -51,14 +61,16 @@ don't want to use the web page or an MCP client directly.*
 <!-- GENERATED:KEYRESULTS:START -->
 | Metric | Value | Reproduce |
 |---|---|---|
-| Benchmark accuracy — agent (with tools) | 0.83 | `python scripts/run_benchmark.py --runs 3` |
+| Benchmark accuracy — agent (with tools) | 0.73 | `python scripts/run_benchmark.py --runs 3` |
 | Benchmark accuracy — no-tool baseline | 0.67 | `python scripts/run_benchmark.py --runs 3` |
 | Verdict stability across runs — agent | 0.80 | `python scripts/run_benchmark.py --runs 3` |
+| Self-directed loop vs the scripted loop — score | 0.70 vs 0.77, 0.067 LOWER than the scripted loop | `python scripts/run_loop_comparison.py --runs 3` |
+| Self-directed loop vs the scripted loop — rounds and cost per run | 6.3 vs 6.2 model calls, $0.0054 vs $0.0055 | `python scripts/run_loop_comparison.py --runs 3` |
 | Injected data errors caught | 6 / 7 (86%) | `python scripts/run_error_injection.py` |
 | Network failures degraded cleanly (no crash, no invented value) | 6 / 6 (100%) | `python scripts/run_error_injection.py` |
-| Time per query (median, agent) | 16.1 s | `python scripts/run_benchmark.py --runs 3` |
-| Cost per query (mean, agent) | $0.0048 | `python scripts/run_benchmark.py --runs 3` |
-| HTTP cache hit rate during that run | 94.7% (198/209) | `python scripts/run_benchmark.py --runs 3` |
+| Time per query (median, agent) | 17.0 s | `python scripts/run_benchmark.py --runs 3` |
+| Cost per query (mean, agent) | $0.0055 | `python scripts/run_benchmark.py --runs 3` |
+| HTTP cache hit rate during that run | 90.9% (180/198) | `python scripts/run_benchmark.py --runs 3` |
 | Literature answers with an *intrinsic* hallucination (contradicts the passage they cite) | 0% of 6 — 3 of them named a residue span, so the span check applied to 3; the other 3 reported no numbers and could not be contradicted | `python scripts/run_rag_eval.py` |
 | Literature answers with an *extrinsic* hallucination (unsupported by any retrieved passage) | 17% of 6 — 3 of them named a residue span, so the span check applied to 3; the other 3 reported no numbers and could not be contradicted | `python scripts/run_rag_eval.py` |
 | Literature answers whose every citation was verified | 83% of 6 | `python scripts/run_rag_eval.py` |
@@ -68,13 +80,13 @@ don't want to use the web page or an MCP client directly.*
 | Dense recall@5 under the original measurement's corpus and labels, against the current ones | 0.00 → 0.21 (the full attribution table is in `results/retrieval_diagnosis.md`) | `python scripts/diagnose_retrieval.py` |
 | Best measured retrieval configuration | 0.25 — vector + keyword + rerank (current default); vector only + rerank | `python scripts/diagnose_retrieval.py` |
 | Self-consistency sampling, N=5 consensus vs a single sample (tried, no gain — code removed) | 0.900 vs 0.900, at 5.7x the cost ($0.0335 → $0.1927) | see `results/consistency.md`; the runner was deleted with the feature |
-| Per-tool and per-run budgets (enforced in CI) | all within budget: 657 recorded tool call(s) across 244 run(s) | `python scripts/check_budgets.py` |
+| Per-tool and per-run budgets (enforced in CI) | all within budget: 1327 recorded tool call(s) across 304 run(s) | `python scripts/check_budgets.py` |
 | Cold start: steps from nothing to a demo answering on `/` | 3 steps, 3.1 s for the last one (local wheel (package not published); uv install and wheel build not timed) | `python scripts/measure_cold_start.py` |
 | Benchmark wall clock, sequential vs concurrent | 105.3 s -> 45.8 s (2.3x) | `python scripts/measure_concurrency.py` |
 
-5 protein pairs, 3 run(s) each, model `deepseek-chat`, generated 2026-12-24T14:20:26Z. Full numbers, scoring rule and the training-data caveat for the baseline: [`results/benchmark.md`](results/benchmark.md), [`docs/benchmark_design.md`](docs/benchmark_design.md).
+5 protein pairs, 3 run(s) each, model `deepseek-chat`, generated 2026-12-24T16:12:27Z. Full numbers, scoring rule and the training-data caveat for the baseline: [`results/benchmark.md`](results/benchmark.md), [`docs/benchmark_design.md`](docs/benchmark_design.md).
 
-**The agent scores +0.167 above the no-tool baseline** (0.833 vs 0.667). Read neither number as interface accuracy on its own: a prediction counts as a hit when it is no longer than 2x the true interface *span*, so for a spread-out interface that limit can exceed the whole protein and a near-whole-chain guess passes. Which hits came from wide guesses, and how this run compares with the previous one, are in [`results/baseline_snapshot.md`](results/baseline_snapshot.md); the per-verdict breakdown is in [`results/failure_analysis.md`](results/failure_analysis.md).
+**The agent scores +0.067 above the no-tool baseline** (0.733 vs 0.667). Read neither number as interface accuracy on its own: a prediction counts as a hit when it is no longer than 2x the true interface *span*, so for a spread-out interface that limit can exceed the whole protein and a near-whole-chain guess passes. Which hits came from wide guesses, and how this run compares with the previous one, are in [`results/baseline_snapshot.md`](results/baseline_snapshot.md); the per-verdict breakdown is in [`results/failure_analysis.md`](results/failure_analysis.md).
 <!-- GENERATED:KEYRESULTS:END -->
 
 ## Quick start
@@ -186,6 +198,7 @@ non-programmers to use it.
 | **Self-consistency sampling — tried, no gain, removed** | sampling each case 5 times and scoring the majority consensus interval did **not** beat a single sample, at several times the cost — the figures are in the key-results table above and in [`results/consistency.md`](results/consistency.md). The consensus module, its runner and its 16 tests were deleted — commit `37293ce` still holds them if you want to read or re-run them. |
 | **Per-tool and per-run budgets** (`config/budgets.yaml`, `agent/budgets.py`, `scripts/check_budgets.py`) | every tool call records its wall clock and its result size in `results/runs.jsonl`; CI fails when one goes over its budget. Budgets are calibrated by arithmetic on the log (`check_budgets.py --suggest`), not written from intuition — the first draft was, and the checker rejected four of its numbers against real traffic before they were raised to fit the evidence. Latency is exact; the token figure is a character count converted by a stated rule, and is labelled an approximation everywhere it appears |
 | **Zero-install start and discoverability** (`pyproject.toml`, `server.json`, `scripts/start_demo.sh`, `docs/zero_install.md`) | **Not published to PyPI or the MCP registry** (both are public, one-way actions needing the owner's credentials — `docs/zero_install.md` gives the two remaining commands). Built and tested up to the upload: once published, `uvx interface-adjudicator` will start the MCP server and `uvx interface-adjudicator-web` the web client with no clone and no virtualenv; today the same works from a locally built wheel. `server.json` describes the server in the MCP registry's schema with both stdio and streamable-HTTP transports; and the demo scripts finally have POSIX counterparts, so Linux and macOS can run the demo |
+| **The loop decides its own next action** (`agent/run_agent.py`, [`results/adaptive_loop.md`](results/adaptive_loop.md)) | v1 planned once and followed a scripted tool order, with the debate fired by a rule. Now the evidence state is fed back after every tool return, the agent picks the next action from it, the stop is its own (or the budget ceiling), repeated identical calls are refused, and every decision and its reason are in the run log. **Measured against the scripted loop on the same cases and the same scoring, it scored lower, not higher**, at the same rounds and the same cost — the figures are in the results table above, under "Self-directed loop vs the scripted loop", with the command that reproduces them. The comparison is kept, both loops are kept, and on this benchmark the scripted one is still the better-scoring of the two |
 | **Retrieval fixed after it was measured properly** (`scripts/diagnose_retrieval.py`, [`results/retrieval_diagnosis.md`](results/retrieval_diagnosis.md)) | the first measurement reported dense recall@5 of 0.00 and concluded the dense arm contributed nothing. The diagnosis holds each factor fixed in turn and attributes that figure to **the corpus**: `search_pubmed` sent no sort order, so PubMed returned the newest papers naming both proteins and the structural papers that state interface residues never arrived — on that corpus dense recall stays 0.00 under every labelling rule. Two further defects were real but are not what produced the number: the relevance labels counted any number range as a residue range, and the query was embedded without the model's instruction prefix. With the corpus fixed the dense arm leads, and reranking helps where it used to hurt. An earlier draft of the report blamed the labels; the attribution table did not support it and the claim was withdrawn. The earlier numbers are superseded, not reinterpreted |
 | **Retrieval pipeline for the literature** (`agent/rag.py`, `docs/rag_pipeline.md`) | the old path handed the model a block of abstract text and took its prose on trust. Now: parse → chunk → embed into a local FAISS index → hybrid (dense + keyword) retrieval → cross-encoder rerank → answer citing only retrieved passages, with every citation checked afterwards. Each stage has its own switch and its own number in [`results/rag_metrics.md`](results/rag_metrics.md). **Scope: this is the path `agent/literature.py` takes, used by the report/dossier and the evaluation. The ReAct loop's own `search_literature` tool still hands the model raw abstracts, so the agent's literature evidence is not yet RAG-grounded** |
 | **Network-layer error injection** (`agent/error_injection.py`) | the data-injection suite tested bad *values*; this tests bad *connections* — timeout, reset, 429, half-written body |
@@ -215,20 +228,20 @@ Two changes sit between the first run and the last and both are reported rather 
 ### Results
 
 <!-- GENERATED:BENCHMARK:START -->
-Model `deepseek-chat`, 3 run(s) per case and arm, generated 2026-12-24T14:20:26Z. Score = mean of the two proteins' region hits (recall ≥ 50%, predicted length ≤ 2× the true span).
+Model `deepseek-chat`, 3 run(s) per case and arm, generated 2026-12-24T16:12:27Z. Score = mean of the two proteins' region hits (recall ≥ 50%, predicted length ≤ 2× the true span).
 
 | pair | truth PDB | agent | no-tool baseline |
 |---|---|---|---|
 | B2CL1-BAK | 1BXL | 0.67 | 0.50 |
-| CDK2-CCNA2 | 1FIN | 1.00 | 1.00 |
+| CDK2-CCNA2 | 1FIN | 0.83 | 1.00 |
 | MDM2-P53 | 1YCR | 1.00 | 1.00 |
-| PCNA-CDN1A | 1AXC | 0.83 | 0.83 |
-| RASH-RAF1 | 4G0N | 0.67 | 0.00 |
-| **overall** | | **0.83** | **0.67** |
+| PCNA-CDN1A | 1AXC | 1.00 | 0.83 |
+| RASH-RAF1 | 4G0N | 0.17 | 0.00 |
+| **overall** | | **0.73** | **0.67** |
 
 Error injection (FAT10–MAD2): 6 of 7 injected errors caught (86%); passed through 1; inconclusive 0.
 
-**The agent scores +0.167 above the no-tool baseline** (0.833 vs 0.667). Read neither number as interface accuracy on its own: a prediction counts as a hit when it is no longer than 2x the true interface *span*, so for a spread-out interface that limit can exceed the whole protein and a near-whole-chain guess passes. Which hits came from wide guesses, and how this run compares with the previous one, are in [`results/baseline_snapshot.md`](results/baseline_snapshot.md); the per-verdict breakdown is in [`results/failure_analysis.md`](results/failure_analysis.md).
+**The agent scores +0.067 above the no-tool baseline** (0.733 vs 0.667). Read neither number as interface accuracy on its own: a prediction counts as a hit when it is no longer than 2x the true interface *span*, so for a spread-out interface that limit can exceed the whole protein and a near-whole-chain guess passes. Which hits came from wide guesses, and how this run compares with the previous one, are in [`results/baseline_snapshot.md`](results/baseline_snapshot.md); the per-verdict breakdown is in [`results/failure_analysis.md`](results/failure_analysis.md).
 
 Full table (stability, latency, cost): [`results/benchmark.md`](results/benchmark.md).
 <!-- GENERATED:BENCHMARK:END -->

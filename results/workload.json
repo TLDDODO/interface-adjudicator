@@ -1,9 +1,9 @@
 {
   "status": "ok",
   "source": "results/runs.jsonl",
-  "log_lines": 244,
+  "log_lines": 304,
   "log_composition": {
-    "benchmark_case_lines": 219,
+    "benchmark_case_lines": 279,
     "non_benchmark_lines": 25,
     "non_benchmark_by_kind": {
       "agent": 9,
@@ -12,36 +12,36 @@
     },
     "benchmark_agent_lines_by_date": {
       "2026-09-26": 15,
-      "2026-12-24": 99
+      "2026-12-24": 144
     }
   },
   "excluded_lines_without_activity": 30,
   "groups": {
     "benchmark_agent": {
-      "queries": 114,
-      "mean_tool_calls": 13.710526315789,
-      "mean_databases": 2.736842105263,
+      "queries": 159,
+      "mean_tool_calls": 14.044025157233,
+      "mean_databases": 2.811320754717,
       "databases_used": [
         "PDBe",
         "PubMed",
         "UniProt"
       ],
-      "mean_data_api_calls": 12.798245614035,
-      "mean_failed_data_api_calls": 0.017543859649,
-      "mean_llm_calls": 5.938596491228,
-      "mean_records_processed": 987.228070175439,
-      "median_wall_clock_s": 17.5935,
-      "mean_cost_usd": 0.00418231014,
-      "mean_prompt_tokens": 57780.37719298246,
-      "mean_completion_tokens": 2459.035087719298,
+      "mean_data_api_calls": 13.106918238994,
+      "mean_failed_data_api_calls": 0.012578616352,
+      "mean_llm_calls": 6.056603773585,
+      "mean_records_processed": 1067.905660377359,
+      "median_wall_clock_s": 17.285,
+      "mean_cost_usd": 0.004552857585,
+      "mean_prompt_tokens": 64503.50943396227,
+      "mean_completion_tokens": 2608.899371069183,
       "mean_calls_by_database": {
-        "PDBe": 4.964912280702,
-        "PubMed": 1.912280701754,
-        "UniProt": 5.921052631579
+        "PDBe": 5.100628930818,
+        "PubMed": 1.779874213836,
+        "UniProt": 6.22641509434
       }
     },
     "benchmark_baseline": {
-      "queries": 75,
+      "queries": 90,
       "mean_tool_calls": 0.0,
       "mean_databases": 0.0,
       "databases_used": [],
@@ -49,7 +49,7 @@
       "mean_failed_data_api_calls": 0.0,
       "mean_llm_calls": 1.0,
       "mean_records_processed": 0.0,
-      "median_wall_clock_s": 0.697,
+      "median_wall_clock_s": 0.701,
       "mean_cost_usd": 5.8632e-05,
       "mean_prompt_tokens": 122.4,
       "mean_completion_tokens": 58.0,

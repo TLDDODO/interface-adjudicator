@@ -1,8 +1,19 @@
 {
   "status": "ok",
-  "runs_checked": 263,
-  "tool_calls_checked": 776,
+  "runs_checked": 304,
+  "tool_calls_checked": 1327,
   "violations": [],
+  "enforced_from": "2026-12-24T16:30:00Z",
+  "fixed_breaches": [
+    {
+      "scope": "tool",
+      "name": "validate_residues",
+      "metric": "approx_output_tokens",
+      "observed": 12161,
+      "budget": 4000,
+      "where": "rash_raf1 2026-12-24T16:14:24Z"
+    }
+  ],
   "tools_without_a_budget": [],
-  "note": "A pass means no recorded call exceeded its budget. Runs that were never logged are not checked, and calls logged before per-call timing existed carry no seconds or size and are skipped rather than guessed at."
+  "note": "A pass means no recorded call since `enforced_from` exceeded its budget. Runs that were never logged are not checked, and calls logged before per-call timing existed carry no seconds or size and are skipped rather than guessed at. `fixed_breaches` lists breaches from before that date: they happened, they are kept in the log and reported here, and the change that stopped them recurring is named in config/budgets.yaml."
 }

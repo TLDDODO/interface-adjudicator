@@ -184,12 +184,30 @@ def key_results_block(data: dict) -> str:
     # match the "N pairs, M runs each" caption under the table.
     ni = data.get("network_injection") or {}
     conc = _side_file("concurrency.json")
+    loop = _side_file("adaptive_loop.json")
     BENCH = "`python scripts/run_benchmark.py --runs 3`"
+    LOOP = "`python scripts/run_loop_comparison.py --runs 3`"
     INJECT = "`python scripts/run_error_injection.py`"
     L = ["| Metric | Value | Reproduce |", "|---|---|---|",
          f"| Benchmark accuracy — agent (with tools) | {_f(o['agent']['mean_score'])} | {BENCH} |",
          f"| Benchmark accuracy — no-tool baseline | {_f(o['baseline']['mean_score'])} | {BENCH} |",
          f"| Verdict stability across runs — agent | {_f(o['agent']['stability'])} | {BENCH} |"]
+    if loop and not loop.get("dry_run"):
+        ls = loop["summary"]
+        a, b = ls["agent"], ls["agent_scripted"]
+        if a.get("mean_score") is not None and b.get("mean_score") is not None:
+            delta = a["mean_score"] - b["mean_score"]
+            # State a regression as a regression. The red line is explicit about this.
+            if abs(delta) < 1e-9:
+                read = "the same score"
+            else:
+                read = (f"{abs(delta):.3f} {'higher' if delta > 0 else 'LOWER'}"
+                        f" than the scripted loop")
+            L.append(f"| Self-directed loop vs the scripted loop — score | "
+                     f"{_f(a['mean_score'])} vs {_f(b['mean_score'])}, {read} | {LOOP} |")
+            L.append(f"| Self-directed loop vs the scripted loop — rounds and cost per run | "
+                     f"{a['mean_rounds']:.1f} vs {b['mean_rounds']:.1f} model calls, "
+                     f"${a['mean_cost_usd']:.4f} vs ${b['mean_cost_usd']:.4f} | {LOOP} |")
     if ei.get("status") == "ok":
         inj = ei["summary"]
         L.append(f"| Injected data errors caught | {inj['caught']} / {inj['injected']} "

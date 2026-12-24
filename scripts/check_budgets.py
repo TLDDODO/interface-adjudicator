@@ -112,6 +112,13 @@ def main(argv=None) -> int:
           f"call(s) checked against {args.budgets.name}")
     if report["tools_without_a_budget"]:
         print("no budget entry for: " + ", ".join(report["tools_without_a_budget"]))
+    if report["fixed_breaches"]:
+        # Printed on a pass as well as a failure: a waived breach that nobody sees is a
+        # hidden one.
+        print(f"{len(report['fixed_breaches'])} breach(es) from before "
+              f"{report['enforced_from']}, already fixed (see config/budgets.yaml):")
+        for v in report["fixed_breaches"]:
+            print("  " + B.Violation(**v).line())
     if report["status"] == "ok":
         print("within budget")
         return 0
