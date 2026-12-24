@@ -235,3 +235,107 @@ conclusion.
 - `agent/structures.py` PDBe (MCP or verified snapshot) · `agent/literature.py` PubMed
 - `agent/skills.py` + `skills/` role prompts · `analysis/` MD scoring, report, render
 - `api/main.py` FastAPI: `/health`, `/evidence`, `/adjudicate`, `/debate`
+
+---
+
+# Agent 3.0 — T-series (current run)
+
+Set by the human on 2026-12-24. Work autonomously and continuously; do not stop between
+steps to ask. After each item: run the full `pytest` (and the benchmark where the item can
+change scores), commit when green, then have the independent **`reviewer` subagent** check
+it. If the reviewer blocks, fix and redo. If an item cannot be made to work, revert that
+item, record why in `results/blocked.md`, and continue to the next. A final summary goes in
+`results/session_report.md`.
+
+## Red lines (violating one means reverting the item)
+
+- **Do not change the scoring rule.** `agent/scoring.py`: `RECALL_MIN = 0.5`,
+  `MAX_SPAN_RATIO = 2.0`, and the per-protein 0 / 0.5 / 1 verdict all stay exactly as they
+  are.
+- **Do not weaken or bypass `agent/leakage.py`; do not touch `agent/baseline.py`.**
+- **No agent framework** — no LangChain, no LangGraph, nothing similar. The hand-written
+  ReAct loop is a deliberate choice.
+- **No new "chain-of-thought" module.**
+- `error_injection.py`, `leakage.py`, `baseline.py` may be **extended but not refactored**.
+- Delete `agent/clinical.py` and `tests/test_clinical.py` (dropped; duplicated biomcp).
+  *Neither file exists in this checkout — nothing to delete.*
+- **Every number in README comes from a script in this repo and carries its reproduction
+  command.** Where something did not improve, say so plainly; do not delete or soften it.
+
+## Steps
+
+- **T0 — Baseline.** Run pytest and the benchmark; write the real current numbers into
+  `results/baseline_snapshot.md`.
+- **T1 — Terminal-proximity trap check.** In `agent/structures.py`, check whether most
+  interface residues fall within N residues (configurable, default 15) of a chain N/C
+  terminus. Background: a recorded failure mode where ipTM > 0.85 and interface PAE is low,
+  but the interface exists only because the N/C termini sit next to each other; in vivo
+  those segments are flexible and do not bind. On trigger, report `caution` with the reason
+  — never reject outright. *Accept:* one test that triggers and one that does not; run it on
+  FAT10–MAD2 and record the result.
+- **T2 — ipTM triage.** `agent/cases.py` optionally accepts a model's ipTM. Route by the
+  usual cut-offs: `>= 0.8` working model, `0.6–0.8` caution (full cross-check), `< 0.6`
+  unresolved. No ipTM keeps the existing flow. *Accept:* one test per band; README states
+  the thresholds are community practice, not this project's invention.
+- **T3 — Defensible dossier.** `analysis/build_report.py` emits a one-page dossier always
+  containing: the interface residues the model gives; whether each protein uses the same
+  face in complexes with other partners (from T6); whether the literature has mutated those
+  residues; whether the terminal trap applies (T1); and a three-way verdict
+  `supported | contradicted | insufficient`. Every line carries a PDB ID or PMID; anything
+  without a source is marked `pending`. *Accept:* a test asserting no unsourced conclusion
+  line exists in the report.
+- **T4 — Failure classification.** Attribute each of the 30 protein-level verdicts
+  (5 pairs × 2 proteins × 3 runs): range shift / span exceeded / no evidence available /
+  parse failure. Write `results/failure_analysis.md` with a count per class and two examples
+  each. Analysis script only. *Accept:* the four counts sum to 30.
+- **T5 — Engineering base (must land before T6).** `agent/benchmark.py` becomes async with
+  bounded, configurable concurrency. Add an on-disk sqlite cache with a TTL, keyed on the
+  normalised request, exposing its hit rate, covering PDBe / UniProt / PubMed (today only
+  `leakage.py` has a single `lru_cache`, cleared every run). `literature.py` (currently a
+  bare `urllib.request.urlopen`) gets exponential-backoff retry, tiered timeouts and 429
+  handling, degrading to `pending` instead of crashing when upstream keeps failing. Extend
+  `error_injection.py` to the network layer: timeout, truncated JSON, 429 and connection
+  reset, one degradation test each. *Accept:* the cache hit rate can be printed; the
+  benchmark's wall-clock time drops against the baseline and the number is recorded.
+- **T6 — New evidence source.** `agent/tools.py` gains
+  `get_partner_interfaces(uniprot_acc)`: the known complexes of that protein with *other*
+  partners, and the residue face it uses in them (proteins often reuse a binding face). It
+  must pass the leakage guard so the pair's own complex is excluded, with a test proving it
+  is still blocked; results carry a `live` label and PDB ID provenance; no data returns
+  `pending` with the reason. Pydantic validates input and output, and a validation failure
+  returns `pending` rather than raising. Wire it into `run_agent.py`'s evidence ordering and
+  rerun the benchmark. *Accept:* report the score before and after; the leakage test passes.
+- **T7 — RAG rebuild of `literature.py`.** Parse (abstract cleaning, PMID / year /
+  publication-type extraction) → chunk (configurable size and overlap) → embed into a local
+  vector store (Chroma or FAISS) → hybrid retrieval (vector + keyword, each recall measured
+  separately) → rerank (cross-encoder, top-k change before and after recorded) → generate,
+  citing only retrieved chunks, with citations verified after generation. Measure the two
+  hallucination types separately: *intrinsic* (the retrieved chunk holds the right
+  information but the generation contradicts it) and *extrinsic* (the generation is not
+  supported by any retrieved chunk). Produce `results/rag_metrics.md` and
+  `docs/rag_pipeline.md` (how each stage reduces hallucination). *Accept:* every stage has
+  its own on/off switch and its own metric; both hallucination rates have a number.
+- **T8 — Zero install and discoverability.** Publish to PyPI with a one-command `uvx`
+  start. Write `server.json` to the MCP registry's official schema, name
+  `io.github.TLDDODO/interface-adjudicator`, declaring both `stdio` and `streamable-http`.
+  Add `start_demo.sh` matching `start_demo.bat` (only the `.bat` exists, so Linux and macOS
+  cannot run the demo). *Accept:* the step count and elapsed time from nothing to a running
+  demo in a clean container, written into README.
+- **T9 — Budget tests.** Per-tool token and latency budgets in YAML, enforced in CI; over
+  budget fails. *Accept:* deliberately lower one budget and CI fails; restore it and CI
+  passes.
+- **T10 — Self-consistency sampling (optional).** Sample a case N times (default 5) and take
+  the majority consensus interval. Report score and cost for N = 1 against N = 5. If it does
+  not improve the score, delete the code and record "tried, no gain" in README.
+
+## Finishing
+
+- All existing tests stay green and every new feature has a test.
+- README's first screen states: hand-written ReAct loop, no agent framework; and lists the
+  file paths for trajectory logging, error injection, leakage prevention and the abstention
+  mechanism.
+- README results table: new benchmark score against the baseline, both hallucination rates,
+  retrieval and rerank gains, cache hit rate, cost per query, network-failure degradation
+  pass rate, and cold-start step count — each row with its reproduction command.
+- `results/session_report.md`: per item, what changed, how the metrics moved, and anything
+  reverted with the reason.
