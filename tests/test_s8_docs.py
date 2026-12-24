@@ -139,3 +139,41 @@ def test_files_named_in_the_readme_exist():
     readme = _read(ROOT / "README.md")
     for rel in re.findall(r"`((?:docs|scripts|results|benchmark|cases|agent)/[\w./-]+\.(?:md|py|json|yaml|jsonl))`", readme):
         assert (ROOT / rel).exists(), rel
+
+
+# --- the self-consistency row (T10): a measurement whose code was deleted ---------------------
+def test_the_consistency_row_is_rendered_from_the_json(tmp_path):
+    gd.copy_inputs_to(tmp_path)
+    (tmp_path / "results" / "consistency.json").write_text(json.dumps({
+        "status": "ok", "dry_run": False, "n": 5,
+        "overall": {"n1_mean_score": 0.4, "nN_mean_score": 0.9,
+                    "n1_total_cost_usd": 0.01, "nN_total_cost_usd": 0.05}}), encoding="utf-8")
+    block = gd.key_results_block.__wrapped__ if hasattr(gd.key_results_block, "__wrapped__") \
+        else gd.key_results_block
+    gd._DATA_ROOT = tmp_path
+    try:
+        row = [l for l in block(gd._load(tmp_path)).splitlines() if "Self-consistency" in l]
+    finally:
+        gd._DATA_ROOT = gd.ROOT
+    assert row, "the consistency row is missing"
+    assert "0.900 vs 0.400" in row[0] and "5.0x the cost" in row[0]
+
+
+@pytest.mark.parametrize("state", ["dry_run", "missing"])
+def test_a_dry_run_or_missing_consistency_file_renders_no_row(tmp_path, state):
+    """A dry run uses a fake client; reporting its scores as a measurement would be a lie."""
+    gd.copy_inputs_to(tmp_path)
+    target = tmp_path / "results" / "consistency.json"
+    if state == "missing":
+        target.unlink()
+    else:
+        target.write_text(json.dumps({
+            "status": "ok", "dry_run": True, "n": 5,
+            "overall": {"n1_mean_score": 1.0, "nN_mean_score": 1.0,
+                        "n1_total_cost_usd": 0.01, "nN_total_cost_usd": 0.05}}), encoding="utf-8")
+    gd._DATA_ROOT = tmp_path
+    try:
+        out = gd.key_results_block(gd._load(tmp_path))
+    finally:
+        gd._DATA_ROOT = gd.ROOT
+    assert "Self-consistency" not in out

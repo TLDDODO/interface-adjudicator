@@ -60,7 +60,9 @@ tools:
 # 184303; 400 approximate tokens for map_residues against 561; then, once all five benchmark
 # pairs had run, 2000 for get_partner_interfaces against 4363 and 300 for
 # get_expected_interface_region against 1024. Every one of those was a budget guessed too
-# tight, never a regression in the code.
+# tight, never a regression in the code. Those four figures are a record of what the
+# checker reported at the time; unlike the budgets themselves they are not reproducible
+# from any script here, because the log has grown since.
 
 # Per run, from the API's own usage field - these are exact token counts, not estimates,
 # unlike the per-tool figures above. Set at roughly 1.5x the maxima observed in

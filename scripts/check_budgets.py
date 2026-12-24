@@ -35,6 +35,15 @@ def show_observed(runs, budget_data) -> int:
               f"{limits.get('max_seconds', '-'):>8} "
               f"{(o.max_approx_out_tokens if o.max_approx_out_tokens is not None else '-'):>8} "
               f"{limits.get('max_approx_out_tokens', '-'):>8}")
+    run_metrics = {"prompt_tokens": "max_prompt_tokens",
+                   "completion_tokens": "max_completion_tokens",
+                   "wall_clock_s": "max_wall_clock_s", "llm_calls": "max_llm_calls"}
+    run_limits = budget_data.get("run", {})
+    print(f"\n{'per run (exact, from the API usage field)':32s} {'observed':>14} {'budget':>8}")
+    for metric, key in run_metrics.items():
+        seen = [r[metric] for r in runs if r.get(metric) is not None]
+        print(f"{metric:32s} {(round(max(seen), 2) if seen else '-'):>14} "
+              f"{run_limits.get(key, '-'):>8}")
     print("\nSeconds are exact. Token figures are the result's character count divided by "
           f"{__import__('agent.runlog', fromlist=['x']).CHARS_PER_TOKEN}, rounded up - an "
           "approximation, because the provider's tokenizer is not available offline.")

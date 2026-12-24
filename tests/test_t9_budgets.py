@@ -287,3 +287,17 @@ def test_the_reporting_modes_say_so_when_there_is_nothing_to_report(budget_file,
                          ("--show-observed", "No per-call records")):
         out = _run(budget_file, empty, mode)
         assert out.returncode == 0 and phrase in out.stdout
+
+
+def test_show_observed_also_prints_the_per_run_maxima(budget_file, log):
+    """config/budgets.yaml points at this command for the per-run figures behind its caps, so
+    it has to actually print them."""
+    out = _run(budget_file, log, "--show-observed")
+    assert out.returncode == 0
+    assert "per run" in out.stdout
+    for metric in ("prompt_tokens", "completion_tokens", "wall_clock_s", "llm_calls"):
+        row = [l for l in out.stdout.splitlines() if l.startswith(metric)]
+        assert row, f"{metric} is missing from --show-observed"
+    prompt_row = [l for l in out.stdout.splitlines() if l.startswith("prompt_tokens")][0]
+    assert "1000" in prompt_row and "5000" in prompt_row     # observed, then its budget
+    assert "exact" in out.stdout, "the per-run figures must be marked exact, not approximate"
