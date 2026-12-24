@@ -49,10 +49,17 @@ def chunk_stats(chunks: list[dict]) -> dict:
     import statistics
     lengths = sorted(len(c["text"]) for c in chunks) or [0]
     joined = " ".join(c["text"] for c in chunks)
+    from collections import Counter
+    by_section = Counter(c.get("section", "abstract") for c in chunks)
+    spans_by_section = {name: len(rag.RESIDUE_SPAN.findall(
+        " ".join(c["text"] for c in chunks if c.get("section", "abstract") == name)))
+        for name in by_section}
     return {"chunks": len(chunks),
             "chars_min": lengths[0], "chars_median": int(statistics.median(lengths)),
             "chars_max": lengths[-1],
-            "residue_spans_in_chunks": len(rag.RESIDUE_SPAN.findall(joined))}
+            "residue_spans_in_chunks": len(rag.RESIDUE_SPAN.findall(joined)),
+            "chunks_by_section": dict(by_section),
+            "residue_spans_by_section": spans_by_section}
 
 
 def corpus(kind: str = "abstract", refresh: bool = False) -> dict:
