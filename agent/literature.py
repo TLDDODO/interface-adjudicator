@@ -10,6 +10,7 @@ runs but never pretends a hand-fed fact was searched.
 """
 from __future__ import annotations
 import json
+import os
 import re
 import urllib.parse
 import urllib.request
@@ -73,6 +74,11 @@ def search_pubmed(query: str, retmax: int = 5, exclude_pmids=()):
     return ids, abstracts
 
 
+def _flag(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    return default if raw is None else raw.strip().lower() not in ("0", "off", "false", "no", "")
+
+
 FALLBACK = {
     "retrieved_live": False,
     "claim": "MAD2 binds the N-terminal (first) ubiquitin-like domain of FAT10",
@@ -80,6 +86,47 @@ FALLBACK = {
     "source": "Theng et al. 2014 PNAS (FAT10-MAD2 interaction); UniProt O15205",
     "pmids": [],
 }
+
+
+def retrieve_binding_region_rag(query: str, pmids, exclude_pmids=()) -> dict | None:
+    """The T7 pipeline: parse -> chunk -> embed -> hybrid retrieve -> rerank -> generate with
+    verified citations. Returns None when it cannot run, so the caller keeps the older path.
+
+    What this adds over handing the model a block of abstract text: the answer can only cite
+    passages it was actually given, and every citation is checked afterwards. See
+    docs/rag_pipeline.md and results/rag_metrics.md.
+    """
+    from . import rag
+    if not any(rag.available().values()) and not rag.RagConfig().use_keyword:
+        return None
+    try:
+        _records, chunks = rag.build_corpus(pmids, rag.RagConfig())
+    except Exception:
+        return None
+    if not chunks:
+        return None
+    out = rag.answer_question(
+        f"{query}. Which residues or domain form the interface?", chunks, rag.RagConfig())
+    if out.get("status") != "ok":
+        return None
+    answer, grounding = out.get("answer") or {}, out.get("grounding") or {}
+    cited = (grounding.get("citations") or {}).get("cited") or []
+    return {
+        "retrieved_live": True,
+        "claim": answer.get("claim") or "",
+        "evidence_quote": (out.get("passages") or [{}])[0].get("id", ""),
+        "region": answer.get("region") or "",
+        "domain": answer.get("domain") or "",
+        "source": f"PubMed PMIDs {', '.join(cited or [str(p) for p in pmids])} "
+                  f"(retrieved passages, citations verified)",
+        "pmids": cited or [str(p) for p in pmids],
+        "pipeline": "rag",
+        "grounding": {k: grounding.get(k) for k in
+                      ("intrinsic_hallucination", "extrinsic_hallucination")},
+        "citations_verified": (grounding.get("citations") or {}).get("all_citations_verified"),
+        "retrieval": out.get("retrieval"),
+        "flags": out.get("flags", []),
+    }
 
 
 def retrieve_binding_region(query: str = "FAT10 MAD2 interaction ubiquitin-like domain") -> dict:
@@ -91,6 +138,11 @@ def retrieve_binding_region(query: str = "FAT10 MAD2 interaction ubiquitin-like 
         return out
     if not abstracts.strip():
         return dict(FALLBACK)
+
+    if _flag("LITERATURE_RAG", True):
+        rag_out = retrieve_binding_region_rag(query, ids)
+        if rag_out is not None:
+            return rag_out
 
     client = make_client()
     prompt = (

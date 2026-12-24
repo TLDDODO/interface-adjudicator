@@ -1,4 +1,6 @@
 """T3 - the defensible dossier: every line sourced or pending, verdict three-way."""
+import json
+
 import pytest
 
 from analysis import build_report as br
@@ -33,14 +35,24 @@ def _dossier(**over):
 # --- the acceptance criterion -------------------------------------------------------------
 def test_no_conclusion_line_is_unsourced():
     """Every line either carries a source or is marked pending. Nothing is asserted bare."""
-    for d in (_dossier(), _dossier(expected=None), _dossier(faces={}, literature=None)):
+    term = {FAT10: {"status": "caution", "reason": "near the C-terminus",
+                    "basis": "reported prediction failure mode", "sequence_length": 165}}
+    variants = (_dossier(), _dossier(expected=None), _dossier(faces={}, literature=None),
+                _dossier(terminal=term),                      # exercises the `method` kind
+                _dossier(literature={"pmids": ["1"], "abstracts": "residue 165 is buried"}))
+    seen_kinds = set()
+    for d in variants:
         assert d["lines"]
         for x in d["lines"]:
             assert x["status"] in ("sourced", "pending")
             if x["status"] == "sourced":
-                assert x["source"].strip() and x["source_kind"] in ("pdb", "pmid", "local_file")
+                assert x["source"].strip()
+                assert x["source_kind"] in ("pdb", "pmid", "local_file", "method")
+                seen_kinds.add(x["source_kind"])
             else:
                 assert x["source"] == "" and x["source_kind"] == "none"
+    # every kind the real output can emit is covered by the fixtures above
+    assert seen_kinds == {"pdb", "pmid", "local_file", "method"}
 
 
 def test_the_rendered_page_marks_every_unsourced_line():
@@ -90,6 +102,8 @@ def test_the_terminal_trap_line_is_carried_through():
     d = _dossier(terminal=term)
     hit = [x for x in d["lines"] if x["section"].startswith("Terminal-proximity")][0]
     assert hit["status"] == "sourced" and "165" in hit["source"]
+    assert hit["source_kind"] == "method"            # computed here, not read from a record
+    assert "agent/structures.py" in hit["source"] and FAT10 in hit["source"]
     assert "near a terminus" in hit["claim"]
 
 
@@ -261,3 +275,62 @@ def test_the_committed_dossier_renders_exactly_the_committed_markdown():
     assert d["n_sourced"] + d["n_pending"] == len(d["lines"])
     for x in d["lines"]:
         assert (x["status"] == "sourced") == bool(x["source"].strip())
+
+
+# --- the dossier must not reach around the leakage filter -----------------------------------
+def test_the_dossier_uses_the_filtered_literature_path_for_a_benchmark_pair(monkeypatch):
+    """Calling search_pubmed directly would pull in the very papers that report the pair's
+    own complex. The dossier must go through the agent's tool, which filters them."""
+    from agent import cases as cases_mod
+    from agent import leakage, structures, tools
+
+    case = cases_mod.find_case("mdm2_p53")
+    seen = {}
+
+    def fake_search_literature(query=None):
+        seen["via_tool"] = True
+        seen["case"] = cases_mod.active_case().id
+        return {"retrieved_live": True, "pmids": ["111"], "abstracts": "residue 20 is buried"}
+
+    def must_not_be_called(*a, **k):
+        raise AssertionError("gather_dossier went straight to PubMed, bypassing the filter")
+
+    monkeypatch.setattr(tools, "search_literature", fake_search_literature)
+    monkeypatch.setattr("agent.literature.search_pubmed", must_not_be_called)
+    monkeypatch.setattr(br, "get_md_interface_scores",
+                        lambda *a, **k: {"occupancy": {"K20": 0.9}, "method": "m", "source": "f"})
+    monkeypatch.setattr(br, "get_expected_interface_region", lambda acc: {})
+    monkeypatch.setattr(tools, "get_partner_interfaces",
+                        lambda acc: {"status": "pending", "reason": "no data"})
+    monkeypatch.setattr(tools, "validate_residues", lambda acc, res: {"sequence_length": 393})
+    monkeypatch.setattr(structures, "terminal_proximity_check",
+                        lambda res, n, **k: {"status": "pending", "reason": "not assessed"})
+    monkeypatch.setattr(leakage, "co_complex_entries", lambda c: {"1YCR"})
+
+    d = br.gather_dossier(case)
+    assert seen["via_tool"] is True and seen["case"] == "mdm2_p53"
+    assert d["case"]["benchmark"] is True
+
+
+def test_a_dossier_that_mentions_a_held_out_complex_is_withheld(monkeypatch):
+    """leakage.guard is the last net over the finished dossier, as over every tool output."""
+    from agent import cases as cases_mod
+    from agent import leakage, structures, tools
+
+    case = cases_mod.find_case("mdm2_p53")
+    monkeypatch.setattr(br, "get_md_interface_scores",
+                        lambda *a, **k: {"occupancy": {"K20": 0.9}, "method": "m",
+                                         "source": "see PDB 1YCR"})      # a leak, on purpose
+    monkeypatch.setattr(br, "get_expected_interface_region", lambda acc: {})
+    monkeypatch.setattr(tools, "search_literature",
+                        lambda query=None: {"pmids": [], "abstracts": ""})
+    monkeypatch.setattr(tools, "get_partner_interfaces",
+                        lambda acc: {"status": "pending", "reason": "no data"})
+    monkeypatch.setattr(tools, "validate_residues", lambda acc, res: {"sequence_length": 393})
+    monkeypatch.setattr(structures, "terminal_proximity_check",
+                        lambda res, n, **k: {"status": "pending", "reason": "not assessed"})
+
+    d = br.gather_dossier(case)
+    assert "1ycr" not in json.dumps(d).lower()
+    assert d["verdict"]["verdict"] == "insufficient" and "withheld" in d["verdict"]["reason"]
+    assert d["lines"] == []

@@ -192,6 +192,32 @@ def key_results_block(data: dict) -> str:
         # prints the calling process's own counters, which on a fresh clone are zero.
         L.append(f"| HTTP cache hit rate during that run | {hc['hit_rate']:.1%} "
                  f"({hc['hits']}/{hc['lookups']}) | {BENCH} |")
+    rag = _side_file("rag_metrics.json")
+    if rag.get("status") == "ok":
+        RAGCMD = "`python scripts/run_rag_eval.py`"
+        runs = {r["ablation"]: r["summary"] for r in rag["runs"]}
+        full = runs.get("full", {})
+        scored = full.get("questions_with_a_relevant_passage")
+        total = full.get("questions")
+        if full.get("intrinsic_hallucination_rate") is not None:
+            L.append(f"| Literature answers with an *intrinsic* hallucination (contradicts the "
+                     f"passage they cite) | {full['intrinsic_hallucination_rate']:.0%} of "
+                     f"{full['generated']} | {RAGCMD} |")
+            L.append(f"| Literature answers with an *extrinsic* hallucination (unsupported by "
+                     f"any retrieved passage) | {full['extrinsic_hallucination_rate']:.0%} of "
+                     f"{full['generated']} | {RAGCMD} |")
+            L.append(f"| Literature answers whose every citation was verified | "
+                     f"{full['citations_verified_rate']:.0%} of {full['generated']} | {RAGCMD} |")
+        if full.get("recall_keyword") is not None:
+            L.append(f"| Retrieval recall@5 — keyword arm vs dense arm | "
+                     f"{full['recall_keyword']:.2f} vs {_f(full['recall_vector'])} "
+                     f"(on {scored} of {total} questions that had a scorable passage) | {RAGCMD} |")
+        no_rr = runs.get("no_rerank", {})
+        if full.get("recall_after_rerank") is not None and no_rr.get("recall_after_rerank") is not None:
+            delta = full["recall_after_rerank"] - no_rr["recall_after_rerank"]
+            L.append(f"| Effect of cross-encoder reranking on recall@5 | "
+                     f"{no_rr['recall_after_rerank']:.2f} without it, "
+                     f"{full['recall_after_rerank']:.2f} with it ({delta:+.2f}) | {RAGCMD} |")
     if conc.get("status") == "ok" and conc.get("speedup_from_concurrency"):
         L.append(f"| Benchmark wall clock, sequential vs concurrent | "
                  f"{_f(conc['sequential_wall_clock_s'], '{:.1f}')} s -> "

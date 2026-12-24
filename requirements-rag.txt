@@ -1,0 +1,6 @@
+# Optional: the retrieval pipeline in agent/rag.py (T7). Without these, the vector and
+# rerank stages switch themselves off and the keyword arm carries the query - see
+# docs/rag_pipeline.md. Kept out of requirements.txt so the test suite and the agent itself
+# stay installable without an ONNX runtime or a vector index.
+fastembed>=0.10
+faiss-cpu>=1.8

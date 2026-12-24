@@ -417,6 +417,7 @@ def gather_dossier(case=None) -> dict:
     `pending`: no part of this falls back to a remembered value."""
     from agent import cases as cases_mod
     from agent.structures import terminal_proximity_check
+    from agent import tools
     from agent.tools import get_partner_interfaces, validate_residues
 
     case = case or cases_mod.default_case()
@@ -464,10 +465,15 @@ def gather_dossier(case=None) -> dict:
             terminal[acc] = terminal_proximity_check(residues, seq_len)
 
         try:
-            from agent.literature import search_pubmed
-            pmids, abstracts = search_pubmed(
-                f"{case.name_a} {case.name_b} interaction binding site mutagenesis")
-            literature = {"pmids": pmids, "abstracts": abstracts}
+            # Go through the agent's own tool, not straight to PubMed: for a benchmark pair
+            # it removes the PMIDs of the papers reporting that pair's complex. Calling
+            # search_pubmed directly here would reach around agent/leakage.py and pull in
+            # exactly the papers the filter exists to withhold.
+            lit = tools.search_literature()
+            literature = {"pmids": lit.get("pmids") or [],
+                          "abstracts": lit.get("abstracts") or ""}
+            if lit.get("status") == "pending" or lit.get("error"):
+                literature["error"] = lit.get("reason") or lit.get("error")
         except Exception as exc:
             literature = {"pmids": [], "error": f"{type(exc).__name__}"}
     finally:
@@ -478,4 +484,14 @@ def gather_dossier(case=None) -> dict:
                         terminal=terminal)
     out["case"] = {"id": case.id, "uniprot_a": case.uniprot_a, "uniprot_b": case.uniprot_b,
                    "benchmark": bool(case.benchmark)}
+    if case.benchmark:
+        from agent import leakage
+        guarded = leakage.guard(out, case)         # last net, as for every tool output
+        if guarded is not out:
+            return {"pair": out["pair"], "case": out["case"],
+                    "generated_at": out["generated_at"], "lines": [], "n_sourced": 0,
+                    "n_pending": 0,
+                    "verdict": {"verdict": "insufficient", "subject": None, "rests_on": [],
+                                "reason": "the dossier was withheld: it mentioned a complex "
+                                          "held out for this pair"}}
     return out

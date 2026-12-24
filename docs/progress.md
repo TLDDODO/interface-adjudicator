@@ -254,7 +254,7 @@ this file; see `results/baseline_snapshot.md`, `results/failure_analysis.md`,
 - Two errors found by running it before writing the tests, both fixed:
   1. evidence was pooled across both proteins, so MAD2's interface positions were being
      compared against FAT10's predicted residue numbers — a category error that produced a
-     plausible-looking 9-residue "overlap". Evidence is now per accession throughout.
+     plausible-looking "overlap". Evidence is now per accession throughout.
   2. the predicted interface used all 15 MD contacts instead of the persistent core
      (occupancy >= 0.5, the same definition Stage 4 of the report already used). K31 (0.115)
      and R60 (0.076) are low-occupancy contacts inside UBL1, so the dossier reported
@@ -319,3 +319,28 @@ Reviewer verdict on 570e848: **PASS** with five notes. All five addressed:
     committed `.md`, by absolute repo-root path instead of a CWD-relative one;
   - the pre-fix defect description no longer quotes a residue count that has no file behind it.
   From here the suite is run after the last edit to any file, documentation included.
+
+### T7 — retrieval pipeline for the literature · 2026-12-24
+- `agent/rag.py`: parse (PubMed XML → PMID/year/publication types, boilerplate stripped) →
+  chunk (configurable size and overlap) → embed (`BAAI/bge-small-en-v1.5`, ONNX, no PyTorch)
+  into a local FAISS index → hybrid retrieval (dense + BM25-lite, fused by reciprocal rank,
+  each arm measured on its own) → cross-encoder rerank (`Xenova/ms-marco-MiniLM-L-6-v2`) →
+  generate citing only retrieved passages, with every citation checked afterwards. Every
+  stage has an environment switch and its own metric.
+- `agent/literature.py` goes through it, falling back to the previous path when the backends
+  are missing or the corpus is empty (`LITERATURE_RAG=off` disables it). The fallback and the
+  switch both have tests.
+- `scripts/run_rag_eval.py` → `results/rag_metrics.{json,md}`; `docs/rag_pipeline.md` explains
+  each stage and, in detail, what the hallucination measurement does **not** cover.
+- Relevance for the recall numbers is defined numerically from committed ground truth, never
+  by reading abstracts, so it cannot be nudged — and so every recall figure is a lower bound.
+  Leakage is applied before indexing, through the same `agent/leakage.py` path.
+- **The measurement is partly negative and is reported as such**: the dense arm contributed
+  nothing (recall@5 0.00 vs the keyword arm's 0.75) and the cross-encoder *lowered* recall@5
+  from 0.75 to 0.25. The default is left on with the recommendation to switch it off for this
+  corpus, rather than over-fitting a default to the 2 questions that had a scorable passage.
+  Both hallucination rates were 0% over 6 answers with 100% of citations verified, which is
+  reported as "the grounding held on six easy questions", not as a rate.
+- Note on scope: `agent/rag.py` was accidentally swept into the T3 commit a93c09d by a
+  `git add -A` while T7 was mid-flight. The reviewer caught it. It is not referenced by
+  anything until this step, and it now lands with its switches, metrics, docs and 35 tests.

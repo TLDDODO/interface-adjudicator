@@ -42,6 +42,11 @@ don't want to use the web page or an MCP client directly.*
 | Time per query (median, agent) | 16.1 s | `python scripts/run_benchmark.py --runs 3` |
 | Cost per query (mean, agent) | $0.0047 | `python scripts/run_benchmark.py --runs 3` |
 | HTTP cache hit rate during that run | 94.7% (180/190) | `python scripts/run_benchmark.py --runs 3` |
+| Literature answers with an *intrinsic* hallucination (contradicts the passage they cite) | 0% of 6 | `python scripts/run_rag_eval.py` |
+| Literature answers with an *extrinsic* hallucination (unsupported by any retrieved passage) | 0% of 6 | `python scripts/run_rag_eval.py` |
+| Literature answers whose every citation was verified | 100% of 6 | `python scripts/run_rag_eval.py` |
+| Retrieval recall@5 — keyword arm vs dense arm | 0.75 vs 0.00 (on 2 of 6 questions that had a scorable passage) | `python scripts/run_rag_eval.py` |
+| Effect of cross-encoder reranking on recall@5 | 0.75 without it, 0.25 with it (-0.50) | `python scripts/run_rag_eval.py` |
 | Benchmark wall clock, sequential vs concurrent | 105.3 s -> 45.8 s (2.3x) | `python scripts/measure_concurrency.py` |
 
 5 protein pairs, 3 run(s) each, model `deepseek-chat`, generated 2026-12-24T10:39:52Z. Full numbers, scoring rule and the training-data caveat for the baseline: [`results/benchmark.md`](results/benchmark.md), [`docs/benchmark_design.md`](docs/benchmark_design.md).
@@ -139,8 +144,9 @@ non-programmers to use it.
 | **Terminal-proximity trap check** (`agent/structures.py`) | flags an interface that is mostly packed against a chain terminus — a reported prediction failure mode — as `caution`, with the reason |
 | **ipTM triage** (`agent/cases.py`) | routes a pair by its AlphaFold ipTM into working-model / caution / unresolved, using the community's cut-offs |
 | **Partner-interface evidence** (`agent/partners.py`, `get_partner_interfaces` in `agent/tools.py`) | the face each protein uses in solved complexes with *other* partners, from PDBe, with the pair's own complexes withheld — proteins reuse binding surfaces, so this is a real pointer to where an unsolved interface sits |
-| **Defensible dossier** (`analysis/build_report.py` → `outputs/dossier.md`, `python -m analysis.build_report`) | one page a structural biologist can argue with: the predicted interface, whether the protein reuses that face with other partners, whether the literature mentions those residues, whether the terminal-proximity trap applies, and a `supported / contradicted / insufficient` verdict. Every line carries a PDB ID, a PMID or a repository file; a line with no source is marked `pending` and is not a finding |
+| **Defensible dossier** (`analysis/build_report.py`; `python scripts/run_dossier.py` → the committed [`results/t3_dossier.md`](results/t3_dossier.md), or `python -m analysis.build_report` → `outputs/dossier.md`) | one page a structural biologist can argue with: the predicted interface, whether the protein reuses that face with other partners, whether the literature mentions those residues, whether the terminal-proximity trap applies, and a `supported / contradicted / insufficient` verdict. Every line carries a PDB ID, a PMID or a repository file; a line with no source is marked `pending` and is not a finding |
 | **Bounded-concurrency benchmark + on-disk cache + retrying fetch** (`agent/benchmark.py`, `agent/httpcache.py`, `agent/net.py`) | the benchmark ran serially and re-fetched everything each time; an upstream hiccup crashed a run instead of degrading |
+| **Retrieval pipeline for the literature** (`agent/rag.py`, `docs/rag_pipeline.md`) | the old path handed the model a block of abstract text and took its prose on trust. Now: parse → chunk → embed into a local FAISS index → hybrid (dense + keyword) retrieval → cross-encoder rerank → answer citing only retrieved passages, with every citation checked afterwards. Each stage has its own switch and its own number in [`results/rag_metrics.md`](results/rag_metrics.md) |
 | **Network-layer error injection** (`agent/error_injection.py`) | the data-injection suite tested bad *values*; this tests bad *connections* — timeout, reset, 429, half-written body |
 | **Live PDBe query wired in** | v1 described it but did not call it; the README status now matches the code |
 | **Dify access** (`docs/openapi.json`, `docs/dify_setup.md`, `docs/user_guide.md`) | lets non-technical scientists use it through the existing API |

@@ -1,0 +1,1110 @@
+{
+  "status": "ok",
+  "generated_at": "2026-12-24T11:14:22Z",
+  "model": "deepseek-chat",
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "rerank_model": "Xenova/ms-marco-MiniLM-L-6-v2",
+  "backends": {
+    "fastembed": true,
+    "faiss": true
+  },
+  "questions": [
+    {
+      "case": "fat10_mad2",
+      "question": "Which residues or domain of FAT10 form its interface with MAD2?",
+      "pmids": [
+        "25422469"
+      ],
+      "n_excluded_pmids": 0,
+      "reference_spans": [
+        [
+          6,
+          81
+        ]
+      ],
+      "reference_source": "literature expectation UBL1 6-81 (an expectation, not ground truth; no experimental FAT10-MAD2 complex exists)"
+    },
+    {
+      "case": "b2cl1_bak",
+      "question": "Which residues or domain of B2CL1 form its interface with BAK?",
+      "pmids": [
+        "17699158",
+        "16028929",
+        "15826183",
+        "11283018",
+        "9463381"
+      ],
+      "n_excluded_pmids": 3,
+      "reference_spans": [
+        [
+          93,
+          204
+        ],
+        [
+          72,
+          87
+        ]
+      ],
+      "reference_source": "benchmark ground truth (Q07817 93-204; Q16611 72-87) from docs/benchmark_evidence/evidence.json"
+    },
+    {
+      "case": "cdk2_ccna2",
+      "question": "Which residues or domain of CDK2 form its interface with CCNA2?",
+      "pmids": [
+        "40836083",
+        "40827837",
+        "40549918",
+        "39868286",
+        "39314090",
+        "33550184",
+        "31889491",
+        "27198219"
+      ],
+      "n_excluded_pmids": 57,
+      "reference_spans": [
+        [
+          37,
+          279
+        ],
+        [
+          173,
+          317
+        ]
+      ],
+      "reference_source": "benchmark ground truth (P24941 37-279; P20248 173-317) from docs/benchmark_evidence/evidence.json"
+    },
+    {
+      "case": "mdm2_p53",
+      "question": "Which residues or domain of MDM2 form its interface with P53?",
+      "pmids": [
+        "43177753",
+        "42793175",
+        "42560601",
+        "42557376",
+        "42556724",
+        "42425489",
+        "41951044",
+        "41937321"
+      ],
+      "n_excluded_pmids": 2,
+      "reference_spans": [
+        [
+          25,
+          104
+        ],
+        [
+          17,
+          29
+        ]
+      ],
+      "reference_source": "benchmark ground truth (Q00987 25-104; P04637 17-29) from docs/benchmark_evidence/evidence.json"
+    },
+    {
+      "case": "pcna_cdn1a",
+      "question": "Which residues or domain of PCNA form its interface with CDN1A?",
+      "pmids": [
+        "41105927",
+        "40392971",
+        "39988732",
+        "27740454",
+        "24200966",
+        "19321391",
+        "16371349",
+        "15840769"
+      ],
+      "n_excluded_pmids": 5,
+      "reference_spans": [
+        [
+          27,
+          255
+        ],
+        [
+          143,
+          160
+        ]
+      ],
+      "reference_source": "benchmark ground truth (P12004 27-255; P38936 143-160) from docs/benchmark_evidence/evidence.json"
+    },
+    {
+      "case": "rash_raf1",
+      "question": "Which residues or domain of RASH form its interface with RAF1?",
+      "pmids": [
+        "39894825",
+        "35522713",
+        "34757127",
+        "31606273",
+        "28177880",
+        "23995386",
+        "23967305",
+        "20395419"
+      ],
+      "n_excluded_pmids": 4,
+      "reference_spans": [
+        [
+          21,
+          56
+        ],
+        [
+          57,
+          90
+        ]
+      ],
+      "reference_source": "benchmark ground truth (P01112 21-56; P04049 57-90) from docs/benchmark_evidence/evidence.json"
+    }
+  ],
+  "generation_ablations": [
+    "full",
+    "keyword_only",
+    "no_rerank"
+  ],
+  "runs": [
+    {
+      "ablation": "full",
+      "config": {
+        "clean": true,
+        "chunk_size": 700,
+        "chunk_overlap": 140,
+        "use_vector": true,
+        "use_keyword": true,
+        "use_rerank": true,
+        "verify_citations": true,
+        "top_k": 5,
+        "candidates": 20
+      },
+      "per_question": [
+        {
+          "case": "fat10_mad2",
+          "status": "ok",
+          "n_chunks": 3,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": false,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "first ubiquitin-like domain",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        },
+        {
+          "case": "b2cl1_bak",
+          "status": "ok",
+          "n_chunks": 15,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        },
+        {
+          "case": "cdk2_ccna2",
+          "status": "ok",
+          "n_chunks": 27,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        },
+        {
+          "case": "mdm2_p53",
+          "status": "ok",
+          "n_chunks": 33,
+          "n_relevant_passages": 2,
+          "recall_vector": 0.0,
+          "recall_keyword": 0.5,
+          "recall_fused_before_rerank": 0.5,
+          "recall_after_rerank": 0.5,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        },
+        {
+          "case": "pcna_cdn1a",
+          "status": "ok",
+          "n_chunks": 30,
+          "n_relevant_passages": 1,
+          "recall_vector": 0.0,
+          "recall_keyword": 1.0,
+          "recall_fused_before_rerank": 1.0,
+          "recall_after_rerank": 0.0,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        },
+        {
+          "case": "rash_raf1",
+          "status": "ok",
+          "n_chunks": 24,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        }
+      ],
+      "summary": {
+        "questions": 6,
+        "questions_with_a_relevant_passage": 2,
+        "recall_vector": 0.0,
+        "recall_keyword": 0.75,
+        "recall_fused_before_rerank": 0.75,
+        "recall_after_rerank": 0.25,
+        "rerank_changed_top_k": 5,
+        "generated": 6,
+        "intrinsic_hallucination_rate": 0.0,
+        "extrinsic_hallucination_rate": 0.0,
+        "citations_verified_rate": 1.0
+      }
+    },
+    {
+      "ablation": "no_cleaning",
+      "config": {
+        "clean": false,
+        "chunk_size": 700,
+        "chunk_overlap": 140,
+        "use_vector": true,
+        "use_keyword": true,
+        "use_rerank": true,
+        "verify_citations": true,
+        "top_k": 5,
+        "candidates": 20
+      },
+      "per_question": [
+        {
+          "case": "fat10_mad2",
+          "status": "ok",
+          "n_chunks": 3,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": false,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": []
+        },
+        {
+          "case": "b2cl1_bak",
+          "status": "ok",
+          "n_chunks": 15,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": []
+        },
+        {
+          "case": "cdk2_ccna2",
+          "status": "ok",
+          "n_chunks": 27,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": []
+        },
+        {
+          "case": "mdm2_p53",
+          "status": "ok",
+          "n_chunks": 33,
+          "n_relevant_passages": 2,
+          "recall_vector": 0.0,
+          "recall_keyword": 0.5,
+          "recall_fused_before_rerank": 0.5,
+          "recall_after_rerank": 0.5,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": []
+        },
+        {
+          "case": "pcna_cdn1a",
+          "status": "ok",
+          "n_chunks": 30,
+          "n_relevant_passages": 1,
+          "recall_vector": 0.0,
+          "recall_keyword": 1.0,
+          "recall_fused_before_rerank": 1.0,
+          "recall_after_rerank": 0.0,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": []
+        },
+        {
+          "case": "rash_raf1",
+          "status": "ok",
+          "n_chunks": 24,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": []
+        }
+      ],
+      "summary": {
+        "questions": 6,
+        "questions_with_a_relevant_passage": 2,
+        "recall_vector": 0.0,
+        "recall_keyword": 0.75,
+        "recall_fused_before_rerank": 0.75,
+        "recall_after_rerank": 0.25,
+        "rerank_changed_top_k": 5
+      }
+    },
+    {
+      "ablation": "keyword_only",
+      "config": {
+        "clean": true,
+        "chunk_size": 700,
+        "chunk_overlap": 140,
+        "use_vector": false,
+        "use_keyword": true,
+        "use_rerank": true,
+        "verify_citations": true,
+        "top_k": 5,
+        "candidates": 20
+      },
+      "per_question": [
+        {
+          "case": "fat10_mad2",
+          "status": "ok",
+          "n_chunks": 3,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": false,
+          "stages": {
+            "vector": false,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "first ubiquitin-like domain",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        },
+        {
+          "case": "b2cl1_bak",
+          "status": "ok",
+          "n_chunks": 15,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": false,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        },
+        {
+          "case": "cdk2_ccna2",
+          "status": "ok",
+          "n_chunks": 27,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": false,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        },
+        {
+          "case": "mdm2_p53",
+          "status": "ok",
+          "n_chunks": 33,
+          "n_relevant_passages": 2,
+          "recall_vector": 0.0,
+          "recall_keyword": 0.5,
+          "recall_fused_before_rerank": 0.5,
+          "recall_after_rerank": 0.5,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": false,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        },
+        {
+          "case": "pcna_cdn1a",
+          "status": "ok",
+          "n_chunks": 30,
+          "n_relevant_passages": 1,
+          "recall_vector": 0.0,
+          "recall_keyword": 1.0,
+          "recall_fused_before_rerank": 1.0,
+          "recall_after_rerank": 0.0,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": false,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        },
+        {
+          "case": "rash_raf1",
+          "status": "ok",
+          "n_chunks": 24,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": false,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        }
+      ],
+      "summary": {
+        "questions": 6,
+        "questions_with_a_relevant_passage": 2,
+        "recall_vector": 0.0,
+        "recall_keyword": 0.75,
+        "recall_fused_before_rerank": 0.75,
+        "recall_after_rerank": 0.25,
+        "rerank_changed_top_k": 5,
+        "generated": 6,
+        "intrinsic_hallucination_rate": 0.0,
+        "extrinsic_hallucination_rate": 0.0,
+        "citations_verified_rate": 1.0
+      }
+    },
+    {
+      "ablation": "vector_only",
+      "config": {
+        "clean": true,
+        "chunk_size": 700,
+        "chunk_overlap": 140,
+        "use_vector": true,
+        "use_keyword": false,
+        "use_rerank": true,
+        "verify_citations": true,
+        "top_k": 5,
+        "candidates": 20
+      },
+      "per_question": [
+        {
+          "case": "fat10_mad2",
+          "status": "ok",
+          "n_chunks": 3,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": false,
+          "stages": {
+            "vector": true,
+            "keyword": false,
+            "rerank": true
+          },
+          "notes": [
+            "keyword retrieval off"
+          ]
+        },
+        {
+          "case": "b2cl1_bak",
+          "status": "ok",
+          "n_chunks": 15,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": false,
+            "rerank": true
+          },
+          "notes": [
+            "keyword retrieval off"
+          ]
+        },
+        {
+          "case": "cdk2_ccna2",
+          "status": "ok",
+          "n_chunks": 27,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": false,
+            "rerank": true
+          },
+          "notes": [
+            "keyword retrieval off"
+          ]
+        },
+        {
+          "case": "mdm2_p53",
+          "status": "ok",
+          "n_chunks": 33,
+          "n_relevant_passages": 2,
+          "recall_vector": 0.0,
+          "recall_keyword": 0.0,
+          "recall_fused_before_rerank": 0.0,
+          "recall_after_rerank": 0.5,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": false,
+            "rerank": true
+          },
+          "notes": [
+            "keyword retrieval off"
+          ]
+        },
+        {
+          "case": "pcna_cdn1a",
+          "status": "ok",
+          "n_chunks": 30,
+          "n_relevant_passages": 1,
+          "recall_vector": 0.0,
+          "recall_keyword": 0.0,
+          "recall_fused_before_rerank": 0.0,
+          "recall_after_rerank": 0.0,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": false,
+            "rerank": true
+          },
+          "notes": [
+            "keyword retrieval off"
+          ]
+        },
+        {
+          "case": "rash_raf1",
+          "status": "ok",
+          "n_chunks": 24,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": false,
+            "rerank": true
+          },
+          "notes": [
+            "keyword retrieval off"
+          ]
+        }
+      ],
+      "summary": {
+        "questions": 6,
+        "questions_with_a_relevant_passage": 2,
+        "recall_vector": 0.0,
+        "recall_keyword": 0.0,
+        "recall_fused_before_rerank": 0.0,
+        "recall_after_rerank": 0.25,
+        "rerank_changed_top_k": 5
+      }
+    },
+    {
+      "ablation": "no_rerank",
+      "config": {
+        "clean": true,
+        "chunk_size": 700,
+        "chunk_overlap": 140,
+        "use_vector": true,
+        "use_keyword": true,
+        "use_rerank": false,
+        "verify_citations": true,
+        "top_k": 5,
+        "candidates": 20
+      },
+      "per_question": [
+        {
+          "case": "fat10_mad2",
+          "status": "ok",
+          "n_chunks": 3,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": false,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": false
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "first ubiquitin-like domain",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        },
+        {
+          "case": "b2cl1_bak",
+          "status": "ok",
+          "n_chunks": 15,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": false,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": false
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        },
+        {
+          "case": "cdk2_ccna2",
+          "status": "ok",
+          "n_chunks": 27,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": false,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": false
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        },
+        {
+          "case": "mdm2_p53",
+          "status": "ok",
+          "n_chunks": 33,
+          "n_relevant_passages": 2,
+          "recall_vector": 0.0,
+          "recall_keyword": 0.5,
+          "recall_fused_before_rerank": 0.5,
+          "recall_after_rerank": 0.5,
+          "rerank_changed_top_k": false,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": false
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        },
+        {
+          "case": "pcna_cdn1a",
+          "status": "ok",
+          "n_chunks": 30,
+          "n_relevant_passages": 1,
+          "recall_vector": 0.0,
+          "recall_keyword": 1.0,
+          "recall_fused_before_rerank": 1.0,
+          "recall_after_rerank": 1.0,
+          "rerank_changed_top_k": false,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": false
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        },
+        {
+          "case": "rash_raf1",
+          "status": "ok",
+          "n_chunks": 24,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": false,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": false
+          },
+          "notes": [],
+          "generation": {
+            "status": "ok",
+            "region": "",
+            "domain": "",
+            "intrinsic_hallucination": false,
+            "extrinsic_hallucination": false,
+            "unsupported_citations": [],
+            "all_citations_verified": true
+          }
+        }
+      ],
+      "summary": {
+        "questions": 6,
+        "questions_with_a_relevant_passage": 2,
+        "recall_vector": 0.0,
+        "recall_keyword": 0.75,
+        "recall_fused_before_rerank": 0.75,
+        "recall_after_rerank": 0.75,
+        "rerank_changed_top_k": 0,
+        "generated": 6,
+        "intrinsic_hallucination_rate": 0.0,
+        "extrinsic_hallucination_rate": 0.0,
+        "citations_verified_rate": 1.0
+      }
+    },
+    {
+      "ablation": "small_chunks",
+      "config": {
+        "clean": true,
+        "chunk_size": 300,
+        "chunk_overlap": 60,
+        "use_vector": true,
+        "use_keyword": true,
+        "use_rerank": true,
+        "verify_citations": true,
+        "top_k": 5,
+        "candidates": 20
+      },
+      "per_question": [
+        {
+          "case": "fat10_mad2",
+          "status": "ok",
+          "n_chunks": 5,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": []
+        },
+        {
+          "case": "b2cl1_bak",
+          "status": "ok",
+          "n_chunks": 32,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": []
+        },
+        {
+          "case": "cdk2_ccna2",
+          "status": "ok",
+          "n_chunks": 66,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": []
+        },
+        {
+          "case": "mdm2_p53",
+          "status": "ok",
+          "n_chunks": 83,
+          "n_relevant_passages": 2,
+          "recall_vector": 0.0,
+          "recall_keyword": 0.0,
+          "recall_fused_before_rerank": 0.0,
+          "recall_after_rerank": 0.5,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": []
+        },
+        {
+          "case": "pcna_cdn1a",
+          "status": "ok",
+          "n_chunks": 74,
+          "n_relevant_passages": 1,
+          "recall_vector": 0.0,
+          "recall_keyword": 1.0,
+          "recall_fused_before_rerank": 1.0,
+          "recall_after_rerank": 0.0,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": []
+        },
+        {
+          "case": "rash_raf1",
+          "status": "ok",
+          "n_chunks": 56,
+          "n_relevant_passages": 0,
+          "recall_vector": null,
+          "recall_keyword": null,
+          "recall_fused_before_rerank": null,
+          "recall_after_rerank": null,
+          "rerank_changed_top_k": true,
+          "stages": {
+            "vector": true,
+            "keyword": true,
+            "rerank": true
+          },
+          "notes": []
+        }
+      ],
+      "summary": {
+        "questions": 6,
+        "questions_with_a_relevant_passage": 2,
+        "recall_vector": 0.0,
+        "recall_keyword": 0.5,
+        "recall_fused_before_rerank": 0.5,
+        "recall_after_rerank": 0.25,
+        "rerank_changed_top_k": 6
+      }
+    }
+  ]
+}

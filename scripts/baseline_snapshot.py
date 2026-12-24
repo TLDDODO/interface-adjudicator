@@ -26,11 +26,16 @@ def git_json(rev: str, path: str):
 
 
 def _head() -> str:
-    """The commit this snapshot describes, so a stale snapshot is visibly stale."""
+    """The tree this snapshot describes, so a stale snapshot is visibly stale. A dirty tree
+    is said to be dirty: the measurement is then of neither the named commit nor any other,
+    which is exactly what a reader needs to know."""
     try:
         out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                              capture_output=True, text=True, timeout=30)
-        return out.stdout.strip() or "unknown"
+        head = out.stdout.strip() or "unknown"
+        dirty = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT,
+                               capture_output=True, text=True, timeout=30)
+        return f"{head} plus uncommitted changes" if dirty.stdout.strip() else head
     except Exception:
         return "unknown"
 

@@ -32,6 +32,25 @@ def test_the_md_file_itself_is_well_formed():
     assert {truth[p] for p in (160, 161, 162, 163, 164, 165)} == {"C", "Y", "G", "I"}
 
 
+def wrong_labels(text: str, truth: dict[int, str]) -> list[tuple[str, str]]:
+    """Labels in `text` that contradict `truth`, as (written, correct).
+
+    A wrong label is exempt only when the same line also names the correct one, i.e. when
+    the text is recording the mistake rather than making it ("wrote L31 where the MD data
+    has K31"). Nothing else gets a pass.
+    """
+    found = []
+    for match in LABEL.finditer(text):
+        aa, pos = match.group(1), int(match.group(2))
+        if pos not in truth or truth[pos] == aa:
+            continue
+        correct = f"{truth[pos]}{pos}"
+        if correct in text:
+            continue
+        found.append((match.group(0), correct))
+    return found
+
+
 def test_no_file_names_a_fat10_residue_with_the_wrong_letter():
     truth = _truth()
     wrong = []
@@ -40,41 +59,21 @@ def test_no_file_names_a_fat10_residue_with_the_wrong_letter():
             if path.name == SELF:
                 continue
             for lineno, text in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                for match in LABEL.finditer(text):
-                    aa, pos = match.group(1), int(match.group(2))
-                    if pos not in truth or truth[pos] == aa:
-                        continue
-                    # A wrong label is allowed only where the line also names the right one,
-                    # i.e. where the text is recording the mistake rather than making it
-                    # ("wrote L31 where the MD data has K31"). Nothing else gets a pass.
-                    if f"{truth[pos]}{pos}" in text:
-                        continue
-                    wrong.append(f"{path.relative_to(ROOT)}:{lineno} wrote "
-                                 f"{match.group(0)} but the MD data has {truth[pos]}{pos}")
+                for written, correct in wrong_labels(text, truth):
+                    wrong.append(f"{path.relative_to(ROOT)}:{lineno} wrote {written} but the "
+                                 f"MD data has {correct}")
     assert not wrong, "residue labels contradicting analysis/md_interface_scores.json:\n" + \
                       "\n".join(wrong)
 
 
-def test_the_scan_would_catch_a_wrong_label(tmp_path):
+def test_the_scan_would_catch_a_wrong_label():
     """The check is only worth having if it fails on the mistake it was written for."""
     truth = _truth()
-    sample = "the dossier reported L31 and R60 as contacts"
-    found = [(m.group(0), truth[int(m.group(2))] + m.group(2))
-             for m in LABEL.finditer(sample)
-             if int(m.group(2)) in truth and truth[int(m.group(2))] != m.group(1)]
-    assert found == [("L31", "K31")]
+    assert wrong_labels("the dossier reported L31 and R60 as contacts", truth) == [("L31", "K31")]
 
 
 def test_a_line_that_records_the_mistake_is_allowed_but_only_with_the_right_label():
-    """Prose documenting the error may quote it, as long as it also gives the correct label."""
+    """Prose documenting the error may quote it, as long as it gives the correct label too."""
     truth = _truth()
-
-    def flagged(text: str) -> bool:
-        for m in LABEL.finditer(text):
-            aa, pos = m.group(1), int(m.group(2))
-            if pos in truth and truth[pos] != aa and f"{truth[pos]}{pos}" not in text:
-                return True
-        return False
-
-    assert flagged("the dossier reported L31 as a contact")
-    assert not flagged("L31 was written where the MD data has K31")
+    assert wrong_labels("the dossier reported L31 as a contact", truth)
+    assert not wrong_labels("L31 was written where the MD data has K31", truth)
