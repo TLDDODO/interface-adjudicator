@@ -1,9 +1,9 @@
 {
   "status": "ok",
   "source": "results/runs.jsonl",
-  "log_lines": 113,
+  "log_lines": 172,
   "log_composition": {
-    "benchmark_case_lines": 90,
+    "benchmark_case_lines": 149,
     "non_benchmark_lines": 23,
     "non_benchmark_by_kind": {
       "agent": 8,
@@ -14,30 +14,30 @@
   "excluded_lines_without_activity": 30,
   "groups": {
     "benchmark_agent": {
-      "queries": 30,
-      "mean_tool_calls": 15.7,
+      "queries": 59,
+      "mean_tool_calls": 15.508474576271,
       "mean_databases": 3.0,
       "databases_used": [
         "PDBe",
         "PubMed",
         "UniProt"
       ],
-      "mean_data_api_calls": 13.733333333333,
-      "mean_failed_data_api_calls": 0.066666666667,
-      "mean_llm_calls": 6.9,
-      "mean_records_processed": 476.666666666667,
-      "median_wall_clock_s": 27.61,
-      "mean_cost_usd": 0.003948388267,
-      "mean_prompt_tokens": 41601.566666666666,
-      "mean_completion_tokens": 2683.966666666667,
+      "mean_data_api_calls": 14.254237288136,
+      "mean_failed_data_api_calls": 0.033898305085,
+      "mean_llm_calls": 6.610169491525,
+      "mean_records_processed": 942.237288135593,
+      "median_wall_clock_s": 23.235,
+      "mean_cost_usd": 0.004726595051,
+      "mean_prompt_tokens": 58795.69491525424,
+      "mean_completion_tokens": 2795.898305084746,
       "mean_calls_by_database": {
-        "PDBe": 4.0,
-        "PubMed": 3.033333333333,
-        "UniProt": 6.7
+        "PDBe": 5.118644067797,
+        "PubMed": 2.423728813559,
+        "UniProt": 6.71186440678
       }
     },
     "benchmark_baseline": {
-      "queries": 30,
+      "queries": 60,
       "mean_tool_calls": 0.0,
       "mean_databases": 0.0,
       "databases_used": [],
@@ -45,7 +45,7 @@
       "mean_failed_data_api_calls": 0.0,
       "mean_llm_calls": 1.0,
       "mean_records_processed": 0.0,
-      "median_wall_clock_s": 0.7075,
+      "median_wall_clock_s": 0.6925,
       "mean_cost_usd": 5.8632e-05,
       "mean_prompt_tokens": 122.4,
       "mean_completion_tokens": 58.0,

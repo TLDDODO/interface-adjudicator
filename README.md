@@ -32,17 +32,21 @@ don't want to use the web page or an MCP client directly.*
 ## Key results
 
 <!-- GENERATED:KEYRESULTS:START -->
-| Metric | Value |
-|---|---|
-| Benchmark accuracy — agent (with tools) | 0.47 |
-| Benchmark accuracy — no-tool baseline | 0.70 |
-| Injected errors caught | 6 / 7 (86%) |
-| Time per query (median, agent) | 23.4 s |
-| Cost per query (mean, agent) | $0.0048 |
+| Metric | Value | Reproduce |
+|---|---|---|
+| Benchmark accuracy — agent (with tools) | 0.87 | `python scripts/run_benchmark.py --runs 3` |
+| Benchmark accuracy — no-tool baseline | 0.63 | `python scripts/run_benchmark.py --runs 3` |
+| Verdict stability across runs — agent | 0.87 | `python scripts/run_benchmark.py --runs 3` |
+| Injected data errors caught | 6 / 7 (86%) | `python scripts/run_error_injection.py` |
+| Network failures degraded cleanly (no crash, no invented value) | 6 / 6 (100%) | `python scripts/run_error_injection.py` |
+| Time per query (median, agent) | 16.1 s | `python scripts/run_benchmark.py --runs 3` |
+| Cost per query (mean, agent) | $0.0047 | `python scripts/run_benchmark.py --runs 3` |
+| HTTP cache hit rate during that run | 94.7% (180/190) | `python -m agent.httpcache` |
+| Benchmark wall clock, sequential vs concurrent | 105.3 s -> 45.8 s (2.3x) | `python scripts/measure_concurrency.py` |
 
-5 protein pairs, 3 run(s) each, model `deepseek-chat`, generated 2026-12-24T10:06:35Z. Full numbers, scoring rule and the training-data caveat for the baseline: [`results/benchmark.md`](results/benchmark.md), [`docs/benchmark_design.md`](docs/benchmark_design.md).
+5 protein pairs, 3 run(s) each, model `deepseek-chat`, generated 2026-12-24T10:39:52Z. Full numbers, scoring rule and the training-data caveat for the baseline: [`results/benchmark.md`](results/benchmark.md), [`docs/benchmark_design.md`](docs/benchmark_design.md).
 
-**The no-tool baseline currently scores higher than the agent, by 0.233** (0.700 vs 0.467). On this benchmark and this model the tools do not pay for themselves. Read neither number as interface accuracy on its own: a prediction counts as a hit when it is no longer than 2x the true interface *span*, so for a spread-out interface that limit can exceed the whole protein and a near-whole-chain guess passes. Which hits came from wide guesses, and how this run compares with the previous one, are in [`results/baseline_snapshot.md`](results/baseline_snapshot.md); the per-verdict breakdown is in [`results/failure_analysis.md`](results/failure_analysis.md).
+**The agent scores +0.233 above the no-tool baseline** (0.867 vs 0.633). Read neither number as interface accuracy on its own: a prediction counts as a hit when it is no longer than 2x the true interface *span*, so for a spread-out interface that limit can exceed the whole protein and a near-whole-chain guess passes. Which hits came from wide guesses, and how this run compares with the previous one, are in [`results/baseline_snapshot.md`](results/baseline_snapshot.md); the per-verdict breakdown is in [`results/failure_analysis.md`](results/failure_analysis.md).
 <!-- GENERATED:KEYRESULTS:END -->
 
 ## Quick start
@@ -134,6 +138,9 @@ non-programmers to use it.
 | **Generalised inputs** (`agent/cases.py`, `cases/`) | tools take the protein pair from a case instead of FAT10/MAD2 constants |
 | **Terminal-proximity trap check** (`agent/structures.py`) | flags an interface that is mostly packed against a chain terminus — a reported prediction failure mode — as `caution`, with the reason |
 | **ipTM triage** (`agent/cases.py`) | routes a pair by its AlphaFold ipTM into working-model / caution / unresolved, using the community's cut-offs |
+| **Partner-interface evidence** (`agent/partners.py`, `get_partner_interfaces` in `agent/tools.py`) | the face each protein uses in solved complexes with *other* partners, from PDBe, with the pair's own complexes withheld — proteins reuse binding surfaces, so this is a real pointer to where an unsolved interface sits |
+| **Bounded-concurrency benchmark + on-disk cache + retrying fetch** (`agent/benchmark.py`, `agent/httpcache.py`, `agent/net.py`) | the benchmark ran serially and re-fetched everything each time; an upstream hiccup crashed a run instead of degrading |
+| **Network-layer error injection** (`agent/error_injection.py`) | the data-injection suite tested bad *values*; this tests bad *connections* — timeout, reset, 429, half-written body |
 | **Live PDBe query wired in** | v1 described it but did not call it; the README status now matches the code |
 | **Dify access** (`docs/openapi.json`, `docs/dify_setup.md`, `docs/user_guide.md`) | lets non-technical scientists use it through the existing API |
 | **Business case** (`docs/business_case.md`) | manual vs agent workflow, cost and time per run, risks |
@@ -141,23 +148,39 @@ non-programmers to use it.
 The FAT10–MAD2 finding is unchanged: the MD interface (C-terminal) and the literature/NMR
 expectation (UBL1 6–81) are reported as a contradiction, without declaring a winner.
 
+### What the partner-interface source changed, measured
+
+<!-- GENERATED:T6EFFECT:START -->
+Three live benchmark runs, model `deepseek-chat`, 5 pairs x 3 runs, same scoring rule (`python scripts/run_benchmark.py --runs 3`; the run files are in [`results/t6_runs/`](results/t6_runs/)).
+
+| run | agent | no-tool baseline | agent protein hits | agent runs that errored |
+|---|---|---|---|---|
+| before `get_partner_interfaces` | 0.467 | 0.700 | 14/30 | 0 |
+| with `get_partner_interfaces` | 0.800 | 0.633 | 24/30 | 1 |
+| after the malformed-tool-call fix | 0.867 | 0.633 | 26/30 | 0 |
+
+The agent moved **+0.400** (0.467 -> 0.867) and the no-tool baseline **-0.067** (0.700 -> 0.633). Nothing in the baseline's path was changed between these runs, so its movement is the run-to-run variance of the model's own answers at this sample size. Read the agent's change against that, not against zero.
+
+Two changes sit between the first run and the last and both are reported rather than one credited: the new evidence source, and a fix that stops a wrongly-argued tool call from ending a run (`agent/run_agent.py` now hands the error back to the model). Cases that moved: `b2cl1_bak` 0.500 -> 0.667, `cdk2_ccna2` 0.333 -> 1.000, `mdm2_p53` 0.667 -> 1.000, `rash_raf1` 0.167 -> 1.000.
+<!-- GENERATED:T6EFFECT:END -->
+
 ### Results
 
 <!-- GENERATED:BENCHMARK:START -->
-Model `deepseek-chat`, 3 run(s) per case and arm, generated 2026-12-24T10:06:35Z. Score = mean of the two proteins' region hits (recall ≥ 50%, predicted length ≤ 2× the true span).
+Model `deepseek-chat`, 3 run(s) per case and arm, generated 2026-12-24T10:39:52Z. Score = mean of the two proteins' region hits (recall ≥ 50%, predicted length ≤ 2× the true span).
 
 | pair | truth PDB | agent | no-tool baseline |
 |---|---|---|---|
-| B2CL1-BAK | 1BXL | 0.50 | 0.50 |
-| CDK2-CCNA2 | 1FIN | 0.33 | 1.00 |
-| MDM2-P53 | 1YCR | 0.67 | 1.00 |
-| PCNA-CDN1A | 1AXC | 0.67 | 1.00 |
-| RASH-RAF1 | 4G0N | 0.17 | 0.00 |
-| **overall** | | **0.47** | **0.70** |
+| B2CL1-BAK | 1BXL | 0.67 | 0.50 |
+| CDK2-CCNA2 | 1FIN | 1.00 | 1.00 |
+| MDM2-P53 | 1YCR | 1.00 | 1.00 |
+| PCNA-CDN1A | 1AXC | 0.67 | 0.67 |
+| RASH-RAF1 | 4G0N | 1.00 | 0.00 |
+| **overall** | | **0.87** | **0.63** |
 
 Error injection (FAT10–MAD2): 6 of 7 injected errors caught (86%); passed through 1; inconclusive 0.
 
-**The no-tool baseline currently scores higher than the agent, by 0.233** (0.700 vs 0.467). On this benchmark and this model the tools do not pay for themselves. Read neither number as interface accuracy on its own: a prediction counts as a hit when it is no longer than 2x the true interface *span*, so for a spread-out interface that limit can exceed the whole protein and a near-whole-chain guess passes. Which hits came from wide guesses, and how this run compares with the previous one, are in [`results/baseline_snapshot.md`](results/baseline_snapshot.md); the per-verdict breakdown is in [`results/failure_analysis.md`](results/failure_analysis.md).
+**The agent scores +0.233 above the no-tool baseline** (0.867 vs 0.633). Read neither number as interface accuracy on its own: a prediction counts as a hit when it is no longer than 2x the true interface *span*, so for a spread-out interface that limit can exceed the whole protein and a near-whole-chain guess passes. Which hits came from wide guesses, and how this run compares with the previous one, are in [`results/baseline_snapshot.md`](results/baseline_snapshot.md); the per-verdict breakdown is in [`results/failure_analysis.md`](results/failure_analysis.md).
 
 Full table (stability, latency, cost): [`results/benchmark.md`](results/benchmark.md).
 <!-- GENERATED:BENCHMARK:END -->

@@ -1,0 +1,117 @@
+{
+  "status": "ok",
+  "runs": [
+    {
+      "run": "1_before_partner_interfaces",
+      "label": "before `get_partner_interfaces`",
+      "generated_at": "2026-12-24T10:06:35Z",
+      "model": "deepseek-chat",
+      "runs_per_case": 3,
+      "n_cases": 5,
+      "agent": {
+        "mean_score": 0.4666666666666667,
+        "protein_hits": 14,
+        "protein_total": 30,
+        "stability": 0.6666666666666666,
+        "n_errors": 0,
+        "median_latency_s": 23.368,
+        "mean_cost_usd": 0.0047703525333333335
+      },
+      "baseline": {
+        "mean_score": 0.7,
+        "protein_hits": 21,
+        "stability": 1.0,
+        "n_errors": 0
+      },
+      "per_case_agent": {
+        "b2cl1_bak": 0.5,
+        "cdk2_ccna2": 0.3333333333333333,
+        "mdm2_p53": 0.6666666666666666,
+        "pcna_cdn1a": 0.6666666666666666,
+        "rash_raf1": 0.16666666666666666
+      }
+    },
+    {
+      "run": "2_with_partner_interfaces",
+      "label": "with `get_partner_interfaces`",
+      "generated_at": "2026-12-24T10:37:27Z",
+      "model": "deepseek-chat",
+      "runs_per_case": 3,
+      "n_cases": 5,
+      "agent": {
+        "mean_score": 0.8,
+        "protein_hits": 24,
+        "protein_total": 30,
+        "stability": 0.8666666666666666,
+        "n_errors": 1,
+        "median_latency_s": 20.8335,
+        "mean_cost_usd": 0.006470078
+      },
+      "baseline": {
+        "mean_score": 0.6333333333333333,
+        "protein_hits": 19,
+        "stability": 0.9333333333333333,
+        "n_errors": 0
+      },
+      "per_case_agent": {
+        "b2cl1_bak": 0.8333333333333334,
+        "cdk2_ccna2": 1.0,
+        "mdm2_p53": 1.0,
+        "pcna_cdn1a": 1.0,
+        "rash_raf1": 0.16666666666666666
+      }
+    },
+    {
+      "run": "3_after_dispatch_fix",
+      "label": "after the malformed-tool-call fix",
+      "generated_at": "2026-12-24T10:39:52Z",
+      "model": "deepseek-chat",
+      "runs_per_case": 3,
+      "n_cases": 5,
+      "agent": {
+        "mean_score": 0.8666666666666667,
+        "protein_hits": 26,
+        "protein_total": 30,
+        "stability": 0.8666666666666666,
+        "n_errors": 0,
+        "median_latency_s": 16.056,
+        "mean_cost_usd": 0.004655757866666667
+      },
+      "baseline": {
+        "mean_score": 0.6333333333333333,
+        "protein_hits": 19,
+        "stability": 0.9333333333333333,
+        "n_errors": 0
+      },
+      "per_case_agent": {
+        "b2cl1_bak": 0.6666666666666666,
+        "cdk2_ccna2": 1.0,
+        "mdm2_p53": 1.0,
+        "pcna_cdn1a": 0.6666666666666666,
+        "rash_raf1": 1.0
+      }
+    }
+  ],
+  "agent_score_change": 0.4,
+  "baseline_score_change": -0.0667,
+  "agent_hits_change": 12,
+  "cases_that_moved": {
+    "b2cl1_bak": [
+      0.5,
+      0.6666666666666666
+    ],
+    "cdk2_ccna2": [
+      0.3333333333333333,
+      1.0
+    ],
+    "mdm2_p53": [
+      0.6666666666666666,
+      1.0
+    ],
+    "rash_raf1": [
+      0.16666666666666666,
+      1.0
+    ]
+  },
+  "note": "The baseline arm's own change is the run-to-run variance of the model's answers at this sample size: nothing in its path was altered between these runs. Read the agent's change against it, not against zero."
+}

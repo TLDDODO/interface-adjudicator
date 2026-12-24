@@ -14,7 +14,7 @@ import re
 import urllib.parse
 import urllib.request
 
-from . import metrics
+from . import metrics, net
 
 from .llm_client import make_client, MODEL
 
@@ -22,8 +22,17 @@ EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 
 
 def _get(url: str) -> str:
-    with urllib.request.urlopen(url, timeout=25) as r:
-        return r.read().decode()
+    """Retrying, cached GET. Raises net.UpstreamUnavailable once the attempts are spent."""
+    return net.fetch(url, source="PubMed").decode()
+
+
+def _parse_json(raw: str, url: str) -> dict:
+    """A truncated or malformed body is an upstream failure, not a crash site."""
+    try:
+        return json.loads(raw)
+    except (json.JSONDecodeError, TypeError) as exc:
+        raise net.UpstreamUnavailable("PubMed", url, 1,
+                                      f"malformed response body: {type(exc).__name__}") from exc
 
 
 def _extract_json(text: str) -> dict:
@@ -45,7 +54,12 @@ def search_pubmed(query: str, retmax: int = 5, exclude_pmids=()):
     except Exception:
         metrics.call("PubMed", 0, ok=False)
         raise
-    found = json.loads(es)["esearchresult"]["idlist"]
+    try:
+        found = _parse_json(es, EUTILS)["esearchresult"]["idlist"]
+    except (KeyError, TypeError) as exc:
+        metrics.call("PubMed", 0, ok=False)
+        raise net.UpstreamUnavailable("PubMed", EUTILS, 1,
+                                      f"unexpected response shape: {type(exc).__name__}") from exc
     metrics.call("PubMed", len(found))
     ids = [i for i in found if i not in exclude_pmids][:retmax]
     if not ids:

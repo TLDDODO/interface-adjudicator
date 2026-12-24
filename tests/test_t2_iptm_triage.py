@@ -74,7 +74,7 @@ def test_a_boolean_is_not_silently_a_perfect_iptm():
 
 def test_a_numeric_string_is_accepted_so_form_input_need_not_be_converted():
     assert iptm_triage("0.72")["band"] == "caution"
-    assert load_case.__module__                      # keep the import used
+    assert iptm_triage("0.95")["band"] == "working_model"
 
 
 def test_a_case_file_can_carry_an_iptm(tmp_path):

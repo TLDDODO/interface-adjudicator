@@ -168,9 +168,35 @@ def test_leak_filter_does_not_repeat_its_pdbe_requests_within_a_run(monkeypatch)
         leakage.guard({"x": 1}, case)
     assert len([u for u in seen if "pdbe/search" in u]) == 2  # one request per protein, then cached
     assert metrics.summary(d)["by_database"]["PDBe"]["calls"] == 2
-    leakage.clear_cache()                                     # a new run asks again
-    leakage.guard({"x": 1}, case)
+
+
+def test_a_new_run_refetches_the_filter_set_when_the_disk_cache_is_off(monkeypatch):
+    """clear_cache() drops the in-run memo, so without the on-disk cache the next run asks
+    PDBe again - the behaviour before agent/httpcache.py existed."""
+    monkeypatch.setenv("HTTP_CACHE", "off")
+    seen = _serve(monkeypatch)
+    case = cases.find_case("mdm2_p53")
+    banned_first = leakage.co_complex_entries(case)
+    assert len([u for u in seen if "pdbe/search" in u]) == 2
+    leakage.clear_cache()
+    banned_again = leakage.co_complex_entries(case)
     assert len([u for u in seen if "pdbe/search" in u]) == 4
+    assert banned_again == banned_first
+
+
+def test_the_disk_cache_spares_the_next_run_the_same_pdbe_requests(monkeypatch):
+    """With the cache on, a new run reuses the stored bodies and makes no new request. The
+    filter set it produces must be identical to the one the network produced."""
+    seen = _serve(monkeypatch)
+    case = cases.find_case("mdm2_p53")
+    banned_first = leakage.co_complex_entries(case)
+    assert len([u for u in seen if "pdbe/search" in u]) == 2
+
+    leakage.clear_cache()                                     # a new run, same process
+    banned_again = leakage.co_complex_entries(case)
+    assert len([u for u in seen if "pdbe/search" in u]) == 2  # served from sqlite, no new request
+    assert banned_again == banned_first                       # and the guard is unchanged
+    assert banned_first                                        # the filter is not empty
 
 
 def test_baseline_run_has_no_data_activity(monkeypatch, runlog_path):

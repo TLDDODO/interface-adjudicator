@@ -12,3 +12,6 @@ _build/
 # Runtime-generated reports; keep the directory, ignore its contents.
 outputs/*
 !outputs/.gitkeep
+
+# on-disk HTTP cache (agent/httpcache.py) - regenerated on demand, never committed
+results/http_cache.sqlite*

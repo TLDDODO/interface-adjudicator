@@ -17,7 +17,7 @@ import urllib.request
 from functools import lru_cache
 from pathlib import Path
 
-from . import metrics
+from . import metrics, net
 from .cases import Case
 
 EVIDENCE_PATH = Path(__file__).resolve().parent.parent / "docs" / "benchmark_evidence" / "evidence.json"
@@ -39,10 +39,12 @@ def _live_entries(acc: str, timeout: float = 20) -> frozenset[str]:
     the guard does not repeat the same two PDBe requests after every tool call."""
     q = urllib.parse.urlencode({"q": f"uniprot_accession:{acc}", "fl": "pdb_id",
                                 "rows": "20000", "wt": "json"})
+    url = "https://www.ebi.ac.uk/pdbe/search/pdb/select?" + q
     try:
-        with urllib.request.urlopen("https://www.ebi.ac.uk/pdbe/search/pdb/select?" + q,
-                                    timeout=timeout) as r:
-            ids = frozenset(d["pdb_id"].upper() for d in json.load(r)["response"]["docs"])
+        # Same URL, same parsing, same resulting filter set as before; the on-disk cache
+        # (agent/httpcache.py) only saves repeating the request in the next run.
+        body = net.fetch(url, source="PDBe")
+        ids = frozenset(d["pdb_id"].upper() for d in json.loads(body)["response"]["docs"])
     except Exception:
         metrics.call("PDBe", 0, ok=False)
         raise

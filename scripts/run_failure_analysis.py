@@ -9,11 +9,12 @@ and true span, using the thresholds in agent/scoring.py.
 
 Classes, applied in this order (the first that matches wins):
 
-  parse_failure  the run did not yield a usable submission for this protein: it errored,
-                 submitted no predicted_regions, or submitted an entry for this accession
-                 that the scorer could not read (so its predicted length is 0).
-  no_evidence    a well-formed submission that simply contains no region for this
-                 protein - the agent had nothing to offer for it.
+  parse_failure  the run did not yield a readable submission: it errored, submitted no
+                 predicted_regions at all (None, or not a list), or submitted an entry
+                 naming this accession that the scorer could not read (predicted length 0).
+                 It is also the safety net for a miss these rules cannot otherwise explain.
+  no_evidence    a readable submission that contains no region for this protein - including
+                 an empty list - so the agent offered nothing for it.
   span_exceeded  the predicted region is longer than MAX_SPAN_RATIO x the true interface
                  span, so the span guard rejects it however good the recall is.
   range_shift    the predicted region is within the span limit but recall is below
@@ -42,8 +43,9 @@ DESCRIPTIONS = {
     "span_exceeded": f"predicted region longer than {MAX_SPAN_RATIO}x the true interface span, "
                      f"so the span guard rejects it whatever the recall",
     "no_evidence": "a well-formed submission containing no region for this protein",
-    "parse_failure": "no usable submission for this protein: the run errored, submitted no "
-                     "predicted_regions, or submitted an entry the scorer could not read",
+    "parse_failure": "no readable submission: the run errored, submitted no predicted_regions "
+                     "at all, or submitted an entry naming this protein that the scorer could not "
+                     "read; also the safety net for a miss these rules cannot otherwise explain",
     "none": "a hit - no failure to attribute",
 }
 
@@ -70,7 +72,9 @@ def classify(run: dict, accession: str, per_protein: dict) -> str:
         return "span_exceeded"
     if per_protein.get("recall", 0.0) < RECALL_MIN:
         return "range_shift"
-    # not a hit, yet recall and span both pass: the scorer's own rule disagrees
+    # Not a hit, yet recall and span both pass. scoring.score_protein cannot produce this
+    # (hit is true exactly when those two hold and R is non-empty), so reaching here means the
+    # recorded verdict and the recorded numbers disagree. Counted, never silently dropped.
     return "parse_failure"
 
 

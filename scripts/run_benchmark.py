@@ -27,6 +27,9 @@ def main(argv=None) -> int:
     ap.add_argument("--model", default=MODEL)
     ap.add_argument("--max-steps", type=int, default=12)
     ap.add_argument("--out", default="results")
+    ap.add_argument("--concurrency", type=int, default=None,
+                    help="runs in flight at once (default $BENCHMARK_CONCURRENCY or 4; a "
+                         "dry run is always 1)")
     args = ap.parse_args(argv)
 
     if args.render_only:
@@ -40,7 +43,8 @@ def main(argv=None) -> int:
         return 0
     runs = args.runs or (1 if args.dry_run else 3)
     data = benchmark.run_benchmark(benchmark.load_cases(args.cases), runs, dry_run=args.dry_run,
-                                   model=args.model, max_steps=args.max_steps)
+                                   model=args.model, max_steps=args.max_steps,
+                                   concurrency=args.concurrency)
     benchmark.write_outputs(data, args.out)
     print(f"wrote {args.out}/benchmark.json and {args.out}/benchmark.md")
     return 0

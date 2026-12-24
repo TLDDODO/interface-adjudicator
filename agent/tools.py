@@ -5,7 +5,9 @@ import re
 import urllib.request
 from dataclasses import asdict
 
-from . import leakage, metrics
+from pydantic import BaseModel, Field, ValidationError
+
+from . import leakage, metrics, net, partners
 from .cases import active_case
 from .structures import (FAT10_UNIPROT, NTERM_UBL_RANGE, canonical_map,
                          mcp_structures, offline_structures)
@@ -58,6 +60,9 @@ def search_literature(query: str | None = None) -> dict:
             from .literature import search_pubmed
             ids, abstracts = search_pubmed(
                 query, exclude_pmids=leakage.co_complex_pmids(case) if case.benchmark else ())
+        except net.UpstreamUnavailable as exc:
+            return {"retrieved_live": False, **exc.as_pending(
+                "PubMed could not be reached; no literature claim is substituted for this pair")}
         except Exception as exc:
             return {"retrieved_live": False, "error": type(exc).__name__}
         return {"retrieved_live": bool(abstracts.strip()), "pmids": ids, "abstracts": abstracts[:4000]}
@@ -89,8 +94,7 @@ def convene_debate() -> dict:
 def _uniprot_features(acc: str) -> dict:
     url = f"https://rest.uniprot.org/uniprotkb/{acc}.json"
     try:
-        with urllib.request.urlopen(url, timeout=20) as resp:
-            j = json.loads(resp.read().decode())
+        j = json.loads(net.fetch(url, source="UniProt").decode())
     except Exception:
         metrics.call("UniProt", 0, ok=False)
         raise
@@ -167,6 +171,117 @@ def _fetch_structures(uniprot: str) -> dict:
     return out
 
 
+# --- partner interfaces (T6) ---------------------------------------------------------
+# Input and output are validated by pydantic. A validation failure returns `pending` with
+# the reason: a malformed accession or an unexpected payload shape must never reach the
+# agent as if it were evidence, and must never raise out of a tool call either.
+_ACCESSION = r"^([OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2})$"
+
+
+class _PartnerQuery(BaseModel):
+    uniprot: str = Field(pattern=_ACCESSION)
+
+
+class _PartnerFace(BaseModel):
+    partner_accession: str | None = None
+    partner_name: str
+    pdb_ids: list[str]
+    residues: list[int]
+    regions: list[list[int]]
+    n_residues: int
+
+
+class _PartnerInterfaces(BaseModel):
+    uniprot: str
+    live: bool
+    source: str
+    evidence_type: str
+    sequence_length: int | None = None
+    n_partners: int
+    partners: list[_PartnerFace]
+    recurrent_residues: list[int]
+    recurrent_regions: list[list[int]]
+    withheld: dict
+    note: str
+
+
+def _pending(uniprot: str, reason: str, **extra) -> dict:
+    return {"uniprot": uniprot, "status": "pending", "real": False, "live": False,
+            "reason": reason, **extra}
+
+
+def get_partner_interfaces(uniprot: str) -> dict:
+    """Residue faces this protein uses in solved complexes with OTHER partners (PDBe).
+
+    Proteins reuse binding surfaces, so a residue that is in the interface against several
+    different partners is interface-prone. For a benchmark pair every complex of the two
+    proteins under study is withheld, so this can never hand over the answer.
+    """
+    try:
+        query = _PartnerQuery(uniprot=uniprot.strip().upper())
+    except ValidationError:
+        return _pending(uniprot, f"{uniprot!r} is not a UniProt accession, so no query was made")
+    acc = query.uniprot
+    case = active_case()
+
+    try:
+        payload = partners.fetch_payload(acc)
+    except net.UpstreamUnavailable as exc:
+        metrics.call("PDBe", 0, ok=False)
+        return _pending(acc, f"PDBe could not be reached after {exc.attempts} attempts; "
+                             f"no partner face is substituted", error=exc.last_error)
+    except Exception as exc:
+        metrics.call("PDBe", 0, ok=False)
+        return _pending(acc, f"the PDBe partner-interface query failed: {type(exc).__name__}")
+
+    banned = leakage.co_complex_entries(case) if case.benchmark else set()
+    try:
+        parsed = partners.parse(payload, acc,
+                               exclude_accessions=(case.uniprot_a, case.uniprot_b),
+                               banned_pdb_ids=banned)
+    except Exception as exc:
+        metrics.call("PDBe", 0, ok=False)
+        return _pending(acc, f"the PDBe partner-interface payload could not be read: "
+                             f"{type(exc).__name__}")
+
+    # Tolerant of a malformed shape: the schema check below is what rejects it, and this
+    # counter must not raise before the check gets a chance to run.
+    kept = parsed.get("partners") or []
+    metrics.call("PDBe", sum(p.get("n_residues", 0) for p in kept if isinstance(p, dict)))
+    if not kept:
+        withheld = parsed["withheld"]
+        if withheld["partners"] or withheld["residues"]:
+            reason = (f"every partner face for {acc} came from a complex that is held out for "
+                      f"this pair, so nothing can be shown "
+                      f"({withheld['partners']} partner(s), {withheld['residues']} residue(s) "
+                      f"withheld by the leakage filter)")
+        else:
+            reason = f"PDBe lists no interface residues for {acc} with any partner"
+        return _pending(acc, reason, withheld=withheld)
+
+    out = {
+        "uniprot": acc, "live": True,
+        "source": "PDBe graph-api interface_residues",
+        "evidence_type": "LIVE - interface residues observed in solved complexes with other partners",
+        "sequence_length": parsed["sequence_length"],
+        "n_partners": parsed["n_partners"], "partners": parsed["partners"],
+        "recurrent_residues": parsed["recurrent_residues"],
+        "recurrent_regions": parsed["recurrent_regions"],
+        "withheld": parsed["withheld"],
+        "note": "Each partner row is a face this protein uses against THAT partner, with the PDB "
+                "entries showing it. `recurrent_residues` are in the interface against two or more "
+                "different partners, which is the stronger signal: proteins reuse binding faces. "
+                "This is evidence about where a binding site is likely to be - it is not a "
+                "measurement of the pair you were asked about.",
+    }
+    try:
+        out = _PartnerInterfaces(**out).model_dump()
+    except ValidationError as exc:
+        return _pending(acc, f"the partner-interface result failed its own schema check: "
+                             f"{exc.error_count()} problem(s); nothing is shown")
+    return leakage.guard(out, case) if case.benchmark else out
+
+
 def list_interface_tools() -> dict:
     return {"available_real": list(_predictions().keys()),
             "pending_no_data_yet": PENDING_TOOLS,
@@ -197,14 +312,17 @@ def validate_residues(uniprot: str, residues: list) -> dict:
     position. Catches wrong numbering or fabricated residues."""
     url = f"https://rest.uniprot.org/uniprotkb/{uniprot}.fasta"
     try:
-        with urllib.request.urlopen(url, timeout=20) as resp:
-            fasta = resp.read().decode()
+        fasta = net.fetch(url, source="UniProt").decode()
     except Exception as exc:
         metrics.call("UniProt", 0, ok=False)
         out = {"error": f"could not fetch UniProt {uniprot}: {type(exc).__name__}",
                "validated": [], "note": "residues are NOT grounded against a real sequence"}
-        if getattr(exc, "code", None) is not None:      # HTTPError: keep the status for callers
-            out["http_status"] = exc.code
+        # HTTPError carries .code; net.UpstreamUnavailable carries the last .status it saw
+        status = getattr(exc, "code", None)
+        if status is None:
+            status = getattr(exc, "status", None)
+        if status is not None:
+            out["http_status"] = status
         return out
     seq = "".join(l.strip() for l in fasta.splitlines() if l and not l.startswith(">"))
     out = []
@@ -230,6 +348,7 @@ DISPATCH = {
     "map_residues": map_residues,
     "validate_residues": validate_residues,
     "get_expected_interface_region": get_expected_interface_region,
+    "get_partner_interfaces": get_partner_interfaces,
     "get_md_interface_scores": get_md_interface_scores,
     "search_literature": search_literature,
     "convene_debate": convene_debate,
@@ -258,6 +377,12 @@ TOOLS = [
         "description": "Get the literature/NMR-expected binding region (the standard). Compare the predicted/MD interface against it and FLAG the model if the interface falls outside this region.",
         "parameters": {"type": "object", "properties": {
             "uniprot": {"type": "string"}}, "required": []}}},
+    {"type": "function", "function": {
+        "name": "get_partner_interfaces",
+        "description": "Residue faces this protein uses in SOLVED complexes with OTHER partners (live PDBe), each with the PDB entries showing it. Proteins reuse binding surfaces, so residues that are in the interface against two or more different partners are interface-prone. Use this to narrow down where an interface is likely to sit. Complexes of the two proteins under study are withheld.",
+        "parameters": {"type": "object", "properties": {
+            "uniprot": {"type": "string", "description": "UniProt accession, e.g. P04637"}},
+            "required": ["uniprot"]}}},
     {"type": "function", "function": {
         "name": "get_md_interface_scores",
         "description": "Get the REAL per-residue MAD2-contact occupancy from the 100 ns MD simulation (0..1). This is real interface evidence.",

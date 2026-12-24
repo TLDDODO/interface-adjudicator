@@ -25,6 +25,11 @@ DEFAULT_LOG = "results/runs.jsonl"
 # run's time and cost from here without changing run()'s return value).
 LAST_RECORD: ContextVar[dict | None] = ContextVar("last_run_record", default=None)
 
+# Where this run's line is written. Set per asyncio task (and inherited by the thread it
+# hands work to) so concurrent benchmark runs do not interleave in one file; falls back to
+# $RUNLOG_PATH, then results/runs.jsonl.
+LOG_PATH: ContextVar[str | None] = ContextVar("runlog_path", default=None)
+
 
 def load_pricing(path: Path = PRICING_PATH) -> dict:
     """pricing.yaml is written as JSON (valid YAML), so the stdlib can read it."""
@@ -99,7 +104,7 @@ class RunRecorder:
             line = self.record(verdict)
             LAST_RECORD.set(line)
             metrics.stop()
-            path = Path(os.environ.get("RUNLOG_PATH", DEFAULT_LOG))
+            path = Path(LOG_PATH.get() or os.environ.get("RUNLOG_PATH", DEFAULT_LOG))
             path.parent.mkdir(parents=True, exist_ok=True)
             with path.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(line, ensure_ascii=False, default=str) + "\n")

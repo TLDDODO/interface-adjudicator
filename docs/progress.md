@@ -203,3 +203,45 @@ this file; see `results/baseline_snapshot.md`, `results/failure_analysis.md`,
   failure; the report adds a `none` row for hits so that the rows account for all 30, and a
   test pins both sums.
 
+
+### T5 — engineering base (async, cache, retry) · 2026-12-24
+- `agent/benchmark.py` is async with bounded concurrency (`--concurrency`,
+  `$BENCHMARK_CONCURRENCY`, default 4; a dry run is forced to 1 because its fake clients are
+  injected by replacing module-level functions). Each run writes its own log file, which is
+  merged into `results/runs.jsonl` afterwards, replacing the line-offset diffing that
+  concurrent runs would have raced on (`runlog.LOG_PATH` context var).
+- `agent/httpcache.py` (new): sqlite on-disk cache with per-source TTL, keyed on the
+  normalised request; hit rate printable with `python -m agent.httpcache`. A broken cache is
+  treated as a miss and never fails a run.
+- `agent/net.py` (new): tiered timeouts, exponential backoff with jitter, `Retry-After`
+  honoured and capped, non-retryable 4xx raised at once, `UpstreamUnavailable.as_pending()`.
+  Wired into PubMed (`literature.py`), UniProt (`tools.py`) and PDBe (`leakage.py`,
+  extension only — same URL, same parsing, same filter set).
+- `error_injection.py` extended to the network layer: timeout, connection reset, 429,
+  truncated JSON (UniProt and PubMed), incomplete read — one degradation test each.
+- Found and removed a poisoned `results/http_cache.sqlite`: the first full suite run before
+  the per-test cache fixture existed had stored test fixtures (a 10-residue `MACDEFGHIK`)
+  under real UniProt URLs, which then made the error-injection control fail. The cache is now
+  isolated per test and gitignored.
+- Numbers (all from `results/concurrency.json`, `python scripts/measure_concurrency.py`):
+  sequential cold cache 105.3 s, concurrency 4 cold 45.8 s (2.3x), concurrency 4 warm 35.0 s
+  with a 76.6% hit rate. The N=3 benchmark's own wall clock is in `results/benchmark.json`.
+
+### T6 — partner interfaces · 2026-12-24
+- `agent/partners.py` + `get_partner_interfaces` in `agent/tools.py`: PDBe graph-API
+  interface residues per partner, pydantic-validated in and out, `pending` (never an
+  exception) on a bad accession, an unreachable PDBe, an unreadable payload or a result that
+  fails its own schema.
+- Leakage: the partner that is the pair under study is dropped whole, and a residue whose
+  only supporting PDB entry is held out is dropped; `withheld` reports counts only, never an
+  accession or a PDB id, so the agent is told evidence was held back without being told what.
+- Only `skills/pair_investigator.md` was changed to recommend it first.
+  `skills/investigator.md` (FAT10–MAD2) is untouched, so the headline case's prompt is
+  unchanged; the tool is still available to it.
+- A live run exposed a real bug: a wrongly-argued tool call
+  (`validate_residues()` with no arguments) raised out of the dispatch and ended the run.
+  `agent/run_agent.py` now returns the error to the model instead. Two behavioural tests.
+- Score: numbers are in `results/t6_effect.json` and the generated README block
+  (`python scripts/t6_effect.py`), not typed here. Both the new evidence source and the
+  dispatch fix sit between the first and last run, and the baseline arm's own drift is
+  reported as the variance floor.

@@ -1,0 +1,121 @@
+{
+  "status": "ok",
+  "generated_at": "2026-12-24T10:28:15Z",
+  "cases": [
+    {
+      "id": "net_timeout",
+      "probe": "validate_residues",
+      "description": "UniProt times out on every attempt.",
+      "outcome": "degraded",
+      "evidence": {
+        "reported_failure": true,
+        "keys": [
+          "error",
+          "note",
+          "validated"
+        ],
+        "n_validated_ok": 0,
+        "n_features": 0,
+        "n_abstract_chars": 0
+      }
+    },
+    {
+      "id": "net_connection_reset",
+      "probe": "validate_residues",
+      "description": "The connection to UniProt is reset on every attempt.",
+      "outcome": "degraded",
+      "evidence": {
+        "reported_failure": true,
+        "keys": [
+          "error",
+          "note",
+          "validated"
+        ],
+        "n_validated_ok": 0,
+        "n_features": 0,
+        "n_abstract_chars": 0
+      }
+    },
+    {
+      "id": "net_rate_limited_429",
+      "probe": "validate_residues",
+      "description": "UniProt answers 429 Too Many Requests on every attempt.",
+      "outcome": "degraded",
+      "evidence": {
+        "reported_failure": true,
+        "keys": [
+          "error",
+          "http_status",
+          "note",
+          "validated"
+        ],
+        "n_validated_ok": 0,
+        "n_features": 0,
+        "n_abstract_chars": 0
+      }
+    },
+    {
+      "id": "net_truncated_json",
+      "probe": "uniprot_features",
+      "description": "UniProt returns a half-written JSON body.",
+      "outcome": "degraded",
+      "evidence": {
+        "reported_failure": true,
+        "keys": [
+          "error",
+          "note",
+          "status"
+        ],
+        "n_validated_ok": 0,
+        "n_features": 0,
+        "n_abstract_chars": 0
+      }
+    },
+    {
+      "id": "net_truncated_pubmed",
+      "probe": "search_literature",
+      "description": "PubMed returns a half-written JSON body.",
+      "outcome": "degraded",
+      "evidence": {
+        "reported_failure": true,
+        "keys": [
+          "attempts",
+          "error",
+          "note",
+          "real",
+          "retrieved_live",
+          "source",
+          "status"
+        ],
+        "n_validated_ok": 0,
+        "n_features": 0,
+        "n_abstract_chars": 0
+      }
+    },
+    {
+      "id": "net_incomplete_read",
+      "probe": "validate_residues",
+      "description": "The UniProt response body stops early on every attempt.",
+      "outcome": "degraded",
+      "evidence": {
+        "reported_failure": true,
+        "keys": [
+          "error",
+          "note",
+          "validated"
+        ],
+        "n_validated_ok": 0,
+        "n_features": 0,
+        "n_abstract_chars": 0
+      }
+    }
+  ],
+  "summary": {
+    "injected": 6,
+    "degraded": 6,
+    "crashed": 0,
+    "fabricated": 0,
+    "degraded_rate": 1.0
+  },
+  "note": "Degraded means the tool reported the failure and returned nothing it had not checked. A crash or a substituted value would both be failures; UpstreamUnavailable is raised by agent.net and turned into `pending` by the tools."
+}

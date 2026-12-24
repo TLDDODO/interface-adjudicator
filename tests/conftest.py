@@ -38,6 +38,19 @@ def _repo_root(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def http_cache(tmp_path, monkeypatch):
+    """Every test gets its own sqlite cache, so no test reads or writes the repo's
+    results/http_cache.sqlite and no cached body leaks between tests."""
+    from agent import httpcache
+    path = tmp_path / "http_cache.sqlite"
+    monkeypatch.setenv("HTTP_CACHE_PATH", str(path))
+    httpcache.close()
+    httpcache.reset_stats()
+    yield path
+    httpcache.close()
+
+
+@pytest.fixture(autouse=True)
 def runlog_path(tmp_path, monkeypatch):
     path = tmp_path / "runs.jsonl"
     monkeypatch.setenv("RUNLOG_PATH", str(path))
@@ -66,6 +79,9 @@ def _offline(request, monkeypatch):
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     # the PDBe MCP query runs in a subprocess the socket block cannot reach
     monkeypatch.setenv("PDBE_SOURCE", "snapshot")
+    # one attempt only: with the network blocked, retrying just sleeps through the backoff.
+    # agent/net.py's own retry behaviour is tested directly with an injected opener.
+    monkeypatch.setenv("HTTP_RETRIES", "1")
 
 
 @pytest.fixture

@@ -127,7 +127,17 @@ def _loop(user_goal: str, model: str, max_steps: int, verbose: bool, case: Case)
                 allowed = next((t["function"]["parameters"]["properties"] for t in tools
                                 if t["function"]["name"] == name), {})
                 args = {k: v for k, v in args.items() if k in allowed}
-            out = DISPATCH[name](**args) if name in DISPATCH else {"error": f"unknown tool {name}"}
+            if name not in DISPATCH:
+                out = {"error": f"unknown tool {name}"}
+            else:
+                try:
+                    out = DISPATCH[name](**args)
+                except TypeError as exc:
+                    # The model called a real tool with the wrong arguments. Hand the error
+                    # back so it can correct itself; a malformed call must not end the run.
+                    out = {"error": f"bad arguments for {name}: {exc}", "arguments_received": args}
+                except Exception as exc:
+                    out = {"error": f"{name} failed: {type(exc).__name__}: {exc}"}
             if case.generic and name == "map_residues" and not {"domain_lo", "domain_hi"} <= args.keys():
                 out = {"error": "domain_lo and domain_hi are required for this protein pair"}
             if case.benchmark:

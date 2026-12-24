@@ -9,6 +9,7 @@ are meaningless placeholders by construction, so dry-run scores are NOT accuracy
 the output says so.
 """
 from __future__ import annotations
+import asyncio
 import json
 import os
 import statistics
@@ -20,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import baseline as baseline_mod
-from . import run_agent, scoring
+from . import httpcache, run_agent, runlog, scoring
 from .cases import Case, load_case
 from .llm_client import MODEL
 from .runlog import load_pricing
@@ -65,8 +66,9 @@ def _log_len(path: Path) -> int:
 
 
 def _one(arm: str, case: Case, model: str, max_steps: int, log_path: Path, dry_run: bool) -> dict:
+    """One run. `log_path` is this run's own file, so nothing has to be diffed out of a
+    shared log and concurrent runs cannot claim each other's line."""
     truth = case.ground_truth["interface_residues"]
-    before = _log_len(log_path)
     rec = {"arm": arm, "error": None, "predicted_regions": None}
     saved = (run_agent.make_client, baseline_mod.make_client)
     try:
@@ -89,7 +91,7 @@ def _one(arm: str, case: Case, model: str, max_steps: int, log_path: Path, dry_r
         run_agent.make_client, baseline_mod.make_client = saved
     s = scoring.score_case(rec["predicted_regions"], truth)
     rec.update(score=s["score"], per_protein=s["per_protein"])
-    lines = [x for x in _new_log_lines(log_path, before) if x.get("kind") == arm]
+    lines = [x for x in _new_log_lines(log_path, 0) if x.get("kind") == arm]
     line = lines[-1] if lines else {}
     rec.update(latency_s=line.get("wall_clock_s"), cost_usd=line.get("cost_usd"),
                llm_calls=line.get("llm_calls"), tools=line.get("tools") if arm == "agent" else [])
@@ -128,8 +130,80 @@ def _case_block(case: Case, runs: dict) -> dict:
             "baseline": {**_summarise(runs["baseline"]), "runs": runs["baseline"]}}
 
 
+DEFAULT_CONCURRENCY = 4
+
+
+def resolve_concurrency(concurrency: int | None, dry_run: bool) -> int:
+    """Runs in flight at once. A dry run is forced to 1: its fake clients are injected by
+    replacing module-level functions, which is not safe to do from several runs at once,
+    and agent/baseline.py must not be changed to take a client argument."""
+    if dry_run:
+        return 1
+    if concurrency is None:
+        raw = os.environ.get("BENCHMARK_CONCURRENCY")
+        try:
+            concurrency = int(raw) if raw else DEFAULT_CONCURRENCY
+        except ValueError:
+            concurrency = DEFAULT_CONCURRENCY
+    return max(1, concurrency)
+
+
+async def _gather(cases: list[Case], n_runs: int, model: str, max_steps: int, log_path: Path,
+                  dry_run: bool, concurrency: int) -> list[dict]:
+    """Run every (case, arm, repeat) with at most `concurrency` in flight, then reassemble
+    the results in the original order. Each run writes its own log file; the lines are
+    appended to the shared log afterwards, one run at a time."""
+    semaphore = asyncio.Semaphore(concurrency)
+    append_lock = asyncio.Lock()
+    tmp = tempfile.TemporaryDirectory()
+
+    async def one(case: Case, arm: str, i: int) -> dict:
+        per_run = Path(tmp.name) / f"{case.id}.{arm}.{i}.jsonl"
+        token = runlog.LOG_PATH.set(str(per_run))        # inherited by the worker thread
+        try:
+            async with semaphore:
+                rec = await asyncio.to_thread(_one, arm, case, model, max_steps, per_run, dry_run)
+        finally:
+            runlog.LOG_PATH.reset(token)
+        rec["run"] = i + 1
+        async with append_lock:
+            _append_log(log_path, per_run)
+        return rec
+
+    try:
+        jobs = [(case, arm, i) for case in cases for i in range(n_runs)
+                for arm in ("agent", "baseline")]
+        results = await asyncio.gather(*(one(*job) for job in jobs))
+        by_case: dict[str, dict[str, list[dict]]] = {
+            c.id: {"agent": [], "baseline": []} for c in cases}
+        for (case, arm, _), rec in zip(jobs, results):
+            by_case[case.id][arm].append(rec)
+        for runs in by_case.values():                    # gather preserves order within an arm
+            for arm_runs in runs.values():
+                arm_runs.sort(key=lambda r: r["run"])
+        return [_case_block(case, by_case[case.id]) for case in cases]
+    finally:
+        tmp.cleanup()
+
+
+def _append_log(shared: Path, per_run: Path) -> None:
+    try:
+        text = per_run.read_text(encoding="utf-8")
+    except Exception:
+        return
+    if not text.strip():
+        return
+    try:
+        shared.parent.mkdir(parents=True, exist_ok=True)
+        with shared.open("a", encoding="utf-8") as fh:
+            fh.write(text if text.endswith("\n") else text + "\n")
+    except Exception:
+        pass                                             # a log write must not fail a run
+
+
 def run_benchmark(cases: list[Case], n_runs: int, dry_run: bool = False, model: str = MODEL,
-                  max_steps: int = 12, log_path: str | Path | None = None) -> dict:
+                  max_steps: int = 12, log_path: str | Path | None = None,
+                  concurrency: int | None = None) -> dict:
     tmp = None
     if dry_run and log_path is None:               # dry runs never touch results/runs.jsonl
         tmp = tempfile.TemporaryDirectory()
@@ -137,21 +211,17 @@ def run_benchmark(cases: list[Case], n_runs: int, dry_run: bool = False, model: 
     log_path = Path(log_path or os.environ.get("RUNLOG_PATH", "results/runs.jsonl"))
     prev_env = os.environ.get("RUNLOG_PATH")
     os.environ["RUNLOG_PATH"] = str(log_path)
-    out_cases = []
+    started = time.perf_counter()
+    httpcache.reset_stats()
     try:
-        for case in cases:
-            runs = {"agent": [], "baseline": []}
-            for i in range(n_runs):
-                for arm in ("agent", "baseline"):
-                    r = _one(arm, case, model, max_steps, log_path, dry_run)
-                    r["run"] = i + 1
-                    runs[arm].append(r)
-            out_cases.append(_case_block(case, runs))
+        out_cases = asyncio.run(_gather(cases, n_runs, model, max_steps, log_path, dry_run,
+                                        resolve_concurrency(concurrency, dry_run)))
     finally:
         if prev_env is None:
             os.environ.pop("RUNLOG_PATH", None)
         else:
             os.environ["RUNLOG_PATH"] = prev_env
+    wall_clock_total_s = round(time.perf_counter() - started, 3)
     overall = {}
     for arm in ("agent", "baseline"):
         allruns = [r for c in out_cases for r in c[arm]["runs"]]
@@ -167,6 +237,9 @@ def run_benchmark(cases: list[Case], n_runs: int, dry_run: bool = False, model: 
     return {"status": "ok", "dry_run": dry_run, "model": model, "runs_per_case": n_runs,
             "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "scoring": {"recall_min": scoring.RECALL_MIN, "max_span_ratio": scoring.MAX_SPAN_RATIO},
+            "concurrency": resolve_concurrency(concurrency, dry_run),
+            "wall_clock_total_s": wall_clock_total_s,
+            "http_cache": httpcache.stats(),
             "pricing_last_checked": pricing_checked, "cases": out_cases, "overall": overall}
 
 
@@ -215,6 +288,9 @@ def render_markdown(data: dict) -> str:
         diff = o["agent"]["mean_score"] - o["baseline"]["mean_score"]
     ei = data.get("error_injection")
     L_ei = _render_error_injection(ei) if ei else []
+    ni = data.get("network_injection")
+    if ni:
+        L_ei += _render_network_injection(ni)
     if data.get("workload", {}).get("status") == "ok":
         L_ei += _render_workload(data["workload"])
     L += ["", f"Overall accuracy: agent {_f(o['agent']['mean_score'])}, baseline "
@@ -243,7 +319,26 @@ def render_markdown(data: dict) -> str:
     return "\n".join(L + L_ei)
 
 
-ATTACHED = ("error_injection", "workload")      # <name>.json files next to benchmark.json
+ATTACHED = ("error_injection", "network_injection", "workload")   # <name>.json next to benchmark.json
+
+
+def _render_network_injection(ni: dict) -> list[str]:
+    """Upstream-failure degradation: did a tool report the failure, or invent a value?"""
+    if ni.get("status") != "ok":
+        return ["## Network-failure degradation", "", f"No result: {ni.get('status')}.", ""]
+    s = ni["summary"]
+    rate = "n/a" if s["degraded_rate"] is None else f"{s['degraded_rate']:.0%}"
+    L = ["## Network-failure degradation", "",
+         f"Each upstream failure below is injected at the HTTP layer with the cache off, and the "
+         f"tool's own output is judged: *degraded* means it reported the failure and returned "
+         f"nothing it had not checked; *fabricated* means it returned a value anyway; *crashed* "
+         f"means an exception escaped.", "",
+         f"**{s['degraded']} of {s['injected']} degraded cleanly ({rate})** - "
+         f"crashed {s['crashed']}, fabricated {s['fabricated']}.", "",
+         "| injected failure | tool path | outcome |", "|---|---|---|"]
+    for c in ni["cases"]:
+        L.append(f"| {c['description']} | `{c['probe']}` | {c['outcome']} |")
+    return L + [""]
 
 
 def _render_workload(w: dict) -> list[str]:

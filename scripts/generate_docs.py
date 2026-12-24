@@ -147,6 +147,17 @@ def _comparison_sentence(data: dict) -> str:
 
 
 # --- README "Key results" block (short version, for the top of the file) --------------
+def _side_file(name: str) -> dict:
+    """A result file that sits next to benchmark.json but is not attached to it."""
+    path = ROOT / "results" / name
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
 def key_results_block(data: dict) -> str:
     if not _live(data):
         why = "dry run" if data.get("dry_run") else data.get("status")
@@ -156,14 +167,35 @@ def key_results_block(data: dict) -> str:
     # Latency and cost come from this benchmark run's own overall block, not from
     # results/workload.json, which aggregates every run ever logged and so would not
     # match the "N pairs, M runs each" caption under the table.
-    L = ["| Metric | Value |", "|---|---|",
-         f"| Benchmark accuracy — agent (with tools) | {_f(o['agent']['mean_score'])} |",
-         f"| Benchmark accuracy — no-tool baseline | {_f(o['baseline']['mean_score'])} |"]
+    ni = data.get("network_injection") or {}
+    conc = _side_file("concurrency.json")
+    BENCH = "`python scripts/run_benchmark.py --runs 3`"
+    INJECT = "`python scripts/run_error_injection.py`"
+    L = ["| Metric | Value | Reproduce |", "|---|---|---|",
+         f"| Benchmark accuracy — agent (with tools) | {_f(o['agent']['mean_score'])} | {BENCH} |",
+         f"| Benchmark accuracy — no-tool baseline | {_f(o['baseline']['mean_score'])} | {BENCH} |",
+         f"| Verdict stability across runs — agent | {_f(o['agent']['stability'])} | {BENCH} |"]
     if ei.get("status") == "ok":
         inj = ei["summary"]
-        L.append(f"| Injected errors caught | {inj['caught']} / {inj['injected']} ({inj['intercept_rate']:.0%}) |")
-    L.append(f"| Time per query (median, agent) | {_f(o['agent']['median_latency_s'], '{:.1f}')} s |")
-    L.append(f"| Cost per query (mean, agent) | {_cost(o['agent']['mean_cost_usd'])} |")
+        L.append(f"| Injected data errors caught | {inj['caught']} / {inj['injected']} "
+                 f"({inj['intercept_rate']:.0%}) | {INJECT} |")
+    if ni.get("status") == "ok":
+        nis = ni["summary"]
+        rate = "n/a" if nis["degraded_rate"] is None else f"{nis['degraded_rate']:.0%}"
+        L.append(f"| Network failures degraded cleanly (no crash, no invented value) | "
+                 f"{nis['degraded']} / {nis['injected']} ({rate}) | {INJECT} |")
+    L.append(f"| Time per query (median, agent) | {_f(o['agent']['median_latency_s'], '{:.1f}')} s | {BENCH} |")
+    L.append(f"| Cost per query (mean, agent) | {_cost(o['agent']['mean_cost_usd'])} | {BENCH} |")
+    if data.get("http_cache", {}).get("hit_rate") is not None:
+        hc = data["http_cache"]
+        L.append(f"| HTTP cache hit rate during that run | {hc['hit_rate']:.1%} "
+                 f"({hc['hits']}/{hc['lookups']}) | `python -m agent.httpcache` |")
+    if conc.get("status") == "ok" and conc.get("speedup_from_concurrency"):
+        L.append(f"| Benchmark wall clock, sequential vs concurrent | "
+                 f"{_f(conc['sequential_wall_clock_s'], '{:.1f}')} s -> "
+                 f"{_f(conc['concurrent_wall_clock_s'], '{:.1f}')} s "
+                 f"({conc['speedup_from_concurrency']}x) | "
+                 f"`python scripts/measure_concurrency.py` |")
     L.append("")
     L.append(f"{len(data['cases'])} protein pairs, {data['runs_per_case']} run(s) each, model `{data['model']}`, "
              f"generated {data['generated_at']}. Full numbers, scoring rule and the training-data caveat for the "
@@ -174,7 +206,15 @@ def key_results_block(data: dict) -> str:
 
 
 # (path, marker name, render fn); a path may appear more than once (README.md has two blocks).
+def t6_effect_block(_data: dict) -> str:
+    """Rendered by scripts/t6_effect.py from the run files in results/t6_runs/."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import t6_effect
+    return t6_effect.render(t6_effect.analyse())
+
+
 BLOCKS = [
+    ("README.md", "T6EFFECT", t6_effect_block),
     ("README.md", "KEYRESULTS", key_results_block),
     ("README.md", "BENCHMARK", readme_block),
     ("docs/business_case.md", "BUSINESS", business_block),

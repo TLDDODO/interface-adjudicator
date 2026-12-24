@@ -1,0 +1,60 @@
+{
+  "status": "ok",
+  "generated_at": "2026-12-24T10:34:12Z",
+  "model": "deepseek-chat",
+  "runs_per_case": 1,
+  "n_cases": 5,
+  "settings": [
+    {
+      "concurrency": 1,
+      "wall_clock_total_s": 105.295,
+      "mean_score_agent": 0.6,
+      "median_latency_s": 20.396,
+      "n_errors": 0,
+      "http_cache": {
+        "hits": 10,
+        "misses": 39,
+        "lookups": 49,
+        "hit_rate": 0.204082,
+        "stores": 39
+      },
+      "cache": "cold"
+    },
+    {
+      "concurrency": 4,
+      "wall_clock_total_s": 45.8,
+      "mean_score_agent": 0.7,
+      "median_latency_s": 22.344,
+      "n_errors": 0,
+      "http_cache": {
+        "hits": 15,
+        "misses": 39,
+        "lookups": 54,
+        "hit_rate": 0.277778,
+        "stores": 39
+      },
+      "cache": "cold"
+    },
+    {
+      "concurrency": 4,
+      "wall_clock_total_s": 35.004,
+      "mean_score_agent": 0.7,
+      "median_latency_s": 18.252,
+      "n_errors": 0,
+      "http_cache": {
+        "hits": 49,
+        "misses": 15,
+        "lookups": 64,
+        "hit_rate": 0.765625,
+        "stores": 15
+      },
+      "cache": "warm"
+    }
+  ],
+  "sequential_wall_clock_s": 105.295,
+  "concurrent_wall_clock_s": 45.8,
+  "speedup_from_concurrency": 2.3,
+  "warm_cache_wall_clock_s": 35.004,
+  "speedup_from_warm_cache": 1.31,
+  "note": "Timing runs, logged separately from results/runs.jsonl. Wall clock covers the whole benchmark (every case and both arms), not one query. The agent's score is reported alongside so a speed gain that broke the runs would be visible."
+}
