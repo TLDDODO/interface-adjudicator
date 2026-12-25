@@ -10,7 +10,63 @@ v1 was evaluated on one case only (n=1). v2 has to report accuracy on 5 protein 
 
 ## 2. The five protein pairs
 
-Interface = the residues with buried surface area (bsa) > 0 in the **largest interface connecting the two chains**, as reported for that entry by the PISA service hosted at PDBe (Appendix A-3). Residue numbers were converted to **UniProt numbering** with the PDBe SIFTS mapping (Appendix A-2), and each residue's three-letter name was checked against the UniProt sequence (Appendix A-4).
+**Interface (current definition, since 2026-12-25).** The residues that the **PDBe graph
+API** reports as forming the interface between the two proteins in that entry
+(`/pdbe/graph-api/uniprot/interface_residues/<accession>`, filtered to the ground-truth PDB
+id). They arrive **already in UniProt numbering**, so no SIFTS conversion is involved. Each
+residue's three-letter code is still checked against the UniProt sequence, and a residue whose
+code does not match the sequence at that position is dropped and reported
+(`dropped_name_mismatch`), exactly as Appendix A-4 describes.
+
+**Interface (definition until 2026-12-25, kept for provenance).** The residues with buried
+surface area (bsa) > 0 in the **largest interface connecting the two chains**, as reported for
+that entry by the PISA service hosted at PDBe (Appendix A-3). Residue numbers were converted
+to **UniProt numbering** with the PDBe SIFTS mapping (Appendix A-2), and each residue's
+three-letter name was checked against the UniProt sequence (Appendix A-4). That evidence file
+is committed as `docs/benchmark_evidence/evidence_pisa_2026-09-26.json`.
+
+**Why it changed.** PISA's XML service
+(`https://www.ebi.ac.uk/pdbe/pisa/cgi-bin/interfaces.pisa?<pdb>`) now returns an Angular
+single-page application instead of XML, for **every** entry including the five already in this
+benchmark. The script that produced every committed ground truth therefore cannot run at all -
+this is not a limitation that applies only to new cases. `--pisa` keeps the old path runnable
+if the service returns; it is never taken automatically.
+
+**What the change did to the truth** (all figures from `scripts/compare_ground_truth.py`,
+which reads both evidence files; reproduce with `python scripts/compare_ground_truth.py`):
+
+| case | protein | residues | span(T) | segments | precision vs old |
+|---|---|---|---|---|---|
+| cdk2_ccna2 | P24941 | 52 → 38 | 243 → 242 | 17 → 16 | 1.00 |
+| cdk2_ccna2 | P20248 | 42 → 31 | 145 → 144 | 16 → 16 | 1.00 |
+| rash_raf1 | P01112 | 16 → 12 | 36 → 21 | 9 → 6 | 1.00 |
+| rash_raf1 | P04049 | 17 → 12 | 34 → 32 | 6 → 4 | 1.00 |
+| mdm2_p53 | Q00987 | 26 → 17 | 80 → 80 | 14 → 11 | 1.00 |
+| mdm2_p53 | P04637 | 12 → 11 | 13 → 13 | 2 → 3 | 1.00 |
+| b2cl1_bak | Q07817 | 29 → 14 | 112 → 107 | 15 → 10 | 1.00 |
+| b2cl1_bak | Q16611 | 15 → 12 | 16 → 16 | 2 → 4 | 1.00 |
+| pcna_cdn1a | P12004 | 38 → 32 | 229 → 229 | 13 → 12 | 1.00 |
+| pcna_cdn1a | P38936 | 17 → 17 | 18 → 18 | 2 → 2 | 1.00 |
+
+Precision against the old truth is **1.00 on every one of the ten protein sides**: the new sets
+are a strict subset of the old ones, so the graph API applies a **stricter** contact criterion
+than bsa > 0, not a conflicting one. 68 of 264 truth residues are gone (26%). `span(T)`, which
+is what the 2× span cap in §4 is measured against, barely moves — nine sides change by 0 to −5.
+
+**What it did to the scores: nothing.** Re-scoring the already-submitted predictions from
+`results/benchmark.json` against the new truth, with `agent/scoring.py` untouched and no run
+repeated, gives **0.7333 → 0.7333** and **22/30 → 22/30** protein-level hits, and **none of the
+30 protein verdicts changed** — this is not two changes cancelling out. Recall is taken against
+the smaller T, and the residues the graph API drops are not the ones that decided any verdict.
+
+**What the new source does not provide.** No interface area and no PISA interface id; both are
+`null` on a graph-built case. Selection criterion (e) of §11.2 (interface area ≥ 500 Å²)
+therefore **cannot be evaluated from the current source**, and `scripts/select_benchmark_cases.py`
+still computes criteria (e) and (f) through the retired PISA path. §11 is deliberately **not**
+amended for this: §11 requires any rule change to be its own commit with a stated reason and a
+re-run of the whole selection, and the expansion is parked (`results/blocked.md`). The gap is
+pinned by `tests/test_case_selection.py::test_the_area_criterion_is_unevaluable_under_the_graph_api`
+so it cannot be forgotten.
 
 | # | Protein A | Protein B | Ground-truth PDB | Method / resolution | PISA interface (id / area Å²) | Chain A / chain B |
 |---|---|---|---|---|---|---|
@@ -142,7 +198,8 @@ The calls A-1 to A-6 all returned successfully (HTTP 200); A-7 lists endpoints t
   `https://rest.uniprot.org/uniprotkb/<ACC>.fasta` (residue-name check).
 - **A-2 SIFTS mapping**: `https://www.ebi.ac.uk/pdbe/api/mappings/uniprot/<pdb>`, with `<pdb>` = `1fin 4g0n 1ycr 1bxl 1axc`.
   The author numbering of MDM2 chain A in 1YCR is empty in SIFTS, so the author numbering is assumed to equal the UniProt numbering, and this was verified with the residue-name check of A-4 (26/26 agree).
-- **A-3 PISA interfaces**: `https://www.ebi.ac.uk/pdbe/pisa/cgi-bin/interfaces.pisa?<pdb>`, for the same 5 entries. The largest interface connecting the two mapped chains is taken; interface residues = bsa > 0.
+- **A-3 PISA interfaces** (RETIRED, see §2): `https://www.ebi.ac.uk/pdbe/pisa/cgi-bin/interfaces.pisa?<pdb>`, for the same 5 entries. The largest interface connecting the two mapped chains is taken; interface residues = bsa > 0. This endpoint now serves an Angular single-page application for every entry, so these calls can no longer be made.
+- **A-3b PDBe graph API interfaces** (current): `https://www.ebi.ac.uk/pdbe/graph-api/uniprot/interface_residues/<accession>`, for each of the 10 accessions. Rows are filtered to the partner accession of the pair, and residues to those whose `interactingPDBEntries` include the ground-truth entry. `indexType` is `UNIPROT`, so no conversion is applied. Responses are cached under `docs/benchmark_evidence/.graph_cache/` because each takes 1-2 minutes.
 - **A-4 Residue-name check** (per-residue results and dropped residues are in `bsa_residues_checked`, `dropped_name_mismatch` and `sifts_author_numbers_missing_assumed_equal_unp` of `evidence.json`): the three-letter residue names from A-3 were compared position by position with the UniProt sequences from A-1. Total interface residues per case and number of mismatches:
   1FIN 52+42 all agree; 4G0N 16+17 all agree; 1YCR 26+12 all agree; 1BXL 30+15 with 1 mismatch (chain A position 210, dropped); 1AXC 38+17 all agree.
 - **A-5 UniProt leak check**: for the JSON of each of the 10 proteins in A-1, whether features, comments and uniProtKBCrossReferences contain the corresponding ground-truth PDB ID. Result in `evidence.json`: none of the 10 proteins has it in features or comments; all 10 have it in the cross-references (so the cross-references cannot be shown to the agent).
