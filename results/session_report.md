@@ -123,4 +123,87 @@ nothing to delete.
 4. Retrieval recall rests on 2 scorable questions, and relevance is defined numerically, so
    every recall figure is a lower bound.
 5. The agent's own literature tool is not RAG-grounded; only the report and evaluation paths.
-6. Nothing is published, so the `uvx`-from-PyPI path has never been run.
+6. It is now published (see Release below), but the `uvx`-from-PyPI path still has not
+   been run end to end from a clean machine by anyone here. Publication is not that proof.
+
+---
+
+# Release — 2.0.2 on PyPI and the MCP registry (2026-12-25)
+
+Both are live:
+
+| Where | What |
+|---|---|
+| PyPI | `interface-adjudicator` **2.0.2**, wheel + sdist, latest · https://pypi.org/project/interface-adjudicator/ |
+| MCP registry | `io.github.TLDDODO/interface-adjudicator` **2.0.2**, status `active`, `isLatest: true` |
+
+Both transports are registered: the registry returns
+`transports: ['stdio', 'streamable-http']`.
+
+Published by `.github/workflows/publish.yml` on tag `v2.0.2` (commit `a93e84e`), run #3,
+with `check` → `pypi` → `mcp-registry` all green. Trusted Publishing throughout: no API
+token exists anywhere in the repository or in GitHub secrets, for either registry.
+
+## Why streamable-http moved out of `remotes`
+
+Publishing `v2.0.1` failed, and the reason was a field chosen wrongly when `server.json`
+was first written — not a problem with M1's requirement:
+
+    remotes[0].url (semantic): invalid remote URL: http://127.0.0.1:8765/mcp
+    Reference: invalid-remote-url
+
+In the registry's schema, `packages[].transport` is a **`LocalTransport`** — described as
+"Transport protocol configuration for local/package context", and its `anyOf` includes
+`streamable-http`. `remotes[]` is a **`RemoteTransport`**: an endpoint other people can
+reach. This server is started locally and listens on loopback, so `127.0.0.1` is meaningless
+as a remote and the registry is right to refuse it. It belongs on the package.
+
+The entry became a second `packages` entry for the same PyPI package, and `remotes` was
+removed. Both transports are still declared, so nothing M1 asked for was given up.
+
+This was checked **before** the real file was edited. The registry exposes
+`POST /v0.1/validate` ("Validate a server.json file without publishing it"), so no
+third-party binary had to be downloaded and run locally. Sending the then-current file to
+that endpoint reproduced CI's error verbatim — which is what proves it is the same validator
+— and the candidate returned `valid: true`. Also learned there: `validate` does **not**
+check that the version exists on PyPI, so the workflow's wait-for-visibility loop is still
+needed before `publish`.
+
+## The false contradiction: PyPI's JSON API lags
+
+Right after run #3 went green, the registry showed 2.0.2 while
+`https://pypi.org/pypi/interface-adjudicator/json` still listed only 2.0.1 — with the
+`pypi` job reporting success. That looked like a green job that had uploaded nothing.
+
+It had uploaded. The job log holds the upload lines for both artefacts and prints the 2.0.2
+project URL; the version-specific endpoint `/pypi/interface-adjudicator/2.0.2/json` returned
+2.0.2; and a re-read of the project JSON then listed `['2.0.1', '2.0.2']`. **The first read
+was a cached response.**
+
+The lesson is not about PyPI. A single read of a cached, eventually-consistent API is not
+evidence of absence. Confirm against a second, narrower source — here the version-specific
+endpoint and the upload log — before concluding that a step did not do its work. The same
+lag is why `publish.yml` waits for the package to become visible: the registry fetches it to
+check the `mcp-name` string, and a stale index surfaces as "Package validation failed",
+which reads like a real rejection.
+
+## Earlier attempts, kept rather than tidied away
+
+- `v2.0.0` (run #1) stopped at `check`; `pypi` and `mcp-registry` were skipped. **Nothing was
+  published.** The tag still points at `4b0c84f`, the commit whose bugs the later work fixed.
+- `v2.0.1` (run #2) published to PyPI and then failed registry validation as above. **2.0.1
+  is still on PyPI and cannot be withdrawn by re-uploading** — which is why the fix went out
+  as 2.0.2 rather than reusing the number. `skip-existing` was deliberately not added: it
+  would make a green `pypi` job stop meaning the upload happened.
+
+## Still open
+
+- The `release` environment has **no required reviewer**, so neither publishing job pauses
+  for approval. Evidence: each job started 6–7 seconds after being created, and the
+  environment does exist (PyPI's Trusted Publisher names it, and the OIDC token was
+  accepted). The `environments` API is blocked from the session that checked, so this is
+  inference from two independent facts rather than a direct read. It is set in
+  Settings → Environments → release.
+- PyPI reports `provenance: false` for both 2.0.2 files although the job generated and
+  uploaded attestations (the log carries both DSSE statements with the files' SHA-256
+  digests). This may be the same indexing lag; it was not chased down.
