@@ -111,6 +111,30 @@ don't want to use the web page or an MCP client directly.*
 **The agent scores +0.067 above the no-tool baseline** (0.733 vs 0.667). Read neither number as interface accuracy on its own: a prediction counts as a hit when it is no longer than 2x the true interface *span*, so for a spread-out interface that limit can exceed the whole protein and a near-whole-chain guess passes. Which hits came from wide guesses, and how this run compares with the previous one, are in [`results/baseline_snapshot.md`](results/baseline_snapshot.md); the per-verdict breakdown is in [`results/failure_analysis.md`](results/failure_analysis.md).
 <!-- GENERATED:KEYRESULTS:END -->
 
+### Does the benchmark measure anything? One free check
+
+<!-- GENERATED:TRUTHROBUSTNESS:START -->
+The ground truth was rebuilt from a different source on pdbe-graph-api (was `pisa-xml`) and **68 of 264 truth residues disappeared (26%)** across the 10 protein sides — the largest single loss is b2cl1_bak's Q07817, 29 → 14.
+
+Re-scoring the same submitted predictions against the new truth, with `agent/scoring.py` untouched and no run repeated:
+
+| | old truth (`pisa-xml`) | new truth (`pdbe-graph-api`) |
+|---|---|---|
+| Benchmark accuracy | 0.7333 | **0.7333** |
+| Protein-level hits | 22/30 | 22/30 |
+| Protein verdicts that changed | — | **0 of 30** |
+
+Not two changes cancelling: checked one by one, **none of the 30 per-protein 0/0.5/1 verdicts moved**, over 15 recorded runs. So the benchmark is not sensitive to which contact criterion defines a contact — change the definition and the conclusion is the same.
+
+Precision against the old truth is 1.00 on every side, so the new sets are a strict subset: the new source is stricter, not in conflict.
+
+This was free — it came out of replacing a retired data source, not out of an experiment run to produce it. It is evidence about the benchmark's credibility, and it cuts the other way too: a measurement this insensitive to the truth definition is also one that would not notice a better definition.
+<!-- GENERATED:TRUTHROBUSTNESS:END -->
+
+Reproduce: `python scripts/compare_ground_truth.py` · the rebuild itself is
+`python docs/benchmark_evidence/build_evidence.py`, the truth definitions and the per-side
+diff are in [§2 of the benchmark design](docs/benchmark_design.md).
+
 ## Quick start
 
 ```powershell

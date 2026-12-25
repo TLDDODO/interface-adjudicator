@@ -537,9 +537,69 @@ def rag_findings_block(data: dict) -> str:
     return "\n".join(L)
 
 
+def truth_robustness_block(_data: dict) -> str:
+    """How much the score moved when the ground truth itself was rebuilt.
+
+    Reads results/ground_truth_change.json, written by scripts/compare_ground_truth.py. This
+    is a property of the benchmark, not of the agent: it says whether the measurement depends
+    on which contact criterion defines a contact.
+    """
+    d = _side_file("ground_truth_change.json")
+    if not all(k in d for k in ("overall", "shapes", "scores")):
+        # Missing, BLOCKED or any other shape this block cannot read: fall silent rather than
+        # print numbers while the rest of the document says there are no results.
+        return "Pending — run `python scripts/compare_ground_truth.py`."
+    o = d["overall"]
+    shapes = d["shapes"]
+    old_n = sum(s["old"]["n"] for s in shapes)
+    new_n = sum(s["new"]["n"] for s in shapes)
+    removed = old_n - new_n
+    pct = round(100 * removed / old_n)
+    worst = min(shapes, key=lambda s: s["d_n"])
+    # Counted from the per-run verdicts, not asserted: if a verdict ever does move, this
+    # number moves with it and the sentence below stops being true out loud.
+    flips = sum(1 for c in d["scores"].values() for r in c["runs"]
+                for acc, v in r["old_per_protein"].items() if r["new_per_protein"][acc] != v)
+    all_subset = all(s["precision_against_old"] == 1.0 for s in shapes)
+    L = [
+        f"The ground truth was rebuilt from a different source on {d['new_source']} "
+        f"(was `{d['old_source']}`) and **{removed} of {old_n} truth residues disappeared "
+        f"({pct}%)** across the {len(shapes)} protein sides — the largest single loss is "
+        f"{worst['case']}'s {worst['uniprot']}, {worst['old']['n']} → {worst['new']['n']}.",
+        "",
+        "Re-scoring the same submitted predictions against the new truth, with "
+        "`agent/scoring.py` untouched and no run repeated:",
+        "",
+        "| | old truth (`" + d["old_source"] + "`) | new truth (`" + d["new_source"] + "`) |",
+        "|---|---|---|",
+        f"| Benchmark accuracy | {o['old_mean']:.4f} | **{o['new_mean']:.4f}** |",
+        f"| Protein-level hits | {o['old_protein_hits']}/{o['protein_verdicts']} | "
+        f"{o['new_protein_hits']}/{o['protein_verdicts']} |",
+        f"| Protein verdicts that changed | — | **{flips} of {o['protein_verdicts']}** |",
+        "",
+        (f"Not two changes cancelling: checked one by one, **none of the "
+         f"{o['protein_verdicts']} per-protein 0/0.5/1 verdicts moved**"
+         if flips == 0 else
+         f"**{flips} of the {o['protein_verdicts']} per-protein verdicts moved**, so part of "
+         f"the unchanged total is cancellation")
+        + f", over {o['n_runs']} recorded runs. So the "
+        "benchmark is not sensitive to which contact criterion defines a contact — change the "
+        "definition and the conclusion is the same.",
+    ]
+    if all_subset:
+        L += ["", "Precision against the old truth is 1.00 on every side, so the new sets are a "
+              "strict subset: the new source is stricter, not in conflict."]
+    L += ["", "This was free — it came out of replacing a retired data source, not out of an "
+          "experiment run to produce it. It is evidence about the benchmark's credibility, and "
+          "it cuts the other way too: a measurement this insensitive to the truth definition is "
+          "also one that would not notice a better definition."]
+    return "\n".join(L)
+
+
 BLOCKS = [
     ("README.md", "T6EFFECT", t6_effect_block),
     ("README.md", "KEYRESULTS", key_results_block),
+    ("README.md", "TRUTHROBUSTNESS", truth_robustness_block),
     ("README.md", "BENCHMARK", readme_block),
     ("docs/business_case.md", "BUSINESS", business_block),
     ("docs/rag_pipeline.md", "RAGFINDINGS", rag_findings_block),

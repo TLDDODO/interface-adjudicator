@@ -99,6 +99,7 @@ def test_no_numbers_from_dry_run_blocked_or_missing_results(tmp_path, state):
         (tmp_path / "results" / "benchmark.json").unlink()
     _write_all(tmp_path)
     for rel, name in (("README.md", "BENCHMARK"), ("README.md", "KEYRESULTS"),
+                      ("README.md", "TRUTHROBUSTNESS"),
                       ("docs/business_case.md", "BUSINESS"),
                       ("docs/rag_pipeline.md", "RAGFINDINGS")):
         block = re.search(rf"GENERATED:{name}:START -->\r?\n(.*?)\r?\n<!-- GENERATED:{name}:END",
