@@ -1,0 +1,143 @@
+{
+  "pool": 50,
+  "top_ks": [
+    5,
+    10,
+    20,
+    30
+  ],
+  "cases": [
+    {
+      "case": "cdk2_ccna2",
+      "n_relevant": 1,
+      "at": {
+        "5": {
+          "unreranked": 0.0,
+          "reranked": 0.0,
+          "ceiling": 1.0
+        },
+        "10": {
+          "unreranked": 0.0,
+          "reranked": 0.0,
+          "ceiling": 1.0
+        },
+        "20": {
+          "unreranked": 1.0,
+          "reranked": 1.0,
+          "ceiling": 1.0
+        },
+        "30": {
+          "unreranked": 1.0,
+          "reranked": 1.0,
+          "ceiling": 1.0
+        }
+      }
+    },
+    {
+      "case": "mdm2_p53",
+      "n_relevant": 6,
+      "at": {
+        "5": {
+          "unreranked": 0.3333,
+          "reranked": 0.3333,
+          "ceiling": 0.8333
+        },
+        "10": {
+          "unreranked": 0.5,
+          "reranked": 0.3333,
+          "ceiling": 1.0
+        },
+        "20": {
+          "unreranked": 0.5,
+          "reranked": 0.8333,
+          "ceiling": 1.0
+        },
+        "30": {
+          "unreranked": 0.6667,
+          "reranked": 0.8333,
+          "ceiling": 1.0
+        }
+      }
+    },
+    {
+      "case": "pcna_cdn1a",
+      "n_relevant": 6,
+      "at": {
+        "5": {
+          "unreranked": 0.1667,
+          "reranked": 0.0,
+          "ceiling": 0.8333
+        },
+        "10": {
+          "unreranked": 0.1667,
+          "reranked": 0.1667,
+          "ceiling": 1.0
+        },
+        "20": {
+          "unreranked": 0.1667,
+          "reranked": 0.1667,
+          "ceiling": 1.0
+        },
+        "30": {
+          "unreranked": 0.1667,
+          "reranked": 0.8333,
+          "ceiling": 1.0
+        }
+      }
+    },
+    {
+      "case": "rash_raf1",
+      "n_relevant": 2,
+      "at": {
+        "5": {
+          "unreranked": 0.5,
+          "reranked": 0.5,
+          "ceiling": 1.0
+        },
+        "10": {
+          "unreranked": 1.0,
+          "reranked": 1.0,
+          "ceiling": 1.0
+        },
+        "20": {
+          "unreranked": 1.0,
+          "reranked": 1.0,
+          "ceiling": 1.0
+        },
+        "30": {
+          "unreranked": 1.0,
+          "reranked": 1.0,
+          "ceiling": 1.0
+        }
+      }
+    }
+  ],
+  "skipped": [
+    "fat10_mad2",
+    "b2cl1_bak"
+  ],
+  "embed_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "rerank_model": "Xenova/ms-marco-MiniLM-L-6-v2",
+  "mean": {
+    "5": {
+      "unreranked": 0.25,
+      "reranked": 0.2083,
+      "ceiling": 0.9166
+    },
+    "10": {
+      "unreranked": 0.4167,
+      "reranked": 0.375,
+      "ceiling": 1.0
+    },
+    "20": {
+      "unreranked": 0.6667,
+      "reranked": 0.75,
+      "ceiling": 1.0
+    },
+    "30": {
+      "unreranked": 0.7084,
+      "reranked": 0.9166,
+      "ceiling": 1.0
+    }
+  }
+}

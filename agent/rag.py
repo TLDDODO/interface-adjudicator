@@ -92,13 +92,21 @@ class RagConfig:
     embed_model: str = field(default_factory=lambda: os.environ.get("RAG_EMBED_MODEL")
                              or EMBED_MODEL)
     query_prefix: bool = field(default_factory=lambda: _flag("RAG_QUERY_PREFIX", True))
-    top_k: int = field(default_factory=lambda: _int("RAG_TOP_K", 5))
-    # Stays 20. Enlarging the pool was tried and measured: top-20/50/100 put 0.667/0.917/1.000
-    # of the relevant passages into the reranker's hands and recall@5 after reranking was
-    # 0.208 at all three (results/retrieval_depth.md). The reranker cannot convert a larger
-    # pool, so a larger default would buy nothing and cost 2.5x the cross-encoder work. The
-    # knob is kept so the measurement can be rerun: RAG_CANDIDATES.
-    candidates: int = field(default_factory=lambda: _int("RAG_CANDIDATES", 20))
+    # 20, not 5. top_k is how many passages the generator is given to read; it is not a
+    # scoring threshold and nothing in agent/scoring.py depends on it. Measured with the pool
+    # fixed at 50 (results/topk_sweep.md): recall 0.250 -> 0.667 unreranked and 0.208 -> 0.750
+    # reranked. The 0.917 "ceiling" of the k=5 measurement was an artefact of the cut - five
+    # slots cannot hold six relevant passages - and is 1.000 from k=10 up. The cost is prompt
+    # tokens at generation, recalibrated in config/budgets.yaml.
+    top_k: int = field(default_factory=lambda: _int("RAG_TOP_K", 20))
+    # 50. This was measured twice and the answer changed when top_k did, so both are recorded.
+    # With top_k=5 a larger pool bought nothing: top-20/50/100 held 0.667/0.917/1.000 of the
+    # relevant passages and recall@5 after reranking was 0.208 at all three
+    # (results/retrieval_depth.md), so the default was put back to 20. With top_k=20 the pool
+    # matters again, because a pool equal to k leaves the reranker nothing to promote from:
+    # at k=20 reranking a top-50 pool scores 0.750 against 0.667 unreranked
+    # (results/topk_sweep.md). Knob: RAG_CANDIDATES.
+    candidates: int = field(default_factory=lambda: _int("RAG_CANDIDATES", 50))
     rerank_model: str = field(default_factory=lambda: os.environ.get("RAG_RERANK_MODEL")
                               or RERANK_MODEL)
 

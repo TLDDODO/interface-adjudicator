@@ -162,10 +162,17 @@ def test_a_cache_entry_of_the_wrong_length_is_not_used(monkeypatch, tmp_path):
     assert len(calls) == 1
 
 
-def test_the_candidate_pool_default_is_recorded_as_measured(monkeypatch):
-    """Enlarging the pool was tried and gave nothing (results/retrieval_depth.md). The default
-    stays at 20 and the reason is in the source, so it is not re-tried as if it were untested."""
+def test_the_defaults_are_recorded_as_measured(monkeypatch):
+    """Both defaults carry their measurement in the source, including the pool, whose answer
+    changed when top_k did: useless at k=5, worth 0.667 -> 0.750 at k=20. Keeping both
+    measurements cited stops either being re-tried as though untested, or reverted as though
+    the earlier result still applied."""
     monkeypatch.delenv("RAG_CANDIDATES", raising=False)
-    assert rag.RagConfig().candidates == 20
+    monkeypatch.delenv("RAG_TOP_K", raising=False)
+    cfg = rag.RagConfig()
+    assert cfg.top_k == 20
+    assert cfg.candidates == 50
+    assert cfg.candidates > cfg.top_k, \
+        "a pool equal to top_k leaves the reranker nothing to promote from"
     src = Path(rag.__file__).read_text(encoding="utf-8")
-    assert "retrieval_depth.md" in src
+    assert "retrieval_depth.md" in src and "topk_sweep.md" in src
