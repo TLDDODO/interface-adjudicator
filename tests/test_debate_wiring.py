@@ -91,7 +91,7 @@ def test_the_loop_calls_the_debate_and_puts_the_verdict_in_the_result(monkeypatc
     case = cases.find_case("fat10_mad2")
     seen = {}
 
-    def fake_detect(transcript, accession, summary=None):
+    def fake_detect(transcript, accession, summary=None, **kw):
         return {"uniprot": accession, "summary": "md says 160-165, annotation says 6-81",
                 "sides": [{"source_kind": "md", "label": "MD", "range": "160-165",
                            "residues": ["160-165"], "provenance": "this run"},
@@ -140,7 +140,7 @@ def test_the_loop_holds_no_debate_when_nothing_conflicts(monkeypatch, fake_llm):
 def test_a_debate_that_cannot_be_held_degrades_to_pending(monkeypatch, fake_llm):
     """An unreachable judge must not lose the run: it is recorded like any other pending."""
     case = cases.find_case("fat10_mad2")
-    monkeypatch.setattr(debate, "detect_conflict", lambda t, acc, summary=None: {
+    monkeypatch.setattr(debate, "detect_conflict", lambda t, acc, summary=None, **kw: {
         "uniprot": acc, "summary": "s",
         "sides": [{"source_kind": "md", "label": "a", "range": "1-2", "residues": ["1-2"],
                    "provenance": "p"},
@@ -228,3 +228,51 @@ def test_the_judge_is_asked_to_separate_contradiction_from_truth():
     low = debate.JUDGE.lower()
     assert "confidence_in_contradiction" in low
     assert "confidence_in_which_side_is_right" in low
+
+
+# --- agreement is measured, not assumed from one residue touching ---------------------------
+def test_one_residue_touching_is_not_agreement():
+    """MD occupancy and a partner face are both scattered across a protein, so some incidental
+    overlap is near-certain. Requiring strict disjointness would find no conflict at all."""
+    md = [(31, 31), (60, 60), (97, 97), (135, 138), (159, 165)]
+    partner = [(27, 27), (55, 55), (58, 58), (60, 62), (64, 65), (70, 70)]
+    assert debate.agreement(md, partner) < debate.MIN_OVERLAP
+
+
+def test_a_claim_sitting_inside_the_other_is_agreement():
+    """HRAS: the partner face covers 24-42, the annotated effector region is 32-40. Both point
+    at the same place, so there is nothing to debate."""
+    assert debate.agreement([(24, 42)], [(32, 40)]) == 1.0
+
+
+def test_agreement_is_measured_against_the_smaller_claim():
+    # 10 shared residues; the smaller claim is 10 long, so this is full agreement, not 10/200
+    assert debate.agreement([(1, 200)], [(50, 59)]) == 1.0
+
+
+def test_disjoint_claims_have_zero_agreement():
+    assert debate.agreement([(1, 10)], [(50, 59)]) == 0.0
+
+
+def test_the_threshold_is_a_parameter_so_its_effect_can_be_measured():
+    t = _transcript(_partner("P12345", [[10, 20]]),
+                    _annotation("P12345", [{"start": 18, "end": 140, "type": "Domain"}]))
+    # 3 of 11 shared = 0.27: a conflict at 0.5, agreement at 0.25
+    assert debate.detect_conflict(t, "P12345", min_overlap=0.5) is not None
+    assert debate.detect_conflict(t, "P12345", min_overlap=0.25) is None
+
+
+def test_md_scores_are_not_attributed_to_the_other_protein():
+    """The MD result carries no accession. Without md_for, FAT10's occupancies were counted as
+    MAD2's evidence too - a claim MAD2 has nothing to support."""
+    t = _transcript({"tool": "get_md_interface_scores", "args": {},
+                     "result": {"method": "MD", "occupancy": {"I163": 0.9, "C162": 0.8}}})
+    assert [c["source_kind"] for c in debate.collect_claims(t, "O15205", md_for="O15205")] == ["md"]
+    assert debate.collect_claims(t, "Q13257", md_for="O15205") == []
+
+
+def test_without_md_for_the_scores_are_not_restricted():
+    """A case with no md_scores file cannot mis-attribute anything, so the filter stays off."""
+    t = _transcript({"tool": "get_md_interface_scores", "args": {},
+                     "result": {"method": "MD", "occupancy": {"I163": 0.9}}})
+    assert len(debate.collect_claims(t, "ANY", md_for=None)) == 1

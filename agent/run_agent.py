@@ -379,7 +379,10 @@ def _loop(user_goal: str, model: str, max_steps: int, verbose: bool, case: Case,
     if debate_on_conflict:
         for accession in [a for a in (case.uniprot_a, case.uniprot_b) if a]:
             try:
-                conflict = debate_mod.detect_conflict(transcript, accession)
+                conflict = debate_mod.detect_conflict(
+                    transcript, accession,
+                    # the MD file belongs to protein A, so its scores are not MAD2's evidence
+                    md_for=case.uniprot_a if case.md_scores else None)
             except Exception as exc:                      # a detector bug must not lose the run
                 events.emit("debate_skipped", uniprot=accession, reason=type(exc).__name__)
                 continue

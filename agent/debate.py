@@ -284,7 +284,30 @@ def _span_text(ivals) -> str:
     return ", ".join(f"{lo}-{hi}" for lo, hi in ivals)
 
 
-def collect_claims(transcript, accession: str) -> list[dict]:
+# How much of the smaller claim must be shared for two sources to count as agreeing.
+# A single residue touching is not agreement: MD occupancy and a partner face are both
+# scattered across a protein, so some incidental overlap is near-certain. This is a stated
+# convention, not a fitted value - results/debate_wiring.md reports how the trigger count
+# changes across 0.25 / 0.5 / 0.75, and the benchmark cases are not close to the boundary.
+MIN_OVERLAP = 0.5
+
+
+def _size(ivals) -> int:
+    return sum(hi - lo + 1 for lo, hi in ivals)
+
+
+def _shared(a, b) -> int:
+    return sum(max(0, min(hi_a, hi_b) - max(lo_a, lo_b) + 1)
+               for lo_a, hi_a in a for lo_b, hi_b in b)
+
+
+def agreement(a, b) -> float:
+    """Share of the smaller claim that the two claims have in common, 0.0 to 1.0."""
+    smaller = min(_size(a), _size(b))
+    return _shared(a, b) / smaller if smaller else 0.0
+
+
+def collect_claims(transcript, accession: str, md_for: str | None = None) -> list[dict]:
     """Every residue-region claim this run collected for one accession, with its source.
 
     Reads only tool results already in the transcript - no tool is called and no source is
@@ -324,6 +347,11 @@ def collect_claims(transcript, accession: str) -> list[dict]:
                                    "label": "UniProt domain/motif boundaries",
                                    "provenance": "UniProt feature table (live)"})
             elif name == "get_md_interface_scores":
+                # The MD result carries no accession: the scores are for the protein the
+                # case's md_scores file is about. Without this, FAT10's occupancies were
+                # attributed to MAD2 as well, inventing a claim MAD2 has no evidence for.
+                if md_for and accession != md_for:
+                    continue
                 occ = out.get("persistent_interface_occupancy") or out.get("occupancy") or {}
                 nums = [_resnum(k) for k in occ if _resnum(k)]
                 if nums:
@@ -333,28 +361,31 @@ def collect_claims(transcript, accession: str) -> list[dict]:
     return claims
 
 
-def detect_conflict(transcript, accession: str, summary: str | None = None) -> dict | None:
-    """Two sources claiming regions that do not overlap at all, or None.
+def detect_conflict(transcript, accession: str, summary: str | None = None,
+                    md_for: str | None = None, min_overlap: float = MIN_OVERLAP) -> dict | None:
+    """Two sources pointing at different places, or None.
 
-    Disjointness is the test because it is the one that cannot be explained away: two methods
-    pointing at parts of the same region agree about where the interface is, while two
-    pointing at regions that share no residue cannot both be describing one interface.
+    Two methods pointing at parts of one region agree about where the interface is. Two whose
+    claims barely touch do not, however many residues each lists - and both MD occupancy and a
+    partner face are scattered, so requiring strict disjointness would mean no conflict is ever
+    found, including the FAT10-MAD2 contradiction this project exists to report.
     """
-    claims = collect_claims(transcript, accession)
+    claims = collect_claims(transcript, accession, md_for=md_for)
     for i, a in enumerate(claims):
         for b in claims[i + 1:]:
             if a["source_kind"] == b["source_kind"]:
                 continue
-            overlap = any(lo_a <= hi_b and lo_b <= hi_a
-                          for lo_a, hi_a in a["intervals"] for lo_b, hi_b in b["intervals"])
-            if overlap:
+            shared = agreement(a["intervals"], b["intervals"])
+            if shared >= min_overlap:
                 continue
             return {
+                "agreement": round(shared, 3),
                 "uniprot": accession,
                 "summary": summary or (
                     f"For {accession}, {a['label']} points at {_span_text(a['intervals'])} "
-                    f"while {b['label']} points at {_span_text(b['intervals'])}. The two share "
-                    f"no residue, so they cannot both describe one interface."),
+                    f"while {b['label']} points at {_span_text(b['intervals'])}. Only "
+                    f"{shared:.0%} of the smaller claim is shared, so they are not describing "
+                    f"the same interface."),
                 "sides": [
                     {"source_kind": s["source_kind"], "label": s["label"],
                      "range": _span_text(s["intervals"]),

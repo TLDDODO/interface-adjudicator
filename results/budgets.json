@@ -1,7 +1,7 @@
 {
   "status": "over_budget",
-  "runs_checked": 397,
-  "tool_calls_checked": 2032,
+  "runs_checked": 400,
+  "tool_calls_checked": 2058,
   "violations": [
     {
       "scope": "run",
