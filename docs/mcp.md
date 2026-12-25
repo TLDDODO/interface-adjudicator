@@ -54,7 +54,7 @@ Edit `%APPDATA%\Claude\claude_desktop_config.json` (create it if it does not exi
       "command": "C:\\Users\\<you>\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
       "args": ["-m", "mcp_server"],
       "env": {
-        "PYTHONPATH": "C:\\path\\to\\sv-agent-poc",
+        "PYTHONPATH": "C:\\path\\to\\interface-adjudicator",
         "DEEPSEEK_API_KEY": "<your key>"
       }
     }

@@ -1,7 +1,8 @@
-"""Fill the generated blocks of README.md and docs/business_case.md from results/*.json.
+"""Fill the generated blocks of README.md, docs/results.md and docs/business_case.md
+from results/*.json.
 
     python scripts/generate_docs.py           # rewrite the blocks
-    python scripts/generate_docs.py --check   # exit 1 if either file is out of date
+    python scripts/generate_docs.py --check   # exit 1 if any file is out of date
 
 Only the text between `<!-- GENERATED:<name>:START -->` and `<!-- GENERATED:<name>:END -->`
 is rewritten; every number in those blocks comes from results/benchmark.json (and its
@@ -646,14 +647,25 @@ def headline_block(_data: dict) -> str:
 
 BLOCKS = [
     ("README.md", "HEADLINE", headline_block),
-    ("README.md", "T6EFFECT", t6_effect_block),
-    ("README.md", "KEYRESULTS", key_results_block),
-    ("README.md", "TRUTHROBUSTNESS", truth_robustness_block),
-    ("README.md", "BENCHMARK", readme_block),
+    ("docs/results.md", "T6EFFECT", t6_effect_block),
+    ("docs/results.md", "KEYRESULTS", key_results_block),
+    ("docs/results.md", "TRUTHROBUSTNESS", truth_robustness_block),
+    ("docs/results.md", "BENCHMARK", readme_block),
     ("docs/business_case.md", "BUSINESS", business_block),
     ("docs/rag_pipeline.md", "RAGFINDINGS", rag_findings_block),
     ("docs/rag_pipeline.md", "DIAGNOSIS", diagnosis_block),
 ]
+
+
+def _relocate_links(rel: str, body: str) -> str:
+    """Generated bodies are written as if they lived at the repo root. Files under docs/
+    need those relative links rewritten so they still resolve."""
+    if rel != "docs/results.md":
+        return body
+    return (body.replace("](results/", "](../results/")
+                .replace("](docs/", "](")
+                .replace("`results/", "`../results/")
+                .replace("`docs/", "`"))
 
 
 def copy_inputs_to(dest: Path, root: Path = ROOT) -> Path:
@@ -695,7 +707,7 @@ def render_all(root: Path = ROOT) -> dict[str, str]:
         for rel, name, fn in BLOCKS:
             if rel not in out:
                 out[rel] = _read(root / rel)
-            out[rel] = _replace(out[rel], name, fn(data))
+            out[rel] = _replace(out[rel], name, _relocate_links(rel, fn(data)))
         return out
     finally:
         _DATA_ROOT = previous

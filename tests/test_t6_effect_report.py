@@ -1,4 +1,4 @@
-"""The T6 before/after table in README is generated from the committed run files."""
+"""The T6 before/after table in docs/results.md is generated from the committed run files."""
 import json
 import sys
 from pathlib import Path
