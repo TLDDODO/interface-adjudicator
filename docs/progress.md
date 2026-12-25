@@ -1150,3 +1150,24 @@ NMR 必须收，因为 1BXL 本来就在集合里；长度窗口 50–1000 两�
 
 明细见 `results/blocked.md`。`pytest -q`：**689 passed, 5 skipped**。
 复现：`python scripts/select_benchmark_cases.py --n 20`
+
+### 你的决定：先停，等 PISA
+
+扩充暂停，现有 5 个 case 的 PISA 真值原样保留，没有加任何 case，三条替代路一条都没走。
+S3–S8 全部没启动——它们每一步都需要新 case。
+
+**等待期间不会白等，已经把东西备好**：
+- `docs/benchmark_design.md` §11 入选规则（在看任何候选之前单独提交）
+- `scripts/select_benchmark_cases.py` 执行它；除界面那两条外，其余每条都已对着线上
+  PDBe / UniProt 验证可用
+- `tests/test_case_selection.py` **13 条离线测试**钉住规则的实现，免得它闲置期间悄悄漂移：
+  accession 归一化（isoform 后缀合并、`PRO_` 不算第二个蛋白）、每个阈值与规则一致、
+  **现有 5 个 case 全部通过每一条阈值**（会排除掉集合里已有 case 的规则就是被拟合过的）、
+  走查按 `pdb_id asc` 排序、同一条目的多个 entity 行被归并、
+  以及选择器能记录的拒绝理由里**没有任何一条提到分数、准确率或命中**
+
+**S9 照跑了**（它既不需要新 case 也不需要余额）：`scripts/verify_release.py` **27/27 通过**,
+并且仍然停在凭据边界——需要你 PyPI token 和 GitHub 账号的那两条命令留在
+`docs/zero_install.md` 里，我没有替你执行。
+
+`pytest -q`：**702 passed, 5 skipped**。
