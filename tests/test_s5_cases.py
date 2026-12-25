@@ -25,6 +25,21 @@ def _submit(msgs):
                                              "confidence": 0.1, "reasoning": "test"})]
 
 
+def _submit_for(case):
+    """A scorable submission for a benchmark pair.
+
+    A benchmark run submits `predicted_regions`; without it the run has nothing to score, and
+    since the verdict-repair round the loop sends such a submission back instead of accepting
+    it. Tests that are not about the submission shape use this so they exercise their own
+    subject rather than the guard."""
+    def step(msgs):
+        return "done", [("submit_adjudication", {
+            "consensus_interface": [], "disputed": [], "confidence": 0.1, "reasoning": "test",
+            "predicted_regions": [{"uniprot": case.uniprot_a, "start": 10, "end": 25},
+                                  {"uniprot": case.uniprot_b, "start": 30, "end": 45}]})]
+    return step
+
+
 # --- FAT10-MAD2 stays the v1 case ------------------------------------------------
 def test_fat10_case_is_the_v1_defaults():
     from api.main import DEFAULT_GOAL
@@ -149,7 +164,7 @@ def test_ground_truth_pdb_id_never_reaches_the_agent(case, fake_llm, monkeypatch
     def ask(msgs):
         return "look", [("get_expected_interface_region", {})]
 
-    client = fake_llm([ask, _submit])
+    client = fake_llm([ask, _submit_for(case)])
     run_agent.run(case.goal, verbose=False, case=case)
     seen = [m["content"] for m in client.requests[-1]["messages"] if m.get("role") == "tool"]
     assert seen and all(gt.lower() not in s.lower() for s in seen)
@@ -165,7 +180,7 @@ def test_guard_ignores_ids_that_only_look_similar():
 # --- benchmark run plumbing ---------------------------------------------------------
 def test_benchmark_run_uses_generic_prompt_and_region_schema(fake_llm):
     case = cases.find_case("mdm2_p53")
-    client = fake_llm([_submit])
+    client = fake_llm([_submit_for(case)])
     run_agent.run(case.goal, verbose=False, case=case)
     first = client.requests[0]
     assert first["messages"][0]["content"] == run_agent.PAIR_PROMPT
@@ -185,7 +200,7 @@ def test_benchmark_map_residues_needs_explicit_domain(fake_llm):
 
     def check(msgs):
         assert "domain_lo" in tool_result(msgs, "map_residues")["error"]
-        return _submit(msgs)
+        return _submit_for(case)(msgs)
 
     fake_llm([ask, check])
     run_agent.run(case.goal, verbose=False, case=case)
@@ -208,7 +223,7 @@ def test_benchmark_ignores_off_schema_arguments(fake_llm, tmp_path):
 
     def check(msgs):
         assert tool_result(msgs, "get_md_interface_scores")["status"] == "pending"
-        return _submit(msgs)
+        return _submit_for(case)(msgs)
 
     fake_llm([ask, check])
     run_agent.run(case.goal, verbose=False, case=case)
@@ -216,7 +231,7 @@ def test_benchmark_ignores_off_schema_arguments(fake_llm, tmp_path):
 
 def test_a_run_restores_the_previous_case(fake_llm):
     case = cases.find_case("mdm2_p53")
-    fake_llm([_submit])
+    fake_llm([_submit_for(case)])
     run_agent.run(case.goal, verbose=False, case=case)
     assert cases.active_case().id == "fat10_mad2"          # the benchmark case did not leak out
     assert tools.get_expected_interface_region()["residue_range"] == [6, 81]

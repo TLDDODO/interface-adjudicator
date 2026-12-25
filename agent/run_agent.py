@@ -8,7 +8,8 @@ from pathlib import Path
 from .llm_client import make_client, MODEL
 from .cases import Case, default_case, find_case, reset_active_case, set_active_case
 from . import events, leakage
-from .tools import TOOLS, DISPATCH, tools_for
+
+from .tools import TOOLS, DISPATCH, tools_for, check_predicted_regions
 from .skills import load_skill
 from .runlog import RunRecorder
 
@@ -52,6 +53,7 @@ def run(user_goal: str, model: str = MODEL, max_steps: int = 16, verbose: bool =
 
 
 MAX_EMPTY_RESUBMITS = 2      # times an empty residue list is sent back before it is marked as missing
+MAX_REGION_RESUBMITS = 2     # times an unscorable predicted_regions is sent back before it stands
 
 # --- the adaptive loop ------------------------------------------------------------------------
 # What changes against the scripted flow: after every tool result the agent is handed the
@@ -198,6 +200,8 @@ def _loop(user_goal: str, model: str, max_steps: int, verbose: bool, case: Case,
     result = None
     rec = RunRecorder("agent", model, user_goal, case.id)
     empty_resubmits = 0
+    region_resubmits = 0
+    seen_features: dict = {}     # UniProt feature tables the agent was already shown, by accession
     started = time.time()
     calls_made: dict[str, str] = {}      # repeat guard: call identity -> how it went
     stopped_by = None
@@ -296,6 +300,26 @@ def _loop(user_goal: str, model: str, max_steps: int, verbose: bool, case: Case,
                                      "interface (list the disputed ones in `disputed`)."})})
                         continue
                     args = dict(args, residues_missing=True)
+                # For a benchmark pair, predicted_regions is what gets scored. Send back a
+                # submission that cannot be scored, or that is a UniProt annotation rather
+                # than an interface, with the reason - twice at most, then it stands. Nothing
+                # is ever filled in on the agent's behalf.
+                if case.generic:
+                    complaint = check_predicted_regions(
+                        args.get("predicted_regions"), case, seen_features)
+                    if complaint and region_resubmits < MAX_REGION_RESUBMITS:
+                        region_resubmits += 1
+                        entry["actions"].append({"tool": name, "args": args,
+                                                 "rejected": complaint})
+                        events.emit("resubmit_requested", attempt=region_resubmits,
+                                    reason="predicted_regions")
+                        rec.tool(name, seconds=time.perf_counter() - tool_t0, result=args)
+                        messages.append({"role": "tool", "tool_call_id": tc.id,
+                                         "content": json.dumps({
+                                             "error": f"rejected: {complaint}"})})
+                        continue
+                    if complaint:
+                        args = dict(args, regions_unscorable=complaint)
                 result = args
                 rec.tool(name, seconds=time.perf_counter() - tool_t0, result=args)
                 entry["actions"].append({"tool": name, "args": args})
@@ -323,6 +347,13 @@ def _loop(user_goal: str, model: str, max_steps: int, verbose: bool, case: Case,
                 out = {"error": "domain_lo and domain_hi are required for this protein pair"}
             if case.benchmark:
                 out = leakage.guard(out, case)  # never show a held-out complex to the agent
+            if name == "get_expected_interface_region" and isinstance(out, dict):
+                # Remember the UniProt feature table the agent was just shown, so the
+                # submission guard can compare against it without fetching anything again.
+                for accession, feats in (out.get("proteins") or {}).items():
+                    items = feats if isinstance(feats, list) else (feats or {}).get("features")
+                    if items:
+                        seen_features[accession] = items
             rec.tool(name, seconds=time.perf_counter() - tool_t0, result=out)
             if adaptive:
                 label, why_label = _label(name, out)

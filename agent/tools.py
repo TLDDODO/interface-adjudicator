@@ -454,10 +454,85 @@ TOOLS = [
 # (scored by the benchmark). The v1 schema (TOOLS) is left untouched for the v1 case.
 _PREDICTED_REGIONS = {
     "type": "array",
-    "description": "Predicted interface region for EACH of the two proteins, UniProt numbering.",
+    "description": (
+        "The predicted INTERFACE for EACH of the two proteins, in UniProt numbering: one entry "
+        "per contiguous stretch of residues you conclude make contact. "
+        "Give SEVERAL entries for the same protein when its contacts fall in separate "
+        "stretches - that is expected and is not penalised for the gaps between them. "
+        "Do NOT submit one entry spanning from the first contact to the last with everything "
+        "in between, and do NOT submit a whole domain or motif range from the UniProt feature "
+        "table: an annotation is a region the interface sits inside, not the interface. "
+        "An interface is typically 10-30 residues per protein."),
     "items": {"type": "object", "properties": {
         "uniprot": {"type": "string"}, "start": {"type": "integer"}, "end": {"type": "integer"}},
         "required": ["uniprot", "start", "end"]}}
+
+
+def _readable_regions(regions, accession: str) -> list[tuple[int, int]]:
+    out = []
+    for r in regions or []:
+        try:
+            if r["uniprot"] != accession:
+                continue
+            lo, hi = int(r["start"]), int(r["end"])
+        except (KeyError, TypeError, ValueError, IndexError):
+            continue
+        if lo >= 1 and hi >= lo:
+            out.append((lo, hi))
+    return sorted(out)
+
+
+def check_predicted_regions(regions, case, features_by_accession=None) -> str | None:
+    """Why this submission cannot be scored, or None when it can be.
+
+    The benchmark scores the UNION of the submitted ranges, so several ranges per protein cost
+    nothing while one enclosing range is charged for every residue it covers. Step 0 measured
+    the consequence: 6 of 9 missed verdicts were a UniProt annotation submitted as the
+    interface - 4 copied verbatim, 2 as the enclosing span over several motifs - and every
+    span_exceeded miss had recall 0.867 or better. So the agent found the interface and then
+    widened it at the submission step. This is the guard for that step.
+
+    It never supplies residues and never consults the ground truth: the only outside input is
+    the UniProt feature table the agent was already given, and the rule is that an annotation
+    is not a measured contact surface. On a complaint the caller asks for a resubmission; if
+    the agent submits the same thing again, its answer stands.
+    """
+    if not isinstance(regions, list) or not regions:
+        return ("predicted_regions must be a non-empty ARRAY of "
+                '{"uniprot": "<accession>", "start": <int>, "end": <int>} objects, one per '
+                "contiguous stretch of interface residues. A dict keyed by accession, or prose "
+                "such as \"57-90 (Ras-binding domain)\", cannot be scored.")
+    accessions = [a for a in (case.uniprot_a, case.uniprot_b) if a]
+    for accession in accessions:
+        if not _readable_regions(regions, accession):
+            named = [r for r in regions
+                     if isinstance(r, dict) and r.get("uniprot") == accession]
+            if named:
+                return (f"the entry/entries for {accession} could not be read as "
+                        f"start/end integers: {named[:2]}. Resubmit {accession} with integer "
+                        f"start and end.")
+            return (f"no region was submitted for {accession}. Submit one entry per contiguous "
+                    f"stretch of interface residues for BOTH proteins.")
+    for accession in accessions:
+        ivals = _readable_regions(regions, accession)
+        feats = (features_by_accession or {}).get(accession) or []
+        for lo, hi in ivals:
+            for f in feats:
+                if (f.get("start"), f.get("end")) == (lo, hi):
+                    return (f"{accession} {lo}-{hi} is exactly the UniProt "
+                            f"{f.get('type')} \"{f.get('description')}\" annotation. That is a "
+                            f"region the interface sits INSIDE, not the interface. Submit the "
+                            f"residues within it that your evidence shows make contact.")
+            inside = [f for f in feats if f.get("start") is not None and f.get("end") is not None
+                      and lo <= f["start"] and f["end"] <= hi]
+            if len(inside) >= 2:
+                names = ", ".join(f'{f.get("description")} {f["start"]}-{f["end"]}'
+                                  for f in sorted(inside, key=lambda f: f["start"]))
+                return (f"{accession} {lo}-{hi} is one range covering several separate "
+                        f"annotated regions ({names}) and everything between them. Submit each "
+                        f"contacting stretch as its own entry instead of one range spanning "
+                        f"all of them.")
+    return None
 
 
 def tools_for(case) -> list:

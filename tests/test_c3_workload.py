@@ -137,8 +137,12 @@ def test_generic_case_counts_the_uniprot_feature_table(fake_llm, runlog_path, mo
     case = cases.custom_case("P04637", "P24941")
     _run(fake_llm, [
         lambda m: ("x", [("get_expected_interface_region", {})]),
-        lambda m: ("done", [("submit_adjudication", {"consensus_interface": [], "disputed": [], "confidence": 0.1,
-                                                     "reasoning": "r", "predicted_regions": []})])], case=case)
+        lambda m: ("done", [("submit_adjudication", {
+            "consensus_interface": [], "disputed": [], "confidence": 0.1, "reasoning": "r",
+            # A scorable submission: an empty list has nothing to score, so the loop sends it
+            # back, and this test is about the workload counters, not the submission guard.
+            "predicted_regions": [{"uniprot": "P04637", "start": 10, "end": 25},
+                                  {"uniprot": "P24941", "start": 30, "end": 45}]})])], case=case)
     a = _last_line(runlog_path)["activity"]
     assert a["by_database"]["UniProt"] == {"calls": 2, "failed": 0, "records": 4}       # 2 proteins x 2 features
     assert a["local_files"] == []
@@ -314,8 +318,11 @@ def test_web_usage_includes_the_activity(fake_llm, monkeypatch):
     fake_llm([lambda m: ("x", [("get_expected_interface_region", {})]),
               lambda m: ("d", [("submit_adjudication", {"consensus_interface": [], "disputed": [], "confidence": 0.5,
                                                         "reasoning": "r", "predicted_regions": [
-                                                            {"uniprot": case.uniprot_a, "start": 1, "end": 5},
-                                                            {"uniprot": case.uniprot_b, "start": 1, "end": 5}]})])])
+                                                            # not 1-5: that is exactly the mock's
+                                                            # Domain "D1", which the submission
+                                                            # guard rejects as an annotation
+                                                            {"uniprot": case.uniprot_a, "start": 11, "end": 20},
+                                                            {"uniprot": case.uniprot_b, "start": 11, "end": 20}]})])])
     d = TestClient(api.app).post("/api/run", json={"case_id": "mdm2_p53"}).json()
     a = d["usage"]["activity"]
     assert "UniProt" in a["databases"] and a["data_api_calls"] >= 2 and a["records_processed"] >= 1
