@@ -1,18 +1,18 @@
 # Missed protein-level verdicts (agent arm)
 
-Model `deepseek-chat`, 3 run(s) per case; benchmark generated 2026-12-25T01:47:03Z; this analysis 2026-12-25T01:54:02Z.
+Model `deepseek-chat`, 3 run(s) per case; benchmark generated 2026-12-25T02:34:01Z; this analysis 2026-12-25T04:03:49Z.
 
-**30 protein-level verdicts**, of which **6 missed**. Every verdict below is re-derived from `agent/scoring.py`, not read back from the benchmark, so the numbers and the classes cannot drift apart.
+**30 protein-level verdicts**, of which **8 missed**. Every verdict below is re-derived from `agent/scoring.py`, not read back from the benchmark, so the numbers and the classes cannot drift apart.
 
 Every re-derived verdict agrees with the one the benchmark recorded.
 
 | class | count | what it means |
 |---|---|---|
 | `span_exceeded` | 3 | |R| > 2.0 x span(T), whatever the recall |
-| `range_shift` | 3 | within the span limit, but recall < 0.5 |
+| `range_shift` | 5 | within the span limit, but recall < 0.5 |
 | `no_evidence` | 0 | a well-formed submission with no region for this protein |
 | `parse_failure` | 0 | no readable submission for this protein |
-| `none` (hit) | 24 | no failure to attribute |
+| `none` (hit) | 22 | no failure to attribute |
 
 ## Every missed verdict
 
@@ -20,21 +20,25 @@ Every re-derived verdict agrees with the one the benchmark recorded.
 
 | case | protein | predicted | \|R\| | segs | true interval | T residues | span(T) | recall | \|R\|/span(T) | class |
 |---|---|---|---|---|---|---|---|---|---|---|
-| cdk2_ccna2 r0 | CCNA2 (`P20248`) | 210-225, 250-254, 270-285, 320-330 | 48 | 4 | 173-317 | 42 | 145 | 0.119 ⚠ | 0.33 | `range_shift` |
-| cdk2_ccna2 r1 | CCNA2 (`P20248`) | 27-33, 48-52, 59-61, 72-78, 99-104, 178-186 | 37 | 6 | 173-317 | 42 | 145 | 0.119 ⚠ | 0.26 | `range_shift` |
-| cdk2_ccna2 r2 | CCNA2 (`P20248`) | 210-225, 245-254, 270-285, 320-330, 402-423 | 75 | 5 | 173-317 | 42 | 145 | 0.119 ⚠ | 0.52 | `range_shift` |
-| b2cl1_bak r0 | BAK (`Q16611`) | 81-100, 110-134 | 45 | 2 | 72-87 | 15 | 16 | 0.400 ⚠ | 2.81 ⚠ | `span_exceeded` |
-| b2cl1_bak r1 | BAK (`Q16611`) | 74-101, 109-137 | 57 | 2 | 72-87 | 15 | 16 | 0.867 | 3.56 ⚠ | `span_exceeded` |
-| b2cl1_bak r2 | BAK (`Q16611`) | 78-86, 89-100, 113-118, 124-130, 134-134 | 35 | 5 | 72-87 | 15 | 16 | 0.533 | 2.19 ⚠ | `span_exceeded` |
+| cdk2_ccna2 r0 | CCNA2 (`P20248`) | 210-225, 250-254, 270-285, 320-330, 402-423 | 70 | 5 | 173-317 | 42 | 145 | 0.119 ⚠ | 0.48 | `range_shift` |
+| cdk2_ccna2 r1 | CCNA2 (`P20248`) | 210-225, 250-285, 320-330 | 63 | 3 | 173-317 | 42 | 145 | 0.238 ⚠ | 0.43 | `range_shift` |
+| cdk2_ccna2 r2 | CCNA2 (`P20248`) | 27-33, 48-61, 72-78, 99-104 | 34 | 4 | 173-317 | 42 | 145 | 0.000 ⚠ | 0.23 | `range_shift` |
+| pcna_cdn1a r0 | PCNA (`P12004`) | 43-47, 124-129, 250-257 | 19 | 3 | 27-255 | 38 | 229 | 0.447 ⚠ | 0.08 | `range_shift` |
+| pcna_cdn1a r1 | PCNA (`P12004`) | 43-47, 124-129, 251-255 | 16 | 3 | 27-255 | 38 | 229 | 0.421 ⚠ | 0.07 | `range_shift` |
+| b2cl1_bak r0 | BAK (`Q16611`) | 70-101, 113-137 | 57 | 2 | 72-87 | 15 | 16 | 1.000 | 3.56 ⚠ | `span_exceeded` |
+| b2cl1_bak r1 | BAK (`Q16611`) | 74-100, 110-137 | 55 | 2 | 72-87 | 15 | 16 | 0.867 | 3.44 ⚠ | `span_exceeded` |
+| b2cl1_bak r2 | BAK (`Q16611`) | 70-89, 92-100, 113-118, 124-134, 180-184 | 51 | 5 | 72-87 | 15 | 16 | 1.000 | 3.19 ⚠ | `span_exceeded` |
 
 ## The specific reason, per miss
 
-- **cdk2_ccna2 run 0, CCNA2 (`P20248`)** — `range_shift`: |R|=48 is within the span limit (0.33x), but recall 0.119 < 0.5
-- **cdk2_ccna2 run 1, CCNA2 (`P20248`)** — `range_shift`: |R|=37 is within the span limit (0.26x), but recall 0.119 < 0.5
-- **cdk2_ccna2 run 2, CCNA2 (`P20248`)** — `range_shift`: |R|=75 is within the span limit (0.52x), but recall 0.119 < 0.5
-- **b2cl1_bak run 0, BAK (`Q16611`)** — `span_exceeded`: both guards failed: |R|=45 is 2.81x span(T)=16 (limit 2.0) and recall 0.400 < 0.5
-- **b2cl1_bak run 1, BAK (`Q16611`)** — `span_exceeded`: recall 0.867 passes, but |R|=57 is 3.56x span(T)=16 (limit 2.0)
-- **b2cl1_bak run 2, BAK (`Q16611`)** — `span_exceeded`: recall 0.533 passes, but |R|=35 is 2.19x span(T)=16 (limit 2.0)
+- **cdk2_ccna2 run 0, CCNA2 (`P20248`)** — `range_shift`: |R|=70 is within the span limit (0.48x), but recall 0.119 < 0.5
+- **cdk2_ccna2 run 1, CCNA2 (`P20248`)** — `range_shift`: |R|=63 is within the span limit (0.43x), but recall 0.238 < 0.5
+- **cdk2_ccna2 run 2, CCNA2 (`P20248`)** — `range_shift`: |R|=34 is within the span limit (0.23x), but recall 0.000 < 0.5
+- **pcna_cdn1a run 0, PCNA (`P12004`)** — `range_shift`: |R|=19 is within the span limit (0.08x), but recall 0.447 < 0.5
+- **pcna_cdn1a run 1, PCNA (`P12004`)** — `range_shift`: |R|=16 is within the span limit (0.07x), but recall 0.421 < 0.5
+- **b2cl1_bak run 0, BAK (`Q16611`)** — `span_exceeded`: recall 1.000 passes, but |R|=57 is 3.56x span(T)=16 (limit 2.0)
+- **b2cl1_bak run 1, BAK (`Q16611`)** — `span_exceeded`: recall 0.867 passes, but |R|=55 is 3.44x span(T)=16 (limit 2.0)
+- **b2cl1_bak run 2, BAK (`Q16611`)** — `span_exceeded`: recall 1.000 passes, but |R|=51 is 3.19x span(T)=16 (limit 2.0)
 
 ## Where the submitted interval came from
 
@@ -43,9 +47,11 @@ Each missed interval is checked against the live UniProt feature table for that 
 | what the interval is | misses |
 |---|---|
 | does not match the UniProt feature table | 5 |
-| spans several UniProt features | 1 |
+| spans several UniProt features | 3 |
 
-- **b2cl1_bak r1, BAK** predicted `74-101, 109-137` — spans several UniProt features: `Motif "BH3" 74-88`; `Motif "BH1" 117-136`
+- **b2cl1_bak r0, BAK** predicted `70-101, 113-137` — spans several UniProt features: `Motif "BH3" 74-88`; `Motif "BH1" 117-136`
+- **b2cl1_bak r1, BAK** predicted `74-100, 110-137` — spans several UniProt features: `Motif "BH3" 74-88`; `Motif "BH1" 117-136`
+- **b2cl1_bak r2, BAK** predicted `70-89, 92-100, 113-118, 124-134, 180-184` — spans several UniProt features: `Motif "BH3" 74-88`; `Motif "BH1" 117-136`; `Motif "BH2" 169-184`
 
 ## Per case
 
@@ -54,13 +60,12 @@ Each missed interval is checked against the live UniProt feature table for that 
 | b2cl1_bak | 3 | 0 | 0 | 0 | 3 |
 | cdk2_ccna2 | 0 | 3 | 0 | 0 | 3 |
 | mdm2_p53 | 0 | 0 | 0 | 0 | 6 |
-| pcna_cdn1a | 0 | 0 | 0 | 0 | 6 |
+| pcna_cdn1a | 0 | 2 | 0 | 0 | 4 |
 | rash_raf1 | 0 | 0 | 0 | 0 | 6 |
 
 Reproduce: `python scripts/run_failure_analysis_v2.py --arm agent`
 
 <!-- GENERATED ABOVE THIS LINE; hand-written analysis below is preserved -->
-
 ## Are the remaining six fixable? (hand-written, after step 1b)
 
 Two proteins account for all six, each failing in all three runs. Taken one at a time:

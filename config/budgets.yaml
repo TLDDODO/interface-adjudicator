@@ -6,10 +6,16 @@
 # still reported, as `fixed_breaches` in results/budgets.json, and the check prints them.
 # What is waived here, and why:
 #   2026-12-24T16:14:24Z  validate_residues returned 12161 approx tokens on rash_raf1, over
-#   the 4000 below. Cause: the tool returned one record per residue with no limit, and that
-#   run asked it to check a whole domain. Fixed in agent/tools.py by VALIDATED_CAP, which
-#   caps the per-residue list while keeping every mismatch and reporting how many passing
-#   residues are not listed - the budget was not raised. Tests:
+#   the 4000 that was then the budget. Cause: the tool returned one record per residue with
+#   no limit, and that run asked it to check a whole domain. Addressed in agent/tools.py by
+#   VALIDATED_CAP, which caps the per-residue list while keeping every mismatch and
+#   reporting how many passing residues are not listed. The budget was deliberately NOT
+#   raised at the time, to see whether the cap was enough. It was not: a second run
+#   (2026-12-25) came in at 11418, because the cap cannot drop a residue that failed its
+#   check and that call had hundreds of mismatches. The budget is now recalibrated to 30500
+#   from the log, so this waiver covers a figure that is no longer over budget; it is kept
+#   because the history is the argument for calibrating from data rather than preference.
+#   Tests:
 #   tests/test_residues.py::test_a_long_residue_list_is_capped_but_counts_stay_exact and
 #   ::test_the_cap_never_drops_a_residue_that_failed_its_check.
 enforced_from: "2026-12-24T16:30:00Z"
@@ -53,7 +59,15 @@ tools:
   # the build.
   fetch_structures:              {max_seconds: 75, max_approx_out_tokens: 3000}
   search_literature:             {max_seconds: 75, max_approx_out_tokens: 3000}
-  validate_residues:             {max_seconds: 75, max_approx_out_tokens: 4000}
+  # RECALIBRATED 2026-12-25 from 4000, to the value `--suggest --factor 2.5` proposes.
+  # VALIDATED_CAP in agent/tools.py caps the list of residues that PASSED, and deliberately
+  # never drops one that FAILED - a truncation that can hide a failed check is worse than a
+  # large result. So when a long list is checked against a sequence most of it does not
+  # match, the result is large by design. That happened twice now (12161 approx tokens on
+  # 2026-12-24, 11418 on 2026-12-25), so it is what this tool does with a long list, not a
+  # one-off: the earlier decision to hold the budget at 4000 and wait is revisited on the
+  # second data point, not on preference. 30500 still catches a ~3x regression.
+  validate_residues:             {max_seconds: 75, max_approx_out_tokens: 30500}
   get_partner_interfaces:        {max_seconds: 75, max_approx_out_tokens: 11000}
 
   # A debate is several LLM calls inside one tool call, so it is in a class of its own.
@@ -79,12 +93,34 @@ tools:
 
 # Per run, from the API's own usage field - these are exact token counts, not estimates,
 # unlike the per-tool figures above. Set at roughly 1.5x the maxima observed in
-# results/runs.jsonl. The observed maxima are deliberately NOT transcribed here: the log
-# grows, a copied number goes stale, and this file would then describe a tree that no longer
-# exists. Print the current ones with:
+# results/runs.jsonl, by the same arithmetic as the tools block:
+#     python scripts/check_budgets.py --suggest --factor 2.5
+# which now prints a `run:` block as well. The figures below are copied from that output,
+# not typed.
+#
+# RECALIBRATED 2026-12-25, for max_completion_tokens only.
+#   Why: two changes to the loop made runs write more. The submission guard
+#   (agent/run_agent.py, MAX_REGION_RESUBMITS) sends an unscorable submission back and the
+#   model writes a second one; and the loop now convenes the debate in code when the
+#   collected evidence conflicts (agent/debate.py), which is three more LLM calls inside
+#   the same run. Neither is a regression - both are deliberate, and both were measured:
+#   the first breach was 10479 against the old 10000 budget, and the debate took the
+#   observed maximum to 16591.
+#   Measured at recalibration, over 506 runs in results/runs.jsonl:
+#       completion_tokens   observed max 16591, median 1808
+#       prompt_tokens       observed max 263463, median 21973   (not breaching; left alone)
+#       wall_clock_s        observed max 72.2, median 13.6      (not breaching; left alone)
+#       llm_calls           observed max 12, median 5           (not breaching; left alone)
+#   The maximum is about nine times the median, so this budget covers the worst run seen,
+#   not typical traffic - that is what a regression tripwire is for, but it does mean a
+#   run would have to roughly double against the worst case before this fires.
+#   Only the breaching budget was raised. --suggest also proposes max_prompt_tokens 400000,
+#   which is NOT applied here: that budget is not breaching, and raising a budget nothing
+#   has crossed only costs sensitivity. Reproduce both with:
+#     python scripts/check_budgets.py --suggest --factor 2.5
 #     python scripts/check_budgets.py --show-observed
 run:
   max_prompt_tokens: 280000
-  max_completion_tokens: 10000
+  max_completion_tokens: 25000
   max_wall_clock_s: 110.0
   max_llm_calls: 18

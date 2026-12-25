@@ -10,6 +10,7 @@ directly. Writes results/budgets.json. Reads only what the agent recorded; it me
 nothing itself and estimates nothing.
 """
 from __future__ import annotations
+import math
 
 import argparse
 import json
@@ -50,11 +51,16 @@ def show_observed(runs, budget_data) -> int:
     return 0
 
 
+# Headroom for the per-run block. config/budgets.yaml has used ~1.5x the observed maximum
+# for these since they were first set; the per-tool default is higher (2.5) because those
+# figures are a char/4 estimate rather than the API's exact count.
+RUN_FACTOR = 1.5
+
+
 def suggest(runs, budget_data, factor: float) -> int:
     """Print a `tools:` block derived from the observed maxima, so budgets are calibrated by
     arithmetic on the log rather than transcribed by hand. The factor is the headroom, stated
     in the output and in config/budgets.yaml."""
-    import math
     obs = B.observe(runs)
     if not obs:
         print("No per-call records in the run log yet; nothing to suggest from.")
@@ -78,6 +84,29 @@ def suggest(runs, budget_data, factor: float) -> int:
         secs = max(secs, float(keep.get("max_seconds") or 0.0))
         toks = max(toks, int(keep.get("max_approx_out_tokens") or 0))
         print(f"  {name + ':':32s} {{max_seconds: {secs:g}, max_approx_out_tokens: {toks}}}")
+
+    # The per-run block, by the same arithmetic. It was missing, so the one budget this
+    # script could not calibrate was the per-run one - and that is where a change to the
+    # loop (an extra submission round, a debate) actually shows up. RUN_FACTOR is the
+    # headroom config/budgets.yaml has always used for this block, kept separate from the
+    # per-tool factor because these are exact counts from the API, not a char/4 estimate.
+    print(f"\n# Per run, observed maximum x {RUN_FACTOR:g}, rounded up. Median is printed "
+          f"beside each so the spread is visible: a budget set off a maximum that is many "
+          f"times the median is covering one outlier, not normal traffic.")
+    print("run:")
+    for metric, key, rounding in (("prompt_tokens", "max_prompt_tokens", 10000),
+                                  ("completion_tokens", "max_completion_tokens", 1000),
+                                  ("wall_clock_s", "max_wall_clock_s", 10),
+                                  ("llm_calls", "max_llm_calls", 1)):
+        seen = sorted(r[metric] for r in runs if r.get(metric) is not None)
+        if not seen:
+            continue
+        hi, mid = seen[-1], seen[len(seen) // 2]
+        want = math.ceil(hi * RUN_FACTOR / rounding) * rounding
+        want = max(want, budget_data.get("run", {}).get(key, 0))
+        shown = f"{want:g}" if isinstance(want, float) else want
+        print(f"  {key + ':':24s} {shown:<10} # observed max {hi:g}, median {mid:g}, "
+              f"over {len(seen)} run(s)")
     return 0
 
 
