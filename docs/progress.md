@@ -1022,3 +1022,66 @@ MD 分数不被算到另一个蛋白头上。**686 passed, 5 skipped**（另有 
 ### 另外，上一轮那条预算红灯还等你定
 `run agent: completion_tokens 10479 > 10000`（30 次里 1 次，超 4.8%）。辩论接通后每个有冲突的
 case 会多 3 次 LLM 调用，成本和 token 都会再涨，这条只会更紧。
+
+## 补齐验证（本轮）—— 实测结果：**接通辩论没有提分，总分掉了**
+
+### 1. `--runs 3` 完整 benchmark（0 错误，先写临时目录，确认后才覆盖）
+
+| | 接通辩论前 | 接通辩论后 |
+|---|---|---|
+| agent | **0.8000** | **0.7333** |
+| baseline | 0.6000 | 0.6667 |
+| 差值 | **+0.2000** | **+0.0667** |
+| agent 命中 | 24/30 | 22/30 |
+| 每次成本 | $0.00629 | $0.00722（+15%） |
+| 延迟中位数 | 20.36 s | 20.33 s |
+
+逐案例（agent）：b2cl1_bak 0.500→0.500、cdk2_ccna2 0.500→0.500、mdm2_p53 1.000→1.000、
+**pcna_cdn1a 1.000→0.667**、rash_raf1 1.000→1.000。
+
+**如实说清楚**：辩论只在 rash_raf1 上触发，而那个 case 前后都是 1.000，**它一分没挣到**。
+唯一掉分的 pcna_cdn1a **根本没开辩论**。同一个 case 上 baseline 反向移动了同样的 0.067，
+而 `agent/baseline.py` 这轮一个字没动——这说明该 case 本身有这个量级的run-to-run 噪声。
+但这些都不改变结论：**接通辩论没让 benchmark 变好，成本涨了 15%。**
+
+### 2. 逐个 case 的辩论情况
+
+| case | 是否触发 | 双方角色 | 各自主张 |
+|---|---|---|---|
+| b2cl1_bak | 否 | — | 两个来源一致，无可辩 |
+| cdk2_ccna2 | 否 | — | 同上 |
+| mdm2_p53 | 否 | — | 同上 |
+| pcna_cdn1a | 否 | — | 同上 |
+| **rash_raf1** | **是，3/3 次** | **Partner-interface advocate** vs **Sequence-annotation advocate**（P01112） | partner 方：在其他复合物里复用的面 `3,12-13,17-18,21,24-42,54-71,…`；annotation 方：UniProt 结构域/motif 边界 `32-40, 166-185`。一致度 **0.31** |
+
+为什么是 0.31：partner face **完整包含**注释的 effector region 32-40，但和另一条注释区
+166-185 毫无交集，按"较小一方"算下来只有 31%。
+
+**judge 的输出**（三次一致）：
+`contradicts_literature_expectation: false`、`true_interface_experimentally_known: false`、
+`confidence_in_contradiction: 0.15`、`confidence_in_which_side_is_right: 0.1`，
+建议是"不要在两者之间裁决，去把 15 个 partner 复合物逐残基算埋藏面积和接触频率，
+把真正的伙伴特异接触和晶体堆积/共用核心分开"。
+**它看了，认定这里没有真矛盾**——对这一对来说这是诚实的结论，裁判没有硬造一个冲突出来。
+
+### 3. 预算红灯已消（数由脚本定，不是手写）
+
+- **扩了 `check_budgets.py --suggest`：现在除 `tools:` 外也打印 `run:` 块。**
+  这恰恰是本来唯一标不了的那块预算，而循环的改动（多一轮提交、多三次 debate 调用）
+  正好就显示在这里。每个最大值旁边会打印中位数，这样"靠一个离群点撑起来的预算"一眼可见。
+- **`run.max_completion_tokens` 10000 → 25000**：实测 506 次运行，**最大 16591、中位数 1808**。
+  原因写进了 `config/budgets.yaml`：提交守卫多的那一轮 + 有冲突时多出的三次 LLM 调用。
+  **只抬了真正超标的那一条**——`--suggest` 还建议把 `max_prompt_tokens` 抬到 400000，
+  **没有采纳**：那条没被突破，抬一条没人碰过的预算只会白白损失灵敏度。
+- **`validate_residues` 4000 → 30500**（`--suggest` 给的值）。这推翻了 budgets.yaml 里
+  "当时决定不抬"的记录，理由是数据变了：`VALIDATED_CAP` 只截断**通过**的残基，**绝不丢弃
+  失败的**，所以拿一长串残基去对一条大部分对不上的序列，结果天然就很大。
+  这是**第二次**出现（2026-12-25 的 11418，之前是 12-24 的 12161），说明这是长列表的正常
+  行为而非离群点，所以按第二个数据点重标。另一条路——把失败的残基也截掉——会让一次检查
+  有可能**藏住一个失败**，那个代价更差。
+
+**`pytest -q`：689 passed, 5 skipped, 0 failed。`test_t9_budgets` 恢复绿色。**
+
+复现：`python scripts/run_benchmark.py --runs 3` ·
+`python scripts/check_budgets.py --suggest --factor 2.5` ·
+`python scripts/check_budgets.py --show-observed`
