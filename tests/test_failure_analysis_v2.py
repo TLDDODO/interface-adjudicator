@@ -101,9 +101,22 @@ def test_no_features_is_reported_rather_than_guessed():
 
 # --- the committed report ------------------------------------------------------------------
 def test_the_committed_report_matches_the_committed_json():
+    """Everything above the marker is generated and must match the JSON exactly; hand-written
+    analysis below it is preserved across regenerations."""
     data = json.loads((ROOT / "results" / "failure_analysis_v2.json").read_text(encoding="utf-8"))
-    assert (ROOT / "results" / "failure_analysis_v2.md").read_text(encoding="utf-8") == \
-        fa.render(data)
+    committed = (ROOT / "results" / "failure_analysis_v2.md").read_text(encoding="utf-8")
+    assert fa.APPEND_MARKER in committed
+    assert committed.split(fa.APPEND_MARKER)[0] == fa.render(data).split(fa.APPEND_MARKER)[0]
+
+
+def test_regenerating_preserves_the_hand_written_tail(tmp_path):
+    data = json.loads((ROOT / "results" / "failure_analysis_v2.json").read_text(encoding="utf-8"))
+    md = tmp_path / "failure_analysis_v2.md"
+    md.write_text(fa.render(data) + "\n## Kept\n\nhand-written\n", encoding="utf-8")
+    (tmp_path / "failure_analysis_v2.json").write_text(json.dumps(data), encoding="utf-8")
+    fa.main(["--out", str(tmp_path), "--offline",
+             "--benchmark", "results/benchmark.json"])
+    assert "hand-written" in md.read_text(encoding="utf-8")
 
 
 def test_the_classes_account_for_every_verdict():

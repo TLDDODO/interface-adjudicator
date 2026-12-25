@@ -271,8 +271,14 @@ def render(data: dict) -> str:
         L.append(f"| {cid} | " + " | ".join(
             str(counts.get(c, 0)) for c in ("span_exceeded", "range_shift", "no_evidence",
                                             "parse_failure", "none")) + " |")
-    L += ["", f"Reproduce: `python scripts/run_failure_analysis_v2.py --arm {data['arm']}`", ""]
+    L += ["", f"Reproduce: `python scripts/run_failure_analysis_v2.py --arm {data['arm']}`", "",
+          APPEND_MARKER, ""]
     return "\n".join(L)
+
+
+# Everything the script generates sits above this line; hand-written analysis is appended
+# below it and preserved across regenerations, the same pattern the GENERATED blocks use.
+APPEND_MARKER = "<!-- GENERATED ABOVE THIS LINE; hand-written analysis below is preserved -->"
 
 
 def main(argv=None) -> int:
@@ -293,7 +299,13 @@ def main(argv=None) -> int:
     suffix = "" if args.arm == "agent" else f"_{args.arm}"
     (out / f"failure_analysis_v2{suffix}.json").write_text(
         json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    (out / f"failure_analysis_v2{suffix}.md").write_text(render(data), encoding="utf-8")
+    md_path = out / f"failure_analysis_v2{suffix}.md"
+    tail = ""
+    if md_path.exists():
+        existing = md_path.read_text(encoding="utf-8")
+        if APPEND_MARKER in existing:
+            tail = existing.split(APPEND_MARKER, 1)[1].lstrip("\n")
+    md_path.write_text(render(data) + tail, encoding="utf-8")
     miss = data["verdicts_total"] - data["counts"].get("none", 0)
     print(f"{data['verdicts_total']} verdicts, {miss} missed: "
           + ", ".join(f"{c}={data['counts'].get(c, 0)}"

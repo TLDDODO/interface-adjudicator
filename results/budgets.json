@@ -1,8 +1,17 @@
 {
-  "status": "ok",
-  "runs_checked": 367,
-  "tool_calls_checked": 1811,
-  "violations": [],
+  "status": "over_budget",
+  "runs_checked": 397,
+  "tool_calls_checked": 2032,
+  "violations": [
+    {
+      "scope": "run",
+      "name": "agent",
+      "metric": "completion_tokens",
+      "observed": 10479.0,
+      "budget": 10000.0,
+      "where": "rash_raf1 2026-12-25T01:46:32Z"
+    }
+  ],
   "enforced_from": "2026-12-24T16:30:00Z",
   "fixed_breaches": [
     {

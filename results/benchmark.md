@@ -1,17 +1,17 @@
 # Benchmark results: agent vs no-tool baseline
 
-Model `deepseek-chat`; 3 run(s) per case and arm; generated 2026-12-25T01:36:38Z; prices last checked 2026-09-25T14:49:48Z.
+Model `deepseek-chat`; 3 run(s) per case and arm; generated 2026-12-25T01:47:03Z; prices last checked 2026-09-25T14:49:48Z.
 
 | case | pair | truth PDB | agent score | baseline score | agent hits | baseline hits | stability (agent / baseline) | median latency s (agent / baseline) | mean cost (agent / baseline) |
 |---|---|---|---|---|---|---|---|---|---|
-| b2cl1_bak | B2CL1-BAK | 1BXL | 0.50 | 0.50 | 3/6 | 3/6 | 1.00 / 1.00 | 19.4 / 1.3 | $0.0069 / $0.0001 |
-| cdk2_ccna2 | CDK2-CCNA2 | 1FIN | 0.50 | 1.00 | 3/6 | 6/6 | 1.00 / 1.00 | 18.1 / 0.6 | $0.0062 / $0.0001 |
-| mdm2_p53 | MDM2-P53 | 1YCR | 1.00 | 1.00 | 6/6 | 6/6 | 1.00 / 1.00 | 19.2 / 0.7 | $0.0091 / $0.0001 |
-| pcna_cdn1a | PCNA-CDN1A | 1AXC | 0.50 | 0.83 | 3/6 | 5/6 | 1.00 / 0.67 | 19.4 / 0.7 | $0.0056 / $0.0001 |
-| rash_raf1 | RASH-RAF1 | 4G0N | 0.83 | 0.00 | 5/6 | 0/6 | 0.67 / 1.00 | 20.5 / 0.7 | $0.0069 / $0.0001 |
-| **overall** | all pairs | - | 0.67 | 0.67 | 20/30 | 20/30 | 0.93 / 0.93 | 19.4 / 0.7 | $0.0069 / $0.0001 |
+| b2cl1_bak | B2CL1-BAK | 1BXL | 0.50 | 0.50 | 3/6 | 3/6 | 1.00 / 1.00 | 20.0 / 1.4 | $0.0057 / $0.0001 |
+| cdk2_ccna2 | CDK2-CCNA2 | 1FIN | 0.50 | 1.00 | 3/6 | 6/6 | 1.00 / 1.00 | 24.5 / 0.7 | $0.0065 / $0.0001 |
+| mdm2_p53 | MDM2-P53 | 1YCR | 1.00 | 1.00 | 6/6 | 6/6 | 1.00 / 1.00 | 19.7 / 0.6 | $0.0071 / $0.0001 |
+| pcna_cdn1a | PCNA-CDN1A | 1AXC | 1.00 | 0.50 | 6/6 | 3/6 | 1.00 / 1.00 | 16.8 / 0.6 | $0.0047 / $0.0001 |
+| rash_raf1 | RASH-RAF1 | 4G0N | 1.00 | 0.00 | 6/6 | 0/6 | 1.00 / 1.00 | 25.3 / 0.6 | $0.0074 / $0.0001 |
+| **overall** | all pairs | - | 0.80 | 0.60 | 24/30 | 18/30 | 1.00 / 1.00 | 20.4 / 0.6 | $0.0063 / $0.0001 |
 
-Overall accuracy: agent 0.67, baseline 0.67; agent minus baseline +0.00. Failed runs (counted as misses): agent 0, baseline 0.
+Overall accuracy: agent 0.80, baseline 0.60; agent minus baseline +0.20. Failed runs (counted as misses): agent 0, baseline 0.
 
 ## How to read this
 
