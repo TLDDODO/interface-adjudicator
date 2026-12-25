@@ -282,11 +282,16 @@ def key_results_block(data: dict) -> str:
         first = next((k for k in attr if k.startswith("as it was")), None)
         now = next((k for k in reversed(list(attr)) if k.startswith("as it is now")), None)
         if first and now:
+            # Formatted outside the f-string on purpose: nesting the same quote inside an
+            # f-string is PEP 701 and only parses on Python 3.12+, while this project
+            # declares requires-python >= 3.10 and CI runs 3.11.
+            was = _f(attr[first]["vector"], "{:.2f}") if attr[first]["vector"] is not None \
+                else "n/a"
+            is_now = _f(attr[now]["vector"], "{:.2f}") if attr[now]["vector"] is not None \
+                else "n/a"
             L.append(f"| Dense recall@{ds['k']} under the original measurement's corpus and "
                      f"labels, against the current ones | "
-                     f"{'n/a' if attr[first]['vector'] is None else f'{attr[first]['vector']:.2f}'}"
-                     f" → "
-                     f"{'n/a' if attr[now]['vector'] is None else f'{attr[now]['vector']:.2f}'}"
+                     f"{was} → {is_now}"
                      f" (the full attribution table is in "
                      f"`results/retrieval_diagnosis.md`) | "
                      f"`python scripts/diagnose_retrieval.py` |")

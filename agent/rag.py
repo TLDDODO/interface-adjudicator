@@ -522,6 +522,36 @@ def _span_bonus(chunk: dict, bonus: float) -> float:
     return bonus if spans(chunk.get("text", ""), require_context=True) else 0.0
 
 
+def _cached_scores(path, n: int):
+    """Scores from the cache, or None to recompute.
+
+    numpy is NOT a core dependency - it arrives with the optional `rag` extra - and the
+    cache is only an optimisation, so a missing numpy disables caching instead of breaking
+    reranking. Importing it at the top of rerank() made the whole stage raise in a core-only
+    install, which is what pyproject's "the stages switch themselves off" promises not to do.
+    """
+    if path is None or not path.exists():
+        return None
+    try:
+        import numpy as np
+        scores = np.load(path).tolist()
+    except Exception:
+        return None
+    if len(scores) != n:               # a hash collision, or a short write
+        return None
+    return scores
+
+
+def _store_scores(path, scores) -> None:
+    if path is None:
+        return
+    try:
+        import numpy as np
+        np.save(path, np.asarray(scores, dtype="float32"))
+    except Exception:
+        pass                           # no numpy, or a cache that cannot be written
+
+
 def rerank(query: str, candidates: list[dict], k: int, *, model: str | None = None,
            span_bonus: float | None = None) -> list[tuple[dict, float]]:
     """Reorder `candidates` by a cross-encoder and return the best `k`.
@@ -532,28 +562,16 @@ def rerank(query: str, candidates: list[dict], k: int, *, model: str | None = No
     `span_bonus` adds SPAN_BONUS to a passage that states a residue range. The cache stores the
     model's RAW scores, before the bonus, so changing the bonus does not invalidate it.
     """
-    import numpy as np
     if not candidates:
         return []
     name = model or RERANK_MODEL
     span_bonus = SPAN_BONUS if span_bonus is None else span_bonus
     texts = [c["text"] for c in candidates]
     path = _rerank_cache_path(name, query, texts)
-    scores = None
-    if path is not None and path.exists():
-        try:
-            scores = np.load(path).tolist()
-            if len(scores) != len(texts):                  # a hash collision, or a short write
-                scores = None
-        except Exception:
-            scores = None
+    scores = _cached_scores(path, len(texts))
     if scores is None:
         scores = list(_reranker(name).rerank(query, texts))
-        if path is not None:
-            try:
-                np.save(path, np.asarray(scores, dtype="float32"))
-            except Exception:
-                pass                                        # a cache that cannot be written
+        _store_scores(path, scores)
     adjusted = [float(sc) + _span_bonus(c, span_bonus) for c, sc in zip(candidates, scores)]
     paired = sorted(zip(candidates, adjusted), key=lambda x: -x[1])
     return [(c, float(sc)) for c, sc in paired[:k]]
