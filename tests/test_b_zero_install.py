@@ -6,6 +6,8 @@ the wheel is not enough on its own, so there is also a live test that installs t
 a throwaway environment and fetches the homepage.
 """
 import json
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -84,12 +86,42 @@ def test_the_two_demo_scripts_cover_the_same_steps():
         assert token in bat.lower(), f"{token} missing from start_demo.bat"
 
 
-def test_the_shell_demo_script_fails_loudly_when_docker_is_absent():
-    """A demo script that exits 0 having started nothing is worse than one that fails."""
+def test_the_shell_demo_script_fails_loudly_when_docker_is_absent(tmp_path):
+    """A demo script that exits 0 having started nothing is worse than one that fails.
+
+    Docker is HIDDEN rather than assumed absent. On a machine with a working Docker - every
+    GitHub runner has one - the old version of this test got past both of the script's
+    checks and really started the demo, then sat in wait_for until the 180s timeout fired.
+    That is what it did on CI run #132. It only looked like it passed on machines where
+    Docker was missing or its daemon was down, which is what the development container
+    happens to look like.
+
+    The shim directory carries every command on PATH except docker, because the script needs
+    `dirname` before it ever reaches the Docker check - simply dropping the directories that
+    contain docker would break it earlier, in a way this test would not notice.
+    """
+    shim = tmp_path / "bin"
+    shim.mkdir()
+    for directory in os.environ.get("PATH", "").split(os.pathsep):
+        if not directory or not os.path.isdir(directory):
+            continue
+        for entry in os.listdir(directory):
+            if entry == "docker":
+                continue
+            try:
+                (shim / entry).symlink_to(os.path.join(directory, entry))
+            except FileExistsError:                 # the first directory on PATH wins
+                pass
+    assert shutil.which("docker", path=str(shim)) is None, "docker is still reachable"
+
     out = subprocess.run(["bash", str(ROOT / "scripts" / "start_demo.sh"), "--no-dify"],
-                         capture_output=True, text=True, timeout=180)
-    if "not responding" in out.stdout or "not installed" in out.stdout:
-        assert out.returncode != 0, "it must not report success when Docker is unavailable"
+                         capture_output=True, text=True, timeout=180,
+                         env={**os.environ, "PATH": str(shim)})
+    # Both streams: the script writes these to stderr, so reading only stdout made the
+    # assertion below unreachable and the test vacuous even when it did run.
+    said = out.stdout + out.stderr
+    assert "not responding" in said or "not installed" in said, said[-500:]
+    assert out.returncode != 0, "it must not report success when Docker is unavailable"
 
 
 # --- B5: release preparation -------------------------------------------------------------

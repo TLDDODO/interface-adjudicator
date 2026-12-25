@@ -7,7 +7,11 @@ name = "interface-adjudicator"
 version = "2.0.1"
 description = "Adjudicates protein-protein interfaces from real evidence, reporting contradictions instead of inventing a winner"
 readme = "README.md"
-requires-python = ">=3.10"
+# 3.11, not 3.10: 3.10 was declared but never once run. CI tests 3.11, and
+# tests/test_t8_packaging.py imports tomllib, which is 3.11+, so the suite cannot
+# even be collected on 3.10. Narrowed to the version that is actually exercised
+# rather than shimmed up to a claim nothing checks.
+requires-python = ">=3.11"
 license = "MIT"
 keywords = ["bioinformatics", "protein-interface", "mcp", "agent", "structural-biology"]
 classifiers = [

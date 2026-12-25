@@ -1596,3 +1596,34 @@ README 上那枚 CI badge 这 20 小时一直显示失败。
 
 `v2.0.0` 那次发布没有发出任何东西：`publish #1` 停在 check，
 `pypi` 和 `mcp-registry` 都是 skipped。PyPI 上没有 2.0.0。
+
+### requires-python 从 >=3.10 收窄到 >=3.11（12-25）
+
+**3.10 从来没有被任何 CI 验证过。** `tests.yml` 一直只跑 3.11，而
+`tests/test_t8_packaging.py` import 了 `tomllib`——那是 3.11 才进标准库的，
+所以整个测试文件在 3.10 下连收集都过不去。换句话说"支持 3.10"是一句
+没有任何东西在检查的声明。
+
+收窄到实测支持的版本，而不是加垫片把声明撑起来：垫片会让一条没人验证的
+支持声明看起来成立，而 CI 依然只跑 3.11，等于把问题藏得更深。
+`tomllib` 的问题随之消失。
+
+改动只在 `pyproject.toml` 一处（`scripts/generate_docs.py` 里一句引用旧下限的
+注释一并更新）。全仓库再无别处声称 3.10——README 和文档里本来就没写过 Python
+版本。
+
+### 这一轮同时修掉的 docker 测试缺陷
+
+`test_the_shell_demo_script_fails_loudly_when_docker_is_absent` 直接执行
+`start_demo.sh`，却没有制造它名字里写的那个前提。**在有 docker 的机器上
+（GitHub runner 全都有），脚本会越过两道检查真的去启动整套 demo**，然后卡在
+`wait_for` 的 `sleep 3` 循环里，直到测试自己 180 秒超时——CI #132 就是这么跑的，
+383 秒里大半是它。它在这台开发容器上"通过"，只是因为这里 docker 守护进程没开。
+
+改成用影子目录把 `docker` 从 `PATH` 里拿掉（不能直接删 PATH 上的目录：脚本在
+到达 docker 检查之前就要用 `dirname`）。实测脚本走的是 `have docker` 那条分支，
+0.006 秒退出 rc=1；那条分支在任何守护进程检查之前，所以守护进程是否活着不影响结果。
+
+**顺带发现它本来就是空测试**：脚本那两条消息写到 stderr，而断言查的是
+`out.stdout`，那个 `if` 永远不成立，`assert` 一次都没执行过。现在两个流都查，
+并且无条件断言脚本必须报错退出。

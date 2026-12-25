@@ -284,7 +284,7 @@ def key_results_block(data: dict) -> str:
         if first and now:
             # Formatted outside the f-string on purpose: nesting the same quote inside an
             # f-string is PEP 701 and only parses on Python 3.12+, while this project
-            # declares requires-python >= 3.10 and CI runs 3.11.
+            # declares requires-python >= 3.11, which is also what CI runs.
             was = _f(attr[first]["vector"], "{:.2f}") if attr[first]["vector"] is not None \
                 else "n/a"
             is_now = _f(attr[now]["vector"], "{:.2f}") if attr[now]["vector"] is not None \
