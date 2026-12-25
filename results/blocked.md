@@ -72,3 +72,23 @@ candidate entries in PDB-ID ascending order the walk rejected 107 for not having
 distinct UniProt accessions, 2 for not being reviewed human entries, and 1 for being a pair
 already in the benchmark - the exclusions behave as §11.3 specifies. Only the interface
 criteria (e) and (f) could not be evaluated.
+
+### Decision (owner, 2026-12-25): hold the expansion, wait for PISA
+
+The owner chose to keep the 5-case benchmark and wait, rather than change the ground-truth
+method. So none of the three options above was taken, no case was added, and the existing
+five keep their committed PISA ground truth.
+
+What is left ready for when PISA returns, or when `build_evidence.py` is re-run on the
+owner's own machine (where the existing ground truth was produced in the first place):
+
+- `docs/benchmark_design.md` §11, the selection rule, committed before any candidate was
+  looked at.
+- `scripts/select_benchmark_cases.py`, which executes it. Every criterion except the two
+  interface ones (e, f) is known to work against live PDBe and UniProt.
+- `tests/test_case_selection.py`, 13 tests pinning the rule's implementation offline so it
+  cannot drift while it waits: accession normalisation, every threshold, that all five
+  existing cases pass every threshold, that the walk sorts by `pdb_id asc`, that an entry's
+  entity rows are grouped, and that no rejection reason mentions a score.
+
+Nothing else in the round's plan (S3-S8) was started: all of it needed the new cases.
