@@ -107,6 +107,47 @@ def _uniprot_features(acc: str) -> dict:
             "length": j["sequence"]["length"], "features": feats}
 
 
+def annotate_features(feats, partner_names=()) -> list[dict]:
+    """Say what each UniProt annotation can and cannot support, without changing the data.
+
+    Same features, same ranges, no new source - only an explicit note per entry. Step 1a
+    measured why: once the agent stopped merging annotations it kept predicting FROM them,
+    segment by segment, and two kinds of annotation are actively misleading for an interface:
+
+      * "Disordered" - a region recorded as having no fixed structure is not evidence of a
+        structured binding surface. CCNA2's submissions were its Disordered 26-45 and 55-75
+        while the true interface is 173-317.
+      * "Interaction with <X>" where X is not this pair's partner - that is a different
+        partner's binding site. P12004's only annotation is "Interaction with NUDT15" 7-100,
+        and the submitted 41-47 sat inside it.
+
+    A domain or motif is marked for what it is: a region the interface may sit inside.
+    """
+    partners = {str(n).upper() for n in partner_names if n}
+    out = []
+    for f in feats or []:
+        desc = str(f.get("description") or "")
+        low = desc.lower()
+        note = None
+        if "disorder" in low:
+            note = ("DISORDERED: no fixed structure is recorded here. This is not evidence of "
+                    "a binding surface and on its own does not support an interface "
+                    "prediction.")
+        elif low.startswith("interaction with"):
+            named = desc[len("interaction with"):].strip().upper()
+            if named and not any(p and (p in named or named in p) for p in partners):
+                note = (f"A DIFFERENT PARTNER's binding site ({desc[len('interaction with'):].strip()}), "
+                        f"not this pair's. Proteins do often reuse a face, so it is a "
+                        f"hypothesis to corroborate - never evidence on its own.")
+            else:
+                note = "Names this pair - corroborate it before relying on it."
+        elif f.get("type") in ("Domain", "Motif", "Repeat", "Zinc finger"):
+            note = (f"A {str(f.get('type')).lower()} boundary: a region the interface may sit "
+                    f"INSIDE. The interface is a subset of it, not the whole of it.")
+        out.append({**f, "what_this_supports": note} if note else dict(f))
+    return out
+
+
 def get_expected_interface_region(uniprot: str = "O15205") -> dict:
     """Literature/NMR prior for where MAD2 is expected to bind FAT10. Use this as
     the standard to compare the predicted/MD interface against, and FLAG the model
@@ -116,8 +157,19 @@ def get_expected_interface_region(uniprot: str = "O15205") -> dict:
     case = active_case()
     if case.generic:
         try:
+            names = (case.name_a, case.name_b, case.uniprot_a, case.uniprot_b)
+            proteins = {}
+            for a in (case.uniprot_a, case.uniprot_b):
+                got = _uniprot_features(a)
+                proteins[a] = {**got,
+                               "features": annotate_features(got.get("features"), names)}
             return {"evidence_type": "UniProt feature table (live) - annotations, NOT a known interface",
-                    "proteins": {a: _uniprot_features(a) for a in (case.uniprot_a, case.uniprot_b)}}
+                    "how_to_use": "These are sequence annotations, not measured contacts. Each "
+                                  "carries `what_this_supports`. An interface is a SUBSET of a "
+                                  "domain, typically 10-30 residues; submitting a whole "
+                                  "annotated range, or several of them, is not a prediction of "
+                                  "the interface.",
+                    "proteins": proteins}
         except Exception as exc:
             return {"status": "unavailable", "error": type(exc).__name__,
                     "note": "UniProt feature table could not be fetched; nothing is substituted"}

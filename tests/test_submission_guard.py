@@ -133,3 +133,51 @@ def test_the_v1_case_is_not_touched_by_this_guard(fake_llm):
     result, transcript = run_agent.run("adjudicate FAT10-MAD2", verbose=False)
     assert result["consensus_interface"] == ["I163"]
     assert not [a for e in transcript for a in e["actions"] if a.get("rejected")]
+
+
+# --- step 1b: the feature table says what each annotation can support ----------------------
+from agent.tools import annotate_features                                   # noqa: E402
+
+PAIR = ("PCNA", "CDN1A", "P12004", "P38936")
+
+
+def test_a_disordered_region_is_marked_as_not_evidence_of_an_interface():
+    """CCNA2 submitted Disordered 26-45 and 55-75 while the true interface is 173-317."""
+    out = annotate_features([{"type": "Region", "description": "Disordered",
+                              "start": 26, "end": 45}], PAIR)
+    assert "DISORDERED" in out[0]["what_this_supports"]
+    assert "not evidence" in out[0]["what_this_supports"]
+
+
+def test_another_partners_binding_site_is_named_as_such():
+    """P12004's only annotation is Interaction with NUDT15 7-100, and the submitted 41-47 sat
+    inside it."""
+    out = annotate_features([{"type": "Region", "description": "Interaction with NUDT15",
+                              "start": 7, "end": 100}], PAIR)
+    note = out[0]["what_this_supports"]
+    assert "DIFFERENT PARTNER" in note and "NUDT15" in note
+
+
+def test_an_interaction_region_naming_this_pair_is_not_called_a_different_partner():
+    out = annotate_features([{"type": "Region", "description": "Interaction with CDN1A",
+                              "start": 7, "end": 100}], PAIR)
+    assert "DIFFERENT PARTNER" not in out[0]["what_this_supports"]
+
+
+def test_a_domain_is_marked_as_a_container_for_the_interface():
+    out = annotate_features([{"type": "Domain", "description": "RBD", "start": 56, "end": 131}],
+                            PAIR)
+    assert "INSIDE" in out[0]["what_this_supports"]
+
+
+def test_the_ranges_are_never_altered():
+    """It explains the annotations; it must not change them."""
+    feats = [{"type": "Domain", "description": "RBD", "start": 56, "end": 131},
+             {"type": "Region", "description": "Disordered", "start": 26, "end": 45}]
+    out = annotate_features(feats, PAIR)
+    assert [(f["type"], f["description"], f["start"], f["end"]) for f in out] == \
+           [(f["type"], f["description"], f["start"], f["end"]) for f in feats]
+
+
+def test_an_empty_or_missing_feature_list_is_handled():
+    assert annotate_features(None, PAIR) == [] and annotate_features([], PAIR) == []

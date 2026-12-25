@@ -102,7 +102,7 @@ don't want to use the web page or an MCP client directly.*
 | Dense recall@5 under the original measurement's corpus and labels, against the current ones | 0.00 → 0.21 (the full attribution table is in `results/retrieval_diagnosis.md`) | `python scripts/diagnose_retrieval.py` |
 | Best measured retrieval configuration | 0.25 — vector + keyword + rerank (current default); vector only + rerank | `python scripts/diagnose_retrieval.py` |
 | Self-consistency sampling, N=5 consensus vs a single sample (tried, no gain — code removed) | 0.900 vs 0.900, at 5.7x the cost ($0.0335 → $0.1927) | see `results/consistency.md`; the runner was deleted with the feature |
-| Per-tool and per-run budgets (enforced in CI) | all within budget since 2026-12-24T16:30:00Z: 1586 recorded tool call(s) across 337 run(s), with 1 earlier breach(es) fixed in the code and still in the log (validate_residues 12161 vs 4000 approx_output_tokens) | `python scripts/check_budgets.py` |
+| Per-tool and per-run budgets (enforced in CI) | all within budget since 2026-12-24T16:30:00Z: 1811 recorded tool call(s) across 367 run(s), with 1 earlier breach(es) fixed in the code and still in the log (validate_residues 12161 vs 4000 approx_output_tokens) | `python scripts/check_budgets.py` |
 | Cold start: steps from nothing to a demo answering on `/` | 3 steps, 3.1 s for the last one (local wheel (package not published); uv install and wheel build not timed) | `python scripts/measure_cold_start.py` |
 | Benchmark wall clock, sequential vs concurrent | 105.3 s -> 45.8 s (2.3x) | `python scripts/measure_concurrency.py` |
 
