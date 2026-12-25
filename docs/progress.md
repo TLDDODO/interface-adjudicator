@@ -949,3 +949,76 @@ range_shift 从 4 升到 7。
 
 复现：`python scripts/run_benchmark.py --runs 3` · `python scripts/run_failure_analysis_v2.py`
 · `python scripts/check_budgets.py`
+
+## 辩论接通（本轮）—— 代码已完成并测过，**实测被 API 余额卡住**
+
+### 核实现状时发现一处与你描述不同的地方
+`convene_debate` **是**注册在 `DISPATCH` 里的工具，模型可以调它（上一轮 rash_raf1 的
+trace 里它就调过）。但你说的实质是对的：`run_agent.py` 里**没有任何代码调用 debate**，
+能不能辩论全看模型自己想不想调。五个 benchmark case 上它从来没想调过。
+
+### [x] 1 — 结构域边界改从 UniProt 取，不留硬编码
+`DOMAINS` 那四条 FAT10 边界删掉了。`domains_for(acc)` 走已有的 `tools._uniprot_features`。
+取不到就返回 `pending` 并写明原因，**绝不替换边界**（有测试断言 `"domains" not in got`）。
+`test_every_ubl1_copy_agrees` 改成钉住"这里不该再有常量"——重新引进一个常量，按定义就是
+一份会过期的副本。
+
+### [x] 2 — 证据来源改成传进来
+`evidence_bundle()` 不再打开 `analysis/md_interface_scores.json`，改为接收本次运行真正收集到的
+冲突：每一方带自己的 `source_kind`、主张的残基、出处。`fat10_conflict()` 把 v1 那个冲突写成
+同样的形状，所以 MD occupancy 现在是**传进去**的，不是在 bundle 里读出来的。
+
+### [x] 4 — 角色由数据决定
+不再写死 MD advocate vs NMR advocate。每一方一个 advocate，名字来自它自己的证据类型
+（`md` / `nmr` / `literature` / `annotation` / `partner` / `structure`）。
+实跑 benchmark 时出现的是 **Partner-interface advocate 对 Sequence-annotation advocate**，
+这两个角色本轮之前根本不存在。
+
+### [x] 3 — 主循环在代码里召集辩论
+`_loop` 在 ReAct 循环结束后检查已收集的证据，发现冲突就**调用** debate。
+**不取任何新证据**：`detect_conflict` 读的是已经存在的 transcript。结论进
+`result["debate"]` 和 transcript，因而进 runlog 和报告。检测器出错或裁判连不上都降级成
+记录在案的 `pending`，不会把整次运行丢掉。
+
+实跑中修掉的两个真缺陷（都是先跑起来才发现的）：
+1. **MD 分数被算到了两个蛋白头上。** MD 工具的返回里没有 accession，所以 FAT10 的
+   occupancy 也被当成了 MAD2 的主张——MAD2 根本没有这个证据。改成按 case 的 md_scores
+   归属（`md_for=case.uniprot_a`）。
+2. **严格不相交永远触发不了**，连 FAT10–MAD2 这个本项目赖以存在的矛盾都触发不了。
+   MD occupancy 和 partner face 都是散布在全蛋白上的，偶然重叠几乎必然发生：FAT10 的
+   两方只共享 9 个残基里的 1 个，却被判成"一致"。改成 `agreement(a,b) =
+   共享残基 / 较小一方的残基数`，`MIN_OVERLAP = 0.5` 是**写明的约定、不是拟合出来的**，
+   并且做成参数好让人量它的影响。benchmark 的 case 离这个边界很远：
+   HRAS 的 partner face 24-42 **包含**它注释的 effector region 32-40（1.00，一致），
+   而 FAT10 两方只有 0.11（冲突）。
+
+### [x] 5 — 测试（`tests/test_debate_wiring.py`，26 条）
+无冲突不召集；有冲突召集且结论进报告；UniProt 取不到返回 pending 不崩且不替换边界；
+裁判被要求把"是否矛盾"和"谁对"分开问、并建议实验而不是下真值判决；
+pending 的工具结果、另一个蛋白的主张、被标成 Disordered 或"别的伙伴的位点"的注释都不算主张；
+一个残基碰上不算一致；较小一方被完全包含算一致；阈值可参数化以便量它的影响；
+MD 分数不被算到另一个蛋白头上。**686 passed, 5 skipped**（另有 1 条是等你定的预算红灯）。
+
+### 顺带修掉的一个真 bug
+`api/streaming.py` 的 `_ROLE` 用 `[]` 取值，第一个没见过的角色就在事件 sink 里抛
+`KeyError`，**把整条 SSE 流打死**——辩论照跑，但一个事件都到不了前端。改成 `.get()` 带
+通俗兜底，并为每种证据类型补了中英文案。
+
+### ⚠ 验证只做了一半：DeepSeek 余额用光了
+
+- **成功的那一趟（`--runs 1`，02:17）**：5 个 case 全跑完，**agent 0.80 / baseline 0.70**，
+  辩论确实触发，角色是 Partner-interface vs Sequence-annotation。
+  但这是 1 次重复，**和已提交的 3 次重复 0.80 不可比**，不能拿来当分数变化。
+- **接着的 `--runs 3` 全军覆没**：15/15 次 agent 运行都是
+  `APIStatusError: Error code: 402 - Insufficient Balance`。单发一个最小请求复验，同样 402。
+- 离线 `--dry-run` 跑通，5/5 无错误，每条 run 记录里都带 `debate` 字段，说明管线本身是通的。
+
+**所以"每个 case 是否触发辩论 / 触发时输出了什么 / 分数变化"这三项我现在给不出可信数字。**
+`results/benchmark.json` 已还原成 01:47 那份（agent 0.80），没有被跑坏的数据覆盖。
+
+**需要你充值 DeepSeek 余额，我再跑 `--runs 3` 补齐这三项。** 复现命令：
+`DEEPSEEK_API_KEY=... python scripts/run_benchmark.py --runs 3`
+
+### 另外，上一轮那条预算红灯还等你定
+`run agent: completion_tokens 10479 > 10000`（30 次里 1 次，超 4.8%）。辩论接通后每个有冲突的
+case 会多 3 次 LLM 调用，成本和 token 都会再涨，这条只会更紧。
