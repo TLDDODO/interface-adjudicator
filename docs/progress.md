@@ -722,11 +722,26 @@ Results 确实是富集的（占索引 12.8%，占答案 29.1%，富集 2.3 倍�
 
 复现：`python scripts/compare_embedders.py --model sentence-transformers/all-MiniLM-L6-v2 --corpus fulltext --sections {none,results_methods,weighted}`
 
-### [ ] A 收尾 —— 重跑 benchmark（运行中）
+### [x] A 收尾 —— 重跑 benchmark：没提高，如实报
 
-本轮没有改动默认检索配置（默认模型上一轮已换，章节/全文都保持关闭），所以预期分数不变；
-但上一次 benchmark 是换默认模型之前跑的，所以照你的要求重跑一遍，跑完把 agent 与 baseline
-的分数写在这里。
+5 对蛋白 × 3 次 × 2 组，live，`deepseek-chat`，2026-12-25T00:04:15Z：
+
+| | 本次 | 上一次 | 变化 |
+|---|---|---|---|
+| agent | **0.70** | 0.733 | −0.033 |
+| baseline（无工具） | **0.63** | 0.667 | −0.037 |
+| 差值 agent − baseline | **+0.07** | +0.067 | 基本不变 |
+
+逐案例（agent / baseline）：mdm2_p53 1.00/1.00、pcna_cdn1a 0.83/0.67、b2cl1_bak 0.67/0.50、
+cdk2_ccna2 0.67/**1.00**、rash_raf1 0.33/0.00。稳定性 0.73/0.93，中位延迟 16.0 s / 0.7 s，
+均价 $0.0057 / $0.0001，HTTP 缓存命中 95.0%（190/200）。
+
+**本轮没有提高 benchmark 分数。** 这是预料之中的：A1–A4 里唯一改了默认行为的是上一轮就已经
+换掉的默认嵌入模型，章节过滤和全文都测过之后保持关闭。两组分数都降了约 0.03，而 5 对 × 3 次
+的样本量下这是跑与跑之间的噪声（报告里本来就写明"只能在同一次运行内比较"）。
+**A 这一轮买到的是"检索现在是对的、能被验证的"，不是更高的分数。**
+
+复现：`python scripts/run_benchmark.py --runs 3`
 
 ### [x] B1 — uvx 一条命令起服务（在干净环境里真跑了，不是断言）
 

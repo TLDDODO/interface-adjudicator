@@ -42,7 +42,7 @@ Definitions:
 
 **Manual time was not measured.** No manual baseline was ever measured, so this document estimates neither manual time nor manual cost and cannot say how much the agent saves; the table above only describes the workload of the automated flow itself.
 
-Accuracy on the same cases: agent 0.73, no-tool baseline 0.67 (scoring rule in `docs/benchmark_design.md`; the baseline measures what the agent adds over the model "reciting the answer").
+Accuracy on the same cases: agent 0.70, no-tool baseline 0.63 (scoring rule in `docs/benchmark_design.md`; the baseline measures what the agent adds over the model "reciting the answer").
 
 Error injection (FAT10–MAD2): 6 of 7 injected errors caught (86%); passed through 1; inconclusive 0.
 <!-- GENERATED:BUSINESS:END -->
