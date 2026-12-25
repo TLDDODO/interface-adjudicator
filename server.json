@@ -3,7 +3,7 @@
   "name": "io.github.TLDDODO/interface-adjudicator",
   "title": "Interface Adjudicator",
   "description": "Adjudicates protein-protein interfaces from PDBe, UniProt, MD and PubMed evidence",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "repository": {
     "url": "https://github.com/TLDDODO/sv-agent-poc",
     "source": "github"
@@ -14,7 +14,7 @@
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "interface-adjudicator",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
@@ -27,13 +27,26 @@
           "isSecret": true
         }
       ]
-    }
-  ],
-  "remotes": [
+    },
     {
-      "type": "streamable-http",
-      "url": "http://127.0.0.1:8765/mcp",
-      "headers": []
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "interface-adjudicator",
+      "version": "2.0.2",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "streamable-http",
+        "url": "http://127.0.0.1:8765/mcp",
+        "headers": []
+      },
+      "environmentVariables": [
+        {
+          "name": "DEEPSEEK_API_KEY",
+          "description": "DeepSeek API key. Without it the evidence tools still work; running an adjudication or a debate does not.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
     }
   ]
 }

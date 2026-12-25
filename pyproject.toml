@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "interface-adjudicator"
-version = "2.0.1"
+version = "2.0.2"
 description = "Adjudicates protein-protein interfaces from real evidence, reporting contradictions instead of inventing a winner"
 readme = "README.md"
 # 3.11, not 3.10: 3.10 was declared but never once run. CI tests 3.11, and

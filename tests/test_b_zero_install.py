@@ -38,6 +38,8 @@ def test_both_entry_points_are_declared():
 def test_server_json_has_the_registry_name_and_both_transports():
     doc = json.loads(SERVER_JSON.read_text(encoding="utf-8"))
     assert doc["name"] == "io.github.TLDDODO/interface-adjudicator"
+    # Both live on `packages`; `remotes` is still read so that this keeps checking the
+    # whole document if a genuinely hosted endpoint is ever added.
     transports = ([p["transport"]["type"] for p in doc.get("packages", [])]
                   + [r["type"] for r in doc.get("remotes", [])])
     assert "stdio" in transports and "streamable-http" in transports

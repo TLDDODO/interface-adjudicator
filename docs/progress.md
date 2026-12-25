@@ -1627,3 +1627,40 @@ README 上那枚 CI badge 这 20 小时一直显示失败。
 **顺带发现它本来就是空测试**：脚本那两条消息写到 stderr，而断言查的是
 `out.stdout`，那个 `if` 永远不成立，`assert` 一次都没执行过。现在两个流都查，
 并且无条件断言脚本必须报错退出。
+
+### publish #2：PyPI 发出去了，registry 被自己的校验挡下（12-25）
+
+`v2.0.1` 的 publish run：`check` 和 `pypi` 都成功，**PyPI 上 2.0.1 已发布且不可撤销**
+（wheel + sdist）。`mcp-registry` 在 `validate` 这步 exit 1，`publish` 被 skip，
+**什么都没推到 registry**——那一步正是为此加的。
+
+报错原文：
+
+    1. [error] remotes[0].url (semantic)
+       invalid remote URL: http://127.0.0.1:8765/mcp
+       Reference: invalid-remote-url
+
+**根因是 `server.json` 写错了字段，不是 M1 的要求有问题。** 读 registry schema：
+`packages[].transport` 的类型是 `LocalTransport`，描述原文 "for local/package context"，
+其 `anyOf` 明确含 `streamable-http`；而 `remotes[]` 是 `RemoteTransport`，指别人能连上的
+托管端点。本项目的 HTTP 是本地起、监听回环的，所以它属于 package 上下文。
+
+改法：把 streamable-http 挪进第二个 `packages` 条目（同一个 PyPI 包），删掉 `remotes`。
+两种 transport 仍然都声明得到，M1 的要求没有削弱。
+
+**先验证后改**：registry 有公开端点 `POST /v0.1/validate`（"Validate a server.json file
+without publishing"），不需要在本地跑第三方二进制。拿现在的文件打过去，一字不差复现了
+CI 的那条报错，确认是同一个校验器；候选文件回 `valid: true`，确认 `127.0.0.1` 在 package
+上下文里**是被接受的**。顺带得知 validate **不**查 PyPI 上版本是否存在（那是 publish 时
+才查），所以 workflow 里等待 PyPI 可见的循环仍然必要。
+
+版本 2.0.1 → **2.0.2**：2.0.1 已占用，PyPI 不允许同版本号重传。没有加 `skip-existing`——
+那会让"发布 job 成功"不再等于"真的上传了"。
+
+另外：`release` environment **没有配 required reviewer**。environments API 这条路径被本
+会话的代理挡了（403），所以用两条独立证据判断：job 创建后 **6 秒**就开跑（真有审批会停在
+waiting），而 environment 确实存在（PyPI 的 Trusted Publisher 填了 `release`，OIDC token
+必须带匹配的 environment claim 才会被接受）。要开审批在 Settings → Environments → release。
+
+cosign 那步 **Verified OK**——上一轮"v1.8.42 的 asset 文件名未核实"这个悬念消除了，
+固定版本 + 验签这条路是对的，保持。

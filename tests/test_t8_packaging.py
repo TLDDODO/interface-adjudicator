@@ -90,22 +90,35 @@ def test_the_required_top_level_fields_are_present_and_within_their_limits():
 
 
 def test_both_transports_are_declared():
-    """The step asks for stdio (Claude Desktop) and streamable HTTP (Dify)."""
-    assert any(p["transport"]["type"] == "stdio" for p in SERVER_JSON["packages"])
-    assert any(r["type"] == "streamable-http" for r in SERVER_JSON["remotes"])
+    """The step asks for stdio (Claude Desktop) and streamable HTTP (Dify).
+
+    Both are declared on `packages`, not `remotes`. The registry's schema types
+    `packages[].transport` as LocalTransport - "for local/package context", and its anyOf
+    includes streamable-http - while `remotes` is a RemoteTransport, an endpoint other
+    people can reach. This server is started locally and listens on loopback, so a remote
+    entry was the wrong field: the registry rejected `http://127.0.0.1:8765/mcp` there with
+    invalid-remote-url, which is what failed publish run #2.
+    """
+    transports = [p["transport"]["type"] for p in SERVER_JSON["packages"]]
+    assert "stdio" in transports
+    assert "streamable-http" in transports
+    assert "remotes" not in SERVER_JSON, "a loopback URL is not a remote; see above"
 
 
 def test_the_pypi_package_entry_is_specific_and_matches_the_project():
-    pkg = [p for p in SERVER_JSON["packages"] if p["registryType"] == "pypi"][0]
-    assert pkg["registryBaseUrl"] == "https://pypi.org"
-    assert pkg["identifier"] == PYPROJECT["project"]["name"]
-    assert pkg["version"] == PYPROJECT["project"]["version"] != "latest"
+    pkgs = [p for p in SERVER_JSON["packages"] if p["registryType"] == "pypi"]
+    assert pkgs
+    for pkg in pkgs:                    # there is one entry per transport, and both ship
+        assert pkg["registryBaseUrl"] == "https://pypi.org"
+        assert pkg["identifier"] == PYPROJECT["project"]["name"]
+        assert pkg["version"] == PYPROJECT["project"]["version"] != "latest"
     assert SERVER_JSON["version"] == PYPROJECT["project"]["version"]
 
 
-def test_the_http_remote_stays_on_localhost():
+def test_the_http_transport_stays_on_localhost():
     """docs/mcp.md promises localhost only by default; the published entry must agree."""
-    url = [r for r in SERVER_JSON["remotes"] if r["type"] == "streamable-http"][0]["url"]
+    url = [p["transport"] for p in SERVER_JSON["packages"]
+           if p["transport"]["type"] == "streamable-http"][0]["url"]
     assert url.startswith("http://127.0.0.1:") or url.startswith("http://localhost:")
 
 
