@@ -1,0 +1,118 @@
+# Publish to PyPI and the MCP registry on a version tag. No secrets are configured or needed:
+# both registries authenticate this workflow by its GitHub OIDC token, which is why
+# `id-token: write` appears on each publishing job.
+#
+# Before the first tag, PyPI needs a Trusted Publisher configured for this workflow by hand -
+# see docs/zero_install.md. Without it the PyPI step fails with "Trusted publishing exchange
+# failure"; nothing is published and nothing is damaged.
+name: publish
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+env:
+  # Pinned, not "latest": the archive's signature is verified against this exact tag, so a
+  # moving version would break verification. Bump deliberately.
+  MCP_PUBLISHER_VERSION: v1.8.42
+
+jobs:
+  # The tag must agree with the files, or a wrong version goes out under a right-looking tag.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: The tag, pyproject.toml and server.json must state the same version
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#v}"
+          py=$(python -c "import tomllib,pathlib;print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['version'])")
+          sj=$(python -c "import json;print(json.load(open('server.json'))['version'])")
+          echo "tag=$tag pyproject=$py server.json=$sj"
+          test "$tag" = "$py" || { echo "::error::tag $tag != pyproject.toml $py"; exit 1; }
+          test "$tag" = "$sj" || { echo "::error::tag $tag != server.json $sj"; exit 1; }
+      - name: The registry namespace must match this repository's owner
+        run: |
+          set -euo pipefail
+          # OIDC grants io.github.<repository_owner>/* and nothing else, so a mismatch here is
+          # rejected by the registry after PyPI has already been published to.
+          name=$(python -c "import json;print(json.load(open('server.json'))['name'])")
+          echo "server.json name=$name owner=${GITHUB_REPOSITORY_OWNER}"
+          case "$name" in
+            "io.github.${GITHUB_REPOSITORY_OWNER}/"*) ;;
+            *) echo "::error::$name is not under io.github.${GITHUB_REPOSITORY_OWNER}/"; exit 1 ;;
+          esac
+      - name: Tests must pass on the tagged commit
+        run: |
+          pip install --ignore-installed pytest -r requirements.txt
+          pytest -q
+
+  pypi:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: release          # lets you require a reviewer on this job in repo settings
+    permissions:
+      id-token: write             # the only credential: PyPI Trusted Publishing reads this
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv build
+      - name: Check the artefacts before anything is uploaded
+        run: uvx twine check dist/*
+      - uses: pypa/gh-action-pypi-publish@v1.14.3
+        # No `password:` and no secret: with id-token: write the action exchanges the OIDC
+        # token for a short-lived PyPI token itself.
+
+  mcp-registry:
+    needs: pypi                   # the registry validates that the PyPI package is live
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write             # `mcp-publisher login github-oidc` reads this
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: sigstore/cosign-installer@v4.1.4
+      - name: Download mcp-publisher and verify its signature
+        run: |
+          set -euo pipefail
+          os=$(uname -s | tr '[:upper:]' '[:lower:]')
+          arch=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+      - name: Validate server.json without publishing
+        run: ./mcp-publisher validate server.json
+      - name: Wait for the PyPI release to be visible to the registry
+        run: |
+          set -euo pipefail
+          # The registry fetches the package to check the mcp-name string in its description.
+          # PyPI's index can lag the upload by a few seconds, and the registry reports that as
+          # "Package validation failed", which reads like a real rejection.
+          version=$(python -c "import json;print(json.load(open('server.json'))['version'])")
+          for i in $(seq 1 30); do
+            if curl --fail --silent --location \
+                 "https://pypi.org/pypi/interface-adjudicator/${version}/json" > /dev/null; then
+              echo "interface-adjudicator ${version} is on PyPI"; exit 0
+            fi
+            echo "attempt $i: not visible yet"; sleep 10
+          done
+          echo "::error::interface-adjudicator ${version} did not appear on PyPI within 5 min"
+          exit 1
+      - name: Publish to the MCP registry
+        run: |
+          set -euo pipefail
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
