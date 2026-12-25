@@ -3,42 +3,42 @@
   "dry_run": false,
   "model": "deepseek-chat",
   "runs_per_case": 3,
-  "generated_at": "2026-12-25T02:34:01Z",
+  "generated_at": "2026-12-25T07:20:55Z",
   "scoring": {
     "recall_min": 0.5,
     "max_span_ratio": 2.0
   },
   "concurrency": 4,
-  "wall_clock_total_s": 117.235,
+  "wall_clock_total_s": 90.559,
   "http_cache": {
     "enabled": true,
     "path": "/home/user/sv-agent-poc/results/http_cache.sqlite",
-    "hits": 184,
-    "misses": 7,
-    "lookups": 191,
-    "stores": 7,
-    "hit_rate": 0.963351,
+    "hits": 190,
+    "misses": 8,
+    "lookups": 198,
+    "stores": 8,
+    "hit_rate": 0.959596,
     "by_source": {
       "PDBe": {
-        "hits": 64,
+        "hits": 68,
         "misses": 0,
         "stores": 0,
         "hit_rate": 1.0
       },
       "UniProt": {
-        "hits": 108,
+        "hits": 109,
         "misses": 0,
         "stores": 0,
         "hit_rate": 1.0
       },
       "PubMed": {
-        "hits": 12,
-        "misses": 7,
-        "stores": 7,
-        "hit_rate": 0.631579
+        "hits": 13,
+        "misses": 8,
+        "stores": 8,
+        "hit_rate": 0.619048
       }
     },
-    "entries": 373
+    "entries": 381
   },
   "pricing_last_checked": "2026-09-25T14:49:48Z",
   "cases": [
@@ -57,37 +57,47 @@
         "protein_hits": 3,
         "protein_total": 6,
         "stability": 1.0,
-        "median_latency_s": 20.127,
-        "mean_cost_usd": 0.004907373333333334,
+        "median_latency_s": 25.886,
+        "mean_cost_usd": 0.008137136,
         "runs": [
           {
             "arm": "agent",
             "error": null,
             "predicted_regions": [
               {
-                "uniprot": "Q07817",
-                "start": 96,
-                "end": 113
+                "end": 113,
+                "start": 94,
+                "uniprot": "Q07817"
               },
               {
-                "uniprot": "Q07817",
+                "end": 146,
                 "start": 125,
-                "end": 146
+                "uniprot": "Q07817"
               },
               {
-                "uniprot": "Q07817",
-                "start": 193,
-                "end": 195
+                "end": 200,
+                "start": 187,
+                "uniprot": "Q07817"
               },
               {
-                "uniprot": "Q16611",
-                "start": 70,
-                "end": 101
+                "end": 79,
+                "start": 74,
+                "uniprot": "Q16611"
               },
               {
-                "uniprot": "Q16611",
-                "start": 113,
-                "end": 137
+                "end": 89,
+                "start": 81,
+                "uniprot": "Q16611"
+              },
+              {
+                "end": 137,
+                "start": 110,
+                "uniprot": "Q16611"
+              },
+              {
+                "end": 185,
+                "start": 180,
+                "uniprot": "Q16611"
               }
             ],
             "debate": [],
@@ -95,23 +105,23 @@
             "per_protein": {
               "Q07817": {
                 "hit": true,
-                "recall": 0.8275862068965517,
-                "predicted_length": 43,
-                "true_span": 112,
-                "f1": 0.6666666666666666,
-                "jaccard": 0.5
+                "recall": 0.9285714285714286,
+                "predicted_length": 56,
+                "true_span": 107,
+                "f1": 0.3714285714285714,
+                "jaccard": 0.22807017543859648
               },
               "Q16611": {
                 "hit": false,
-                "recall": 1.0,
-                "predicted_length": 57,
+                "recall": 0.8333333333333334,
+                "predicted_length": 49,
                 "true_span": 16,
-                "f1": 0.4166666666666667,
-                "jaccard": 0.2631578947368421
+                "f1": 0.3278688524590165,
+                "jaccard": 0.19607843137254902
               }
             },
-            "latency_s": 20.127,
-            "cost_usd": 0.00641662,
+            "latency_s": 31.103,
+            "cost_usd": 0.009449691999999999,
             "llm_calls": 7,
             "tools": [
               "get_partner_interfaces",
@@ -121,19 +131,19 @@
               "list_interface_tools",
               "get_md_interface_scores",
               "search_literature",
-              "validate_residues",
-              "validate_residues",
-              "validate_residues",
-              "validate_residues",
               "fetch_structures",
+              "fetch_structures",
+              "validate_residues",
+              "validate_residues",
+              "validate_residues",
               "map_residues",
               "map_residues",
-              "convene_debate",
+              "submit_adjudication",
               "submit_adjudication"
             ],
             "stop_reason": "submitted",
             "loop": "adaptive",
-            "pending_share": 0.2,
+            "pending_share": 0.0714,
             "still_unsupported": 0,
             "run": 1
           },
@@ -153,12 +163,12 @@
               },
               {
                 "uniprot": "Q07817",
-                "start": 190,
-                "end": 203
+                "start": 193,
+                "end": 200
               },
               {
                 "uniprot": "Q16611",
-                "start": 74,
+                "start": 71,
                 "end": 100
               },
               {
@@ -172,24 +182,24 @@
             "per_protein": {
               "Q07817": {
                 "hit": true,
-                "recall": 0.9310344827586207,
-                "predicted_length": 54,
-                "true_span": 112,
-                "f1": 0.6506024096385543,
-                "jaccard": 0.48214285714285715
+                "recall": 0.9285714285714286,
+                "predicted_length": 48,
+                "true_span": 107,
+                "f1": 0.41935483870967744,
+                "jaccard": 0.2653061224489796
               },
               "Q16611": {
                 "hit": false,
-                "recall": 0.8666666666666667,
-                "predicted_length": 55,
+                "recall": 1.0,
+                "predicted_length": 58,
                 "true_span": 16,
-                "f1": 0.37142857142857144,
-                "jaccard": 0.22807017543859648
+                "f1": 0.34285714285714286,
+                "jaccard": 0.20689655172413793
               }
             },
-            "latency_s": 16.063,
-            "cost_usd": 0.0038779160000000003,
-            "llm_calls": 5,
+            "latency_s": 25.886,
+            "cost_usd": 0.009191979999999999,
+            "llm_calls": 9,
             "tools": [
               "get_partner_interfaces",
               "get_partner_interfaces",
@@ -200,15 +210,22 @@
               "search_literature",
               "validate_residues",
               "validate_residues",
+              "validate_residues",
+              "validate_residues",
               "map_residues",
               "map_residues",
+              "validate_residues",
+              "validate_residues",
+              "validate_residues",
+              "validate_residues",
               "fetch_structures",
               "fetch_structures",
+              "search_literature",
               "submit_adjudication"
             ],
             "stop_reason": "submitted",
             "loop": "adaptive",
-            "pending_share": 0.1538,
+            "pending_share": 0.1,
             "still_unsupported": 0,
             "run": 2
           },
@@ -218,48 +235,28 @@
             "predicted_regions": [
               {
                 "uniprot": "Q07817",
-                "start": 93,
+                "start": 96,
                 "end": 113
               },
               {
                 "uniprot": "Q07817",
-                "start": 121,
-                "end": 133
-              },
-              {
-                "uniprot": "Q07817",
-                "start": 136,
+                "start": 125,
                 "end": 146
               },
               {
                 "uniprot": "Q07817",
-                "start": 193,
+                "start": 194,
                 "end": 200
               },
               {
                 "uniprot": "Q16611",
-                "start": 70,
-                "end": 89
-              },
-              {
-                "uniprot": "Q16611",
-                "start": 92,
+                "start": 71,
                 "end": 100
               },
               {
                 "uniprot": "Q16611",
-                "start": 113,
-                "end": 118
-              },
-              {
-                "uniprot": "Q16611",
-                "start": 124,
-                "end": 134
-              },
-              {
-                "uniprot": "Q16611",
-                "start": 180,
-                "end": 184
+                "start": 110,
+                "end": 137
               }
             ],
             "debate": [],
@@ -267,24 +264,24 @@
             "per_protein": {
               "Q07817": {
                 "hit": true,
-                "recall": 0.9310344827586207,
-                "predicted_length": 53,
-                "true_span": 112,
-                "f1": 0.6585365853658537,
-                "jaccard": 0.4909090909090909
+                "recall": 0.9285714285714286,
+                "predicted_length": 47,
+                "true_span": 107,
+                "f1": 0.42622950819672134,
+                "jaccard": 0.2708333333333333
               },
               "Q16611": {
                 "hit": false,
                 "recall": 1.0,
-                "predicted_length": 51,
+                "predicted_length": 58,
                 "true_span": 16,
-                "f1": 0.45454545454545453,
-                "jaccard": 0.29411764705882354
+                "f1": 0.34285714285714286,
+                "jaccard": 0.20689655172413793
               }
             },
-            "latency_s": 25.516,
-            "cost_usd": 0.004427584,
-            "llm_calls": 5,
+            "latency_s": 16.073,
+            "cost_usd": 0.005769736,
+            "llm_calls": 7,
             "tools": [
               "get_partner_interfaces",
               "get_partner_interfaces",
@@ -295,10 +292,10 @@
               "validate_residues",
               "validate_residues",
               "search_literature",
-              "fetch_structures",
-              "fetch_structures",
+              "validate_residues",
+              "validate_residues",
               "map_residues",
-              "map_residues",
+              "validate_residues",
               "submit_adjudication"
             ],
             "stop_reason": "submitted",
@@ -316,7 +313,7 @@
         "protein_hits": 3,
         "protein_total": 6,
         "stability": 1.0,
-        "median_latency_s": 1.406,
+        "median_latency_s": 1.474,
         "mean_cost_usd": 5.88e-05,
         "runs": [
           {
@@ -341,20 +338,20 @@
                 "hit": true,
                 "recall": 1.0,
                 "predicted_length": 212,
-                "true_span": 112,
-                "f1": 0.24066390041493774,
-                "jaccard": 0.13679245283018868
+                "true_span": 107,
+                "f1": 0.1238938053097345,
+                "jaccard": 0.0660377358490566
               },
               "Q16611": {
                 "hit": false,
                 "recall": 1.0,
                 "predicted_length": 211,
                 "true_span": 16,
-                "f1": 0.13274336283185842,
-                "jaccard": 0.07109004739336493
+                "f1": 0.10762331838565023,
+                "jaccard": 0.05687203791469194
               }
             },
-            "latency_s": 1.432,
+            "latency_s": 1.474,
             "cost_usd": 5.8800000000000006e-05,
             "llm_calls": 1,
             "tools": [],
@@ -386,20 +383,20 @@
                 "hit": true,
                 "recall": 1.0,
                 "predicted_length": 212,
-                "true_span": 112,
-                "f1": 0.24066390041493774,
-                "jaccard": 0.13679245283018868
+                "true_span": 107,
+                "f1": 0.1238938053097345,
+                "jaccard": 0.0660377358490566
               },
               "Q16611": {
                 "hit": false,
                 "recall": 1.0,
                 "predicted_length": 211,
                 "true_span": 16,
-                "f1": 0.13274336283185842,
-                "jaccard": 0.07109004739336493
+                "f1": 0.10762331838565023,
+                "jaccard": 0.05687203791469194
               }
             },
-            "latency_s": 1.406,
+            "latency_s": 1.483,
             "cost_usd": 5.8800000000000006e-05,
             "llm_calls": 1,
             "tools": [],
@@ -431,20 +428,20 @@
                 "hit": true,
                 "recall": 1.0,
                 "predicted_length": 212,
-                "true_span": 112,
-                "f1": 0.24066390041493774,
-                "jaccard": 0.13679245283018868
+                "true_span": 107,
+                "f1": 0.1238938053097345,
+                "jaccard": 0.0660377358490566
               },
               "Q16611": {
                 "hit": false,
                 "recall": 1.0,
                 "predicted_length": 211,
                 "true_span": 16,
-                "f1": 0.13274336283185842,
-                "jaccard": 0.07109004739336493
+                "f1": 0.10762331838565023,
+                "jaccard": 0.05687203791469194
               }
             },
-            "latency_s": 0.718,
+            "latency_s": 0.576,
             "cost_usd": 5.8800000000000006e-05,
             "llm_calls": 1,
             "tools": [],
@@ -472,8 +469,8 @@
         "protein_hits": 3,
         "protein_total": 6,
         "stability": 1.0,
-        "median_latency_s": 22.18,
-        "mean_cost_usd": 0.007429743999999999,
+        "median_latency_s": 18.26,
+        "mean_cost_usd": 0.005720502666666666,
         "runs": [
           {
             "arm": "agent",
@@ -482,6 +479,212 @@
               {
                 "uniprot": "P24941",
                 "start": 38,
+                "end": 44
+              },
+              {
+                "uniprot": "P24941",
+                "start": 49,
+                "end": 57
+              },
+              {
+                "uniprot": "P24941",
+                "start": 69,
+                "end": 76
+              },
+              {
+                "uniprot": "P24941",
+                "start": 116,
+                "end": 122
+              },
+              {
+                "uniprot": "P24941",
+                "start": 150,
+                "end": 162
+              },
+              {
+                "uniprot": "P24941",
+                "start": 179,
+                "end": 183
+              },
+              {
+                "uniprot": "P24941",
+                "start": 271,
+                "end": 279
+              },
+              {
+                "uniprot": "P20248",
+                "start": 211,
+                "end": 225
+              },
+              {
+                "uniprot": "P20248",
+                "start": 250,
+                "end": 285
+              },
+              {
+                "uniprot": "P20248",
+                "start": 320,
+                "end": 330
+              },
+              {
+                "uniprot": "P20248",
+                "start": 402,
+                "end": 423
+              }
+            ],
+            "debate": [],
+            "score": 0.5,
+            "per_protein": {
+              "P24941": {
+                "hit": true,
+                "recall": 0.9210526315789473,
+                "predicted_length": 58,
+                "true_span": 242,
+                "f1": 0.7291666666666666,
+                "jaccard": 0.5737704918032787
+              },
+              "P20248": {
+                "hit": false,
+                "recall": 0.25806451612903225,
+                "predicted_length": 84,
+                "true_span": 144,
+                "f1": 0.13913043478260867,
+                "jaccard": 0.07476635514018691
+              }
+            },
+            "latency_s": 24.774,
+            "cost_usd": 0.007985656,
+            "llm_calls": 8,
+            "tools": [
+              "get_partner_interfaces",
+              "get_partner_interfaces",
+              "get_expected_interface_region",
+              "get_expected_interface_region",
+              "get_md_interface_scores",
+              "search_literature",
+              "list_interface_tools",
+              "fetch_structures",
+              "validate_residues",
+              "validate_residues",
+              "map_residues",
+              "validate_residues",
+              "validate_residues",
+              "map_residues",
+              "convene_debate",
+              "submit_adjudication"
+            ],
+            "stop_reason": "submitted",
+            "loop": "adaptive",
+            "pending_share": 0.2,
+            "still_unsupported": 0,
+            "run": 1
+          },
+          {
+            "arm": "agent",
+            "error": null,
+            "predicted_regions": [
+              {
+                "uniprot": "P24941",
+                "start": 37,
+                "end": 44
+              },
+              {
+                "uniprot": "P24941",
+                "start": 49,
+                "end": 57
+              },
+              {
+                "uniprot": "P24941",
+                "start": 69,
+                "end": 76
+              },
+              {
+                "uniprot": "P24941",
+                "start": 116,
+                "end": 122
+              },
+              {
+                "uniprot": "P24941",
+                "start": 150,
+                "end": 163
+              },
+              {
+                "uniprot": "P24941",
+                "start": 178,
+                "end": 183
+              },
+              {
+                "uniprot": "P24941",
+                "start": 271,
+                "end": 279
+              },
+              {
+                "uniprot": "P20248",
+                "start": 210,
+                "end": 225
+              },
+              {
+                "uniprot": "P20248",
+                "start": 250,
+                "end": 285
+              },
+              {
+                "uniprot": "P20248",
+                "start": 320,
+                "end": 330
+              }
+            ],
+            "debate": [],
+            "score": 0.5,
+            "per_protein": {
+              "P24941": {
+                "hit": true,
+                "recall": 0.9473684210526315,
+                "predicted_length": 61,
+                "true_span": 242,
+                "f1": 0.7272727272727273,
+                "jaccard": 0.5714285714285714
+              },
+              "P20248": {
+                "hit": false,
+                "recall": 0.25806451612903225,
+                "predicted_length": 63,
+                "true_span": 144,
+                "f1": 0.1702127659574468,
+                "jaccard": 0.09302325581395349
+              }
+            },
+            "latency_s": 16.688,
+            "cost_usd": 0.004292148,
+            "llm_calls": 6,
+            "tools": [
+              "get_partner_interfaces",
+              "get_partner_interfaces",
+              "get_expected_interface_region",
+              "get_expected_interface_region",
+              "get_md_interface_scores",
+              "list_interface_tools",
+              "search_literature",
+              "fetch_structures",
+              "validate_residues",
+              "validate_residues",
+              "map_residues",
+              "map_residues",
+              "submit_adjudication"
+            ],
+            "stop_reason": "submitted",
+            "loop": "adaptive",
+            "pending_share": 0.1667,
+            "still_unsupported": 0,
+            "run": 2
+          },
+          {
+            "arm": "agent",
+            "error": null,
+            "predicted_regions": [
+              {
+                "uniprot": "P24941",
+                "start": 37,
                 "end": 44
               },
               {
@@ -533,11 +736,6 @@
                 "uniprot": "P20248",
                 "start": 320,
                 "end": 330
-              },
-              {
-                "uniprot": "P20248",
-                "start": 402,
-                "end": 423
               }
             ],
             "debate": [],
@@ -545,126 +743,23 @@
             "per_protein": {
               "P24941": {
                 "hit": true,
-                "recall": 0.8846153846153846,
-                "predicted_length": 55,
-                "true_span": 243,
-                "f1": 0.8598130841121494,
-                "jaccard": 0.7540983606557377
+                "recall": 0.9473684210526315,
+                "predicted_length": 56,
+                "true_span": 242,
+                "f1": 0.7659574468085106,
+                "jaccard": 0.6206896551724138
               },
               "P20248": {
                 "hit": false,
-                "recall": 0.11904761904761904,
-                "predicted_length": 70,
-                "true_span": 145,
-                "f1": 0.08928571428571427,
-                "jaccard": 0.04672897196261682
+                "recall": 0.0967741935483871,
+                "predicted_length": 48,
+                "true_span": 144,
+                "f1": 0.0759493670886076,
+                "jaccard": 0.039473684210526314
               }
             },
-            "latency_s": 24.174,
-            "cost_usd": 0.008143603999999999,
-            "llm_calls": 9,
-            "tools": [
-              "get_partner_interfaces",
-              "get_partner_interfaces",
-              "get_expected_interface_region",
-              "get_expected_interface_region",
-              "list_interface_tools",
-              "get_md_interface_scores",
-              "search_literature",
-              "validate_residues",
-              "validate_residues",
-              "validate_residues",
-              "map_residues",
-              "validate_residues",
-              "fetch_structures",
-              "validate_residues",
-              "fetch_structures",
-              "validate_residues",
-              "submit_adjudication"
-            ],
-            "stop_reason": "submitted",
-            "loop": "adaptive",
-            "pending_share": 0.0625,
-            "still_unsupported": 0,
-            "run": 1
-          },
-          {
-            "arm": "agent",
-            "error": null,
-            "predicted_regions": [
-              {
-                "uniprot": "P24941",
-                "start": 37,
-                "end": 44
-              },
-              {
-                "uniprot": "P24941",
-                "start": 49,
-                "end": 57
-              },
-              {
-                "uniprot": "P24941",
-                "start": 69,
-                "end": 76
-              },
-              {
-                "uniprot": "P24941",
-                "start": 116,
-                "end": 122
-              },
-              {
-                "uniprot": "P24941",
-                "start": 150,
-                "end": 162
-              },
-              {
-                "uniprot": "P24941",
-                "start": 179,
-                "end": 183
-              },
-              {
-                "uniprot": "P24941",
-                "start": 271,
-                "end": 279
-              },
-              {
-                "uniprot": "P20248",
-                "start": 210,
-                "end": 225
-              },
-              {
-                "uniprot": "P20248",
-                "start": 250,
-                "end": 285
-              },
-              {
-                "uniprot": "P20248",
-                "start": 320,
-                "end": 330
-              }
-            ],
-            "debate": [],
-            "score": 0.5,
-            "per_protein": {
-              "P24941": {
-                "hit": true,
-                "recall": 0.9230769230769231,
-                "predicted_length": 59,
-                "true_span": 243,
-                "f1": 0.8648648648648649,
-                "jaccard": 0.7619047619047619
-              },
-              "P20248": {
-                "hit": false,
-                "recall": 0.23809523809523808,
-                "predicted_length": 63,
-                "true_span": 145,
-                "f1": 0.19047619047619047,
-                "jaccard": 0.10526315789473684
-              }
-            },
-            "latency_s": 20.531,
-            "cost_usd": 0.008287804,
+            "latency_s": 18.26,
+            "cost_usd": 0.004883704,
             "llm_calls": 8,
             "tools": [
               "get_partner_interfaces",
@@ -674,126 +769,19 @@
               "list_interface_tools",
               "get_md_interface_scores",
               "search_literature",
-              "fetch_structures",
-              "fetch_structures",
               "validate_residues",
               "validate_residues",
+              "map_residues",
+              "map_residues",
+              "fetch_structures",
               "map_residues",
               "map_residues",
               "search_literature",
-              "convene_debate",
               "submit_adjudication"
             ],
             "stop_reason": "submitted",
             "loop": "adaptive",
-            "pending_share": 0.2,
-            "still_unsupported": 0,
-            "run": 2
-          },
-          {
-            "arm": "agent",
-            "error": null,
-            "predicted_regions": [
-              {
-                "uniprot": "P24941",
-                "start": 37,
-                "end": 44
-              },
-              {
-                "uniprot": "P24941",
-                "start": 49,
-                "end": 57
-              },
-              {
-                "uniprot": "P24941",
-                "start": 69,
-                "end": 73
-              },
-              {
-                "uniprot": "P24941",
-                "start": 116,
-                "end": 122
-              },
-              {
-                "uniprot": "P24941",
-                "start": 150,
-                "end": 162
-              },
-              {
-                "uniprot": "P24941",
-                "start": 178,
-                "end": 183
-              },
-              {
-                "uniprot": "P24941",
-                "start": 271,
-                "end": 279
-              },
-              {
-                "uniprot": "P20248",
-                "start": 27,
-                "end": 33
-              },
-              {
-                "uniprot": "P20248",
-                "start": 48,
-                "end": 61
-              },
-              {
-                "uniprot": "P20248",
-                "start": 72,
-                "end": 78
-              },
-              {
-                "uniprot": "P20248",
-                "start": 99,
-                "end": 104
-              }
-            ],
-            "debate": [],
-            "score": 0.5,
-            "per_protein": {
-              "P24941": {
-                "hit": true,
-                "recall": 0.9038461538461539,
-                "predicted_length": 57,
-                "true_span": 243,
-                "f1": 0.8623853211009175,
-                "jaccard": 0.7580645161290323
-              },
-              "P20248": {
-                "hit": false,
-                "recall": 0.0,
-                "predicted_length": 34,
-                "true_span": 145,
-                "f1": 0.0,
-                "jaccard": 0.0
-              }
-            },
-            "latency_s": 22.18,
-            "cost_usd": 0.005857823999999999,
-            "llm_calls": 8,
-            "tools": [
-              "get_partner_interfaces",
-              "get_partner_interfaces",
-              "get_expected_interface_region",
-              "get_expected_interface_region",
-              "list_interface_tools",
-              "get_md_interface_scores",
-              "search_literature",
-              "fetch_structures",
-              "validate_residues",
-              "validate_residues",
-              "map_residues",
-              "map_residues",
-              "map_residues",
-              "map_residues",
-              "convene_debate",
-              "submit_adjudication"
-            ],
-            "stop_reason": "submitted",
-            "loop": "adaptive",
-            "pending_share": 0.2,
+            "pending_share": 0.1333,
             "still_unsupported": 0,
             "run": 3
           }
@@ -806,7 +794,7 @@
         "protein_hits": 6,
         "protein_total": 6,
         "stability": 1.0,
-        "median_latency_s": 0.802,
+        "median_latency_s": 0.663,
         "mean_cost_usd": 5.88e-05,
         "runs": [
           {
@@ -831,20 +819,20 @@
                 "hit": true,
                 "recall": 1.0,
                 "predicted_length": 298,
-                "true_span": 243,
-                "f1": 0.29714285714285715,
-                "jaccard": 0.174496644295302
+                "true_span": 242,
+                "f1": 0.22619047619047622,
+                "jaccard": 0.12751677852348994
               },
               "P20248": {
                 "hit": true,
                 "recall": 1.0,
                 "predicted_length": 262,
-                "true_span": 145,
-                "f1": 0.2763157894736842,
-                "jaccard": 0.16030534351145037
+                "true_span": 144,
+                "f1": 0.21160409556313994,
+                "jaccard": 0.1183206106870229
               }
             },
-            "latency_s": 0.931,
+            "latency_s": 0.749,
             "cost_usd": 5.8800000000000006e-05,
             "llm_calls": 1,
             "tools": [],
@@ -876,20 +864,20 @@
                 "hit": true,
                 "recall": 1.0,
                 "predicted_length": 298,
-                "true_span": 243,
-                "f1": 0.29714285714285715,
-                "jaccard": 0.174496644295302
+                "true_span": 242,
+                "f1": 0.22619047619047622,
+                "jaccard": 0.12751677852348994
               },
               "P20248": {
                 "hit": true,
                 "recall": 1.0,
                 "predicted_length": 262,
-                "true_span": 145,
-                "f1": 0.2763157894736842,
-                "jaccard": 0.16030534351145037
+                "true_span": 144,
+                "f1": 0.21160409556313994,
+                "jaccard": 0.1183206106870229
               }
             },
-            "latency_s": 0.802,
+            "latency_s": 0.663,
             "cost_usd": 5.8800000000000006e-05,
             "llm_calls": 1,
             "tools": [],
@@ -910,7 +898,7 @@
               },
               {
                 "uniprot": "P20248",
-                "start": 170,
+                "start": 171,
                 "end": 432
               }
             ],
@@ -921,20 +909,20 @@
                 "hit": true,
                 "recall": 1.0,
                 "predicted_length": 298,
-                "true_span": 243,
-                "f1": 0.29714285714285715,
-                "jaccard": 0.174496644295302
+                "true_span": 242,
+                "f1": 0.22619047619047622,
+                "jaccard": 0.12751677852348994
               },
               "P20248": {
                 "hit": true,
                 "recall": 1.0,
-                "predicted_length": 263,
-                "true_span": 145,
-                "f1": 0.2754098360655738,
-                "jaccard": 0.1596958174904943
+                "predicted_length": 262,
+                "true_span": 144,
+                "f1": 0.21160409556313994,
+                "jaccard": 0.1183206106870229
               }
             },
-            "latency_s": 0.64,
+            "latency_s": 0.595,
             "cost_usd": 5.8800000000000006e-05,
             "llm_calls": 1,
             "tools": [],
@@ -962,8 +950,8 @@
         "protein_hits": 6,
         "protein_total": 6,
         "stability": 1.0,
-        "median_latency_s": 16.668,
-        "mean_cost_usd": 0.006648898666666667,
+        "median_latency_s": 15.865,
+        "mean_cost_usd": 0.006259017333333334,
         "runs": [
           {
             "arm": "agent",
@@ -971,7 +959,7 @@
             "predicted_regions": [
               {
                 "uniprot": "Q00987",
-                "start": 25,
+                "start": 26,
                 "end": 26
               },
               {
@@ -1042,16 +1030,6 @@
               {
                 "uniprot": "P04637",
                 "start": 17,
-                "end": 20
-              },
-              {
-                "uniprot": "P04637",
-                "start": 22,
-                "end": 23
-              },
-              {
-                "uniprot": "P04637",
-                "start": 25,
                 "end": 29
               }
             ],
@@ -1060,23 +1038,23 @@
             "per_protein": {
               "Q00987": {
                 "hit": true,
-                "recall": 0.8846153846153846,
-                "predicted_length": 27,
+                "recall": 0.9411764705882353,
+                "predicted_length": 26,
                 "true_span": 80,
-                "f1": 0.8679245283018868,
-                "jaccard": 0.7666666666666667
+                "f1": 0.744186046511628,
+                "jaccard": 0.5925925925925926
               },
               "P04637": {
                 "hit": true,
-                "recall": 0.9166666666666666,
-                "predicted_length": 11,
+                "recall": 1.0,
+                "predicted_length": 13,
                 "true_span": 13,
-                "f1": 0.9565217391304348,
-                "jaccard": 0.9166666666666666
+                "f1": 0.9166666666666666,
+                "jaccard": 0.8461538461538461
               }
             },
-            "latency_s": 16.668,
-            "cost_usd": 0.007772688,
+            "latency_s": 16.743,
+            "cost_usd": 0.008015728000000001,
             "llm_calls": 7,
             "tools": [
               "get_partner_interfaces",
@@ -1088,141 +1066,16 @@
               "list_interface_tools",
               "validate_residues",
               "validate_residues",
+              "map_residues",
+              "map_residues",
               "fetch_structures",
-              "map_residues",
-              "map_residues",
               "submit_adjudication"
             ],
             "stop_reason": "submitted",
             "loop": "adaptive",
-            "pending_share": 0.0833,
+            "pending_share": 0.1667,
             "still_unsupported": 0,
             "run": 1
-          },
-          {
-            "arm": "agent",
-            "error": null,
-            "predicted_regions": [
-              {
-                "uniprot": "Q00987",
-                "start": 25,
-                "end": 26
-              },
-              {
-                "uniprot": "Q00987",
-                "start": 50,
-                "end": 51
-              },
-              {
-                "uniprot": "Q00987",
-                "start": 54,
-                "end": 59
-              },
-              {
-                "uniprot": "Q00987",
-                "start": 61,
-                "end": 62
-              },
-              {
-                "uniprot": "Q00987",
-                "start": 67,
-                "end": 67
-              },
-              {
-                "uniprot": "Q00987",
-                "start": 69,
-                "end": 70
-              },
-              {
-                "uniprot": "Q00987",
-                "start": 72,
-                "end": 73
-              },
-              {
-                "uniprot": "Q00987",
-                "start": 75,
-                "end": 75
-              },
-              {
-                "uniprot": "Q00987",
-                "start": 91,
-                "end": 91
-              },
-              {
-                "uniprot": "Q00987",
-                "start": 93,
-                "end": 97
-              },
-              {
-                "uniprot": "Q00987",
-                "start": 99,
-                "end": 100
-              },
-              {
-                "uniprot": "Q00987",
-                "start": 104,
-                "end": 104
-              },
-              {
-                "uniprot": "P04637",
-                "start": 17,
-                "end": 20
-              },
-              {
-                "uniprot": "P04637",
-                "start": 22,
-                "end": 23
-              },
-              {
-                "uniprot": "P04637",
-                "start": 25,
-                "end": 29
-              }
-            ],
-            "debate": [],
-            "score": 1.0,
-            "per_protein": {
-              "Q00987": {
-                "hit": true,
-                "recall": 0.8461538461538461,
-                "predicted_length": 27,
-                "true_span": 80,
-                "f1": 0.830188679245283,
-                "jaccard": 0.7096774193548387
-              },
-              "P04637": {
-                "hit": true,
-                "recall": 0.9166666666666666,
-                "predicted_length": 11,
-                "true_span": 13,
-                "f1": 0.9565217391304348,
-                "jaccard": 0.9166666666666666
-              }
-            },
-            "latency_s": 17.213,
-            "cost_usd": 0.005872104,
-            "llm_calls": 6,
-            "tools": [
-              "get_partner_interfaces",
-              "get_partner_interfaces",
-              "get_expected_interface_region",
-              "get_expected_interface_region",
-              "get_md_interface_scores",
-              "search_literature",
-              "list_interface_tools",
-              "validate_residues",
-              "validate_residues",
-              "validate_residues",
-              "map_residues",
-              "fetch_structures",
-              "fetch_structures",
-              "submit_adjudication"
-            ],
-            "stop_reason": "submitted",
-            "loop": "adaptive",
-            "pending_share": 0.1538,
-            "still_unsupported": 0,
-            "run": 2
           },
           {
             "arm": "agent",
@@ -1251,7 +1104,7 @@
               {
                 "uniprot": "P04637",
                 "start": 17,
-                "end": 27
+                "end": 29
               }
             ],
             "debate": [],
@@ -1259,23 +1112,93 @@
             "per_protein": {
               "Q00987": {
                 "hit": true,
-                "recall": 0.9615384615384616,
+                "recall": 1.0,
                 "predicted_length": 43,
                 "true_span": 80,
-                "f1": 0.7246376811594203,
-                "jaccard": 0.5681818181818182
+                "f1": 0.5666666666666667,
+                "jaccard": 0.3953488372093023
               },
               "P04637": {
                 "hit": true,
-                "recall": 0.8333333333333334,
-                "predicted_length": 11,
+                "recall": 1.0,
+                "predicted_length": 13,
                 "true_span": 13,
-                "f1": 0.8695652173913043,
-                "jaccard": 0.7692307692307693
+                "f1": 0.9166666666666666,
+                "jaccard": 0.8461538461538461
               }
             },
-            "latency_s": 15.18,
-            "cost_usd": 0.0063019040000000005,
+            "latency_s": 15.663,
+            "cost_usd": 0.004998616,
+            "llm_calls": 5,
+            "tools": [
+              "get_partner_interfaces",
+              "get_partner_interfaces",
+              "get_expected_interface_region",
+              "get_expected_interface_region",
+              "get_md_interface_scores",
+              "search_literature",
+              "list_interface_tools",
+              "validate_residues",
+              "validate_residues",
+              "fetch_structures",
+              "fetch_structures",
+              "map_residues",
+              "map_residues",
+              "submit_adjudication"
+            ],
+            "stop_reason": "submitted",
+            "loop": "adaptive",
+            "pending_share": 0.1538,
+            "still_unsupported": 0,
+            "run": 2
+          },
+          {
+            "arm": "agent",
+            "error": null,
+            "predicted_regions": [
+              {
+                "uniprot": "Q00987",
+                "start": 50,
+                "end": 62
+              },
+              {
+                "uniprot": "Q00987",
+                "start": 67,
+                "end": 75
+              },
+              {
+                "uniprot": "Q00987",
+                "start": 91,
+                "end": 104
+              },
+              {
+                "uniprot": "P04637",
+                "start": 17,
+                "end": 29
+              }
+            ],
+            "debate": [],
+            "score": 1.0,
+            "per_protein": {
+              "Q00987": {
+                "hit": true,
+                "recall": 0.8823529411764706,
+                "predicted_length": 36,
+                "true_span": 80,
+                "f1": 0.5660377358490566,
+                "jaccard": 0.39473684210526316
+              },
+              "P04637": {
+                "hit": true,
+                "recall": 1.0,
+                "predicted_length": 13,
+                "true_span": 13,
+                "f1": 0.9166666666666666,
+                "jaccard": 0.8461538461538461
+              }
+            },
+            "latency_s": 15.865,
+            "cost_usd": 0.005762708000000001,
             "llm_calls": 6,
             "tools": [
               "get_partner_interfaces",
@@ -1287,15 +1210,16 @@
               "list_interface_tools",
               "validate_residues",
               "validate_residues",
-              "validate_residues",
+              "fetch_structures",
               "fetch_structures",
               "map_residues",
               "map_residues",
+              "validate_residues",
               "submit_adjudication"
             ],
             "stop_reason": "submitted",
             "loop": "adaptive",
-            "pending_share": 0.1538,
+            "pending_share": 0.1429,
             "still_unsupported": 0,
             "run": 3
           }
@@ -1308,7 +1232,7 @@
         "protein_hits": 6,
         "protein_total": 6,
         "stability": 1.0,
-        "median_latency_s": 0.658,
+        "median_latency_s": 0.74,
         "mean_cost_usd": 5.852e-05,
         "runs": [
           {
@@ -1334,19 +1258,19 @@
                 "recall": 1.0,
                 "predicted_length": 85,
                 "true_span": 80,
-                "f1": 0.4684684684684685,
-                "jaccard": 0.3058823529411765
+                "f1": 0.33333333333333337,
+                "jaccard": 0.2
               },
               "P04637": {
                 "hit": true,
                 "recall": 1.0,
                 "predicted_length": 13,
                 "true_span": 13,
-                "f1": 0.9600000000000001,
-                "jaccard": 0.9230769230769231
+                "f1": 0.9166666666666666,
+                "jaccard": 0.8461538461538461
               }
             },
-            "latency_s": 0.612,
+            "latency_s": 0.765,
             "cost_usd": 5.852e-05,
             "llm_calls": 1,
             "tools": [],
@@ -1379,19 +1303,19 @@
                 "recall": 1.0,
                 "predicted_length": 85,
                 "true_span": 80,
-                "f1": 0.4684684684684685,
-                "jaccard": 0.3058823529411765
+                "f1": 0.33333333333333337,
+                "jaccard": 0.2
               },
               "P04637": {
                 "hit": true,
                 "recall": 1.0,
                 "predicted_length": 13,
                 "true_span": 13,
-                "f1": 0.9600000000000001,
-                "jaccard": 0.9230769230769231
+                "f1": 0.9166666666666666,
+                "jaccard": 0.8461538461538461
               }
             },
-            "latency_s": 0.661,
+            "latency_s": 0.74,
             "cost_usd": 5.852e-05,
             "llm_calls": 1,
             "tools": [],
@@ -1424,19 +1348,19 @@
                 "recall": 1.0,
                 "predicted_length": 85,
                 "true_span": 80,
-                "f1": 0.4684684684684685,
-                "jaccard": 0.3058823529411765
+                "f1": 0.33333333333333337,
+                "jaccard": 0.2
               },
               "P04637": {
                 "hit": true,
                 "recall": 1.0,
                 "predicted_length": 13,
                 "true_span": 13,
-                "f1": 0.9600000000000001,
-                "jaccard": 0.9230769230769231
+                "f1": 0.9166666666666666,
+                "jaccard": 0.8461538461538461
               }
             },
-            "latency_s": 0.658,
+            "latency_s": 0.692,
             "cost_usd": 5.852e-05,
             "llm_calls": 1,
             "tools": [],
@@ -1460,13 +1384,157 @@
       "agent": {
         "n_runs": 3,
         "n_errors": 0,
-        "mean_score": 0.6666666666666666,
-        "protein_hits": 4,
+        "mean_score": 0.8333333333333334,
+        "protein_hits": 5,
         "protein_total": 6,
         "stability": 0.6666666666666666,
-        "median_latency_s": 16.968,
-        "mean_cost_usd": 0.005369587999999999,
+        "median_latency_s": 16.108,
+        "mean_cost_usd": 0.004637966666666667,
         "runs": [
+          {
+            "arm": "agent",
+            "error": null,
+            "predicted_regions": [
+              {
+                "uniprot": "P38936",
+                "start": 143,
+                "end": 148
+              },
+              {
+                "uniprot": "P38936",
+                "start": 150,
+                "end": 153
+              },
+              {
+                "uniprot": "P12004",
+                "start": 124,
+                "end": 129
+              },
+              {
+                "uniprot": "P12004",
+                "start": 250,
+                "end": 255
+              },
+              {
+                "uniprot": "P12004",
+                "start": 43,
+                "end": 47
+              }
+            ],
+            "debate": [],
+            "score": 0.5,
+            "per_protein": {
+              "P12004": {
+                "hit": false,
+                "recall": 0.4375,
+                "predicted_length": 17,
+                "true_span": 229,
+                "f1": 0.5714285714285714,
+                "jaccard": 0.4
+              },
+              "P38936": {
+                "hit": true,
+                "recall": 0.5882352941176471,
+                "predicted_length": 10,
+                "true_span": 18,
+                "f1": 0.7407407407407407,
+                "jaccard": 0.5882352941176471
+              }
+            },
+            "latency_s": 14.82,
+            "cost_usd": 0.0036851640000000003,
+            "llm_calls": 5,
+            "tools": [
+              "get_partner_interfaces",
+              "get_partner_interfaces",
+              "get_expected_interface_region",
+              "get_expected_interface_region",
+              "get_md_interface_scores",
+              "search_literature",
+              "list_interface_tools",
+              "validate_residues",
+              "validate_residues",
+              "map_residues",
+              "fetch_structures",
+              "fetch_structures",
+              "submit_adjudication"
+            ],
+            "stop_reason": "submitted",
+            "loop": "adaptive",
+            "pending_share": 0.1667,
+            "still_unsupported": 0,
+            "run": 1
+          },
+          {
+            "arm": "agent",
+            "error": null,
+            "predicted_regions": [
+              {
+                "uniprot": "P38936",
+                "start": 142,
+                "end": 154
+              },
+              {
+                "uniprot": "P12004",
+                "start": 41,
+                "end": 47
+              },
+              {
+                "uniprot": "P12004",
+                "start": 121,
+                "end": 129
+              },
+              {
+                "uniprot": "P12004",
+                "start": 251,
+                "end": 256
+              }
+            ],
+            "debate": [],
+            "score": 1.0,
+            "per_protein": {
+              "P12004": {
+                "hit": true,
+                "recall": 0.5,
+                "predicted_length": 22,
+                "true_span": 229,
+                "f1": 0.5925925925925926,
+                "jaccard": 0.42105263157894735
+              },
+              "P38936": {
+                "hit": true,
+                "recall": 0.6470588235294118,
+                "predicted_length": 13,
+                "true_span": 18,
+                "f1": 0.7333333333333334,
+                "jaccard": 0.5789473684210527
+              }
+            },
+            "latency_s": 16.108,
+            "cost_usd": 0.004989292,
+            "llm_calls": 7,
+            "tools": [
+              "get_partner_interfaces",
+              "get_partner_interfaces",
+              "get_expected_interface_region",
+              "get_expected_interface_region",
+              "get_md_interface_scores",
+              "list_interface_tools",
+              "search_literature",
+              "validate_residues",
+              "validate_residues",
+              "validate_residues",
+              "map_residues",
+              "fetch_structures",
+              "fetch_structures",
+              "submit_adjudication"
+            ],
+            "stop_reason": "submitted",
+            "loop": "adaptive",
+            "pending_share": 0.0769,
+            "still_unsupported": 0,
+            "run": 2
+          },
           {
             "arm": "agent",
             "error": null,
@@ -1483,12 +1551,12 @@
               },
               {
                 "uniprot": "P12004",
-                "start": 43,
+                "start": 42,
                 "end": 47
               },
               {
                 "uniprot": "P12004",
-                "start": 124,
+                "start": 119,
                 "end": 129
               },
               {
@@ -1498,15 +1566,15 @@
               }
             ],
             "debate": [],
-            "score": 0.5,
+            "score": 1.0,
             "per_protein": {
               "P12004": {
-                "hit": false,
-                "recall": 0.4473684210526316,
-                "predicted_length": 19,
+                "hit": true,
+                "recall": 0.59375,
+                "predicted_length": 25,
                 "true_span": 229,
-                "f1": 0.5964912280701755,
-                "jaccard": 0.425
+                "f1": 0.6666666666666666,
+                "jaccard": 0.5
               },
               "P38936": {
                 "hit": true,
@@ -1517,9 +1585,9 @@
                 "jaccard": 0.6470588235294118
               }
             },
-            "latency_s": 20.328,
-            "cost_usd": 0.006973484,
-            "llm_calls": 6,
+            "latency_s": 19.229,
+            "cost_usd": 0.005239444,
+            "llm_calls": 7,
             "tools": [
               "get_partner_interfaces",
               "get_partner_interfaces",
@@ -1530,161 +1598,16 @@
               "search_literature",
               "validate_residues",
               "validate_residues",
+              "validate_residues",
               "map_residues",
-              "validate_residues",
-              "validate_residues",
               "fetch_structures",
               "fetch_structures",
+              "map_residues",
               "submit_adjudication"
             ],
             "stop_reason": "submitted",
             "loop": "adaptive",
             "pending_share": 0.1429,
-            "still_unsupported": 0,
-            "run": 1
-          },
-          {
-            "arm": "agent",
-            "error": null,
-            "predicted_regions": [
-              {
-                "uniprot": "P38936",
-                "start": 142,
-                "end": 148
-              },
-              {
-                "uniprot": "P38936",
-                "start": 150,
-                "end": 154
-              },
-              {
-                "uniprot": "P12004",
-                "start": 43,
-                "end": 47
-              },
-              {
-                "uniprot": "P12004",
-                "start": 124,
-                "end": 129
-              },
-              {
-                "uniprot": "P12004",
-                "start": 251,
-                "end": 255
-              }
-            ],
-            "debate": [],
-            "score": 0.5,
-            "per_protein": {
-              "P12004": {
-                "hit": false,
-                "recall": 0.42105263157894735,
-                "predicted_length": 16,
-                "true_span": 229,
-                "f1": 0.5925925925925926,
-                "jaccard": 0.42105263157894735
-              },
-              "P38936": {
-                "hit": true,
-                "recall": 0.6470588235294118,
-                "predicted_length": 12,
-                "true_span": 18,
-                "f1": 0.7586206896551724,
-                "jaccard": 0.6111111111111112
-              }
-            },
-            "latency_s": 16.968,
-            "cost_usd": 0.004847667999999999,
-            "llm_calls": 6,
-            "tools": [
-              "get_partner_interfaces",
-              "get_partner_interfaces",
-              "get_expected_interface_region",
-              "get_expected_interface_region",
-              "get_md_interface_scores",
-              "list_interface_tools",
-              "search_literature",
-              "validate_residues",
-              "validate_residues",
-              "map_residues",
-              "validate_residues",
-              "validate_residues",
-              "validate_residues",
-              "fetch_structures",
-              "submit_adjudication"
-            ],
-            "stop_reason": "submitted",
-            "loop": "adaptive",
-            "pending_share": 0.1429,
-            "still_unsupported": 0,
-            "run": 2
-          },
-          {
-            "arm": "agent",
-            "error": null,
-            "predicted_regions": [
-              {
-                "uniprot": "P38936",
-                "start": 142,
-                "end": 154
-              },
-              {
-                "uniprot": "P12004",
-                "start": 119,
-                "end": 133
-              },
-              {
-                "uniprot": "P12004",
-                "start": 40,
-                "end": 47
-              },
-              {
-                "uniprot": "P12004",
-                "start": 250,
-                "end": 256
-              }
-            ],
-            "debate": [],
-            "score": 1.0,
-            "per_protein": {
-              "P12004": {
-                "hit": true,
-                "recall": 0.6578947368421053,
-                "predicted_length": 30,
-                "true_span": 229,
-                "f1": 0.7352941176470588,
-                "jaccard": 0.5813953488372093
-              },
-              "P38936": {
-                "hit": true,
-                "recall": 0.6470588235294118,
-                "predicted_length": 13,
-                "true_span": 18,
-                "f1": 0.7333333333333334,
-                "jaccard": 0.5789473684210527
-              }
-            },
-            "latency_s": 14.336,
-            "cost_usd": 0.004287612,
-            "llm_calls": 6,
-            "tools": [
-              "get_partner_interfaces",
-              "get_partner_interfaces",
-              "get_expected_interface_region",
-              "get_expected_interface_region",
-              "list_interface_tools",
-              "get_md_interface_scores",
-              "search_literature",
-              "validate_residues",
-              "validate_residues",
-              "map_residues",
-              "validate_residues",
-              "fetch_structures",
-              "submit_adjudication"
-            ],
-            "stop_reason": "submitted",
-            "loop": "adaptive",
-            "pending_share": 0.1667,
             "still_unsupported": 0,
             "run": 3
           }
@@ -1693,11 +1616,11 @@
       "baseline": {
         "n_runs": 3,
         "n_errors": 0,
-        "mean_score": 0.8333333333333334,
-        "protein_hits": 5,
+        "mean_score": 0.6666666666666666,
+        "protein_hits": 4,
         "protein_total": 6,
         "stability": 0.6666666666666666,
-        "median_latency_s": 0.735,
+        "median_latency_s": 0.674,
         "mean_cost_usd": 5.88e-05,
         "runs": [
           {
@@ -1720,11 +1643,11 @@
             "per_protein": {
               "P12004": {
                 "hit": true,
-                "recall": 0.5789473684210527,
+                "recall": 0.5625,
                 "predicted_length": 141,
                 "true_span": 229,
-                "f1": 0.2458100558659218,
-                "jaccard": 0.14012738853503184
+                "f1": 0.20809248554913293,
+                "jaccard": 0.11612903225806452
               },
               "P38936": {
                 "hit": true,
@@ -1735,7 +1658,7 @@
                 "jaccard": 0.85
               }
             },
-            "latency_s": 0.797,
+            "latency_s": 0.712,
             "cost_usd": 5.8800000000000006e-05,
             "llm_calls": 1,
             "tools": [],
@@ -1752,7 +1675,7 @@
               {
                 "uniprot": "P12004",
                 "start": 121,
-                "end": 261
+                "end": 133
               },
               {
                 "uniprot": "P38936",
@@ -1761,15 +1684,15 @@
               }
             ],
             "debate": [],
-            "score": 1.0,
+            "score": 0.5,
             "per_protein": {
               "P12004": {
-                "hit": true,
-                "recall": 0.5789473684210527,
-                "predicted_length": 141,
+                "hit": false,
+                "recall": 0.28125,
+                "predicted_length": 13,
                 "true_span": 229,
-                "f1": 0.2458100558659218,
-                "jaccard": 0.14012738853503184
+                "f1": 0.4,
+                "jaccard": 0.25
               },
               "P38936": {
                 "hit": true,
@@ -1780,7 +1703,7 @@
                 "jaccard": 0.85
               }
             },
-            "latency_s": 0.735,
+            "latency_s": 0.663,
             "cost_usd": 5.8800000000000006e-05,
             "llm_calls": 1,
             "tools": [],
@@ -1810,11 +1733,11 @@
             "per_protein": {
               "P12004": {
                 "hit": false,
-                "recall": 0.2894736842105263,
+                "recall": 0.28125,
                 "predicted_length": 13,
                 "true_span": 229,
-                "f1": 0.4313725490196079,
-                "jaccard": 0.275
+                "f1": 0.4,
+                "jaccard": 0.25
               },
               "P38936": {
                 "hit": true,
@@ -1825,7 +1748,7 @@
                 "jaccard": 0.85
               }
             },
-            "latency_s": 0.688,
+            "latency_s": 0.674,
             "cost_usd": 5.8800000000000006e-05,
             "llm_calls": 1,
             "tools": [],
@@ -1853,8 +1776,8 @@
         "protein_hits": 6,
         "protein_total": 6,
         "stability": 1.0,
-        "median_latency_s": 32.726,
-        "mean_cost_usd": 0.011765917333333332,
+        "median_latency_s": 28.273,
+        "mean_cost_usd": 0.005242244,
         "runs": [
           {
             "arm": "agent",
@@ -1867,186 +1790,7 @@
               },
               {
                 "uniprot": "P01112",
-                "start": 63,
-                "end": 70
-              },
-              {
-                "uniprot": "P04049",
                 "start": 55,
-                "end": 71
-              },
-              {
-                "uniprot": "P04049",
-                "start": 84,
-                "end": 90
-              }
-            ],
-            "debate": [
-              {
-                "uniprot": "P01112",
-                "agreement": 0.31,
-                "sides": [
-                  "partner",
-                  "annotation"
-                ],
-                "summary": "For P01112, face reused against other partners points at 3-3, 12-13, 17-18, 21-21, 24-42, 54-71, 73-74, 95-95, 102-103, 117-117, 127-128, 131-132, 135-136, 138-138, 143-143, 147-148, 150-150, 154-154, 165-165 while UniProt domain/motif boundaries points at 32-40, 166-185. Only 31% of the smaller claim is shared, so they are not describing the same interface.",
-                "verdict": {
-                  "contradicts_literature_expectation": false,
-                  "true_interface_experimentally_known": false,
-                  "confidence_in_contradiction": 0.15,
-                  "confidence_in_which_side_is_right": 0.1,
-                  "recommendation": "Do not treat either list as ground truth. Recheck by (1) computing per-residue buried surface area and direct contact counts across the 15 PDB complexes, separating genuine partner-specific contacts from crystal-packing/shared-core contacts; (2) testing whether the 166-185 hypervariable region is simply unobserved in those complexes (coverage gap) rather than non-interface, e.g. by checking construct boundaries and disorder in the PDB entries; (3) running alanine-scanning or existing mutational data on representative residues in 24-42, 54-71, 127-165 and on 32-40 to see which are functionally required for partner binding; and (4) reconciling the two claims as complementary (sequence-annotation segmentation vs structural contact surface) rather than adjudicating a winner."
-                }
-              }
-            ],
-            "score": 1.0,
-            "per_protein": {
-              "P01112": {
-                "hit": true,
-                "recall": 0.5,
-                "predicted_length": 18,
-                "true_span": 36,
-                "f1": 0.47058823529411764,
-                "jaccard": 0.3076923076923077
-              },
-              "P04049": {
-                "hit": true,
-                "recall": 0.9411764705882353,
-                "predicted_length": 24,
-                "true_span": 34,
-                "f1": 0.7804878048780487,
-                "jaccard": 0.64
-              }
-            },
-            "latency_s": 62.76,
-            "cost_usd": 0.022487275999999997,
-            "llm_calls": 9,
-            "tools": [
-              "get_partner_interfaces",
-              "get_partner_interfaces",
-              "get_expected_interface_region",
-              "get_expected_interface_region",
-              "list_interface_tools",
-              "get_md_interface_scores",
-              "search_literature",
-              "fetch_structures",
-              "fetch_structures",
-              "validate_residues",
-              "validate_residues",
-              "validate_residues",
-              "map_residues",
-              "map_residues",
-              "convene_debate",
-              "submit_adjudication"
-            ],
-            "stop_reason": "submitted",
-            "loop": "adaptive",
-            "pending_share": 0.25,
-            "still_unsupported": 0,
-            "run": 1
-          },
-          {
-            "arm": "agent",
-            "error": null,
-            "predicted_regions": [
-              {
-                "uniprot": "P01112",
-                "start": 24,
-                "end": 42
-              },
-              {
-                "uniprot": "P01112",
-                "start": 54,
-                "end": 71
-              },
-              {
-                "uniprot": "P04049",
-                "start": 55,
-                "end": 71
-              },
-              {
-                "uniprot": "P04049",
-                "start": 84,
-                "end": 90
-              }
-            ],
-            "debate": [
-              {
-                "uniprot": "P01112",
-                "agreement": 0.31,
-                "sides": [
-                  "partner",
-                  "annotation"
-                ],
-                "summary": "For P01112, face reused against other partners points at 3-3, 12-13, 17-18, 21-21, 24-42, 54-71, 73-74, 95-95, 102-103, 117-117, 127-128, 131-132, 135-136, 138-138, 143-143, 147-148, 150-150, 154-154, 165-165 while UniProt domain/motif boundaries points at 32-40, 166-185. Only 31% of the smaller claim is shared, so they are not describing the same interface.",
-                "verdict": {
-                  "contradicts_literature_expectation": false,
-                  "true_interface_experimentally_known": false,
-                  "confidence_in_contradiction": 0.15,
-                  "confidence_in_which_side_is_right": 0.1,
-                  "recommendation": "Do not adjudicate between the two models. Instead, run a direct test: (1) map the 15 PDBe partner complexes onto the HRas sequence and compute per-residue contact frequency and buried surface area, separating the 32-40 effector motif from the broader 24-42 block and from the scattered positions; (2) check whether 166-185 is resolved/ordered in those complexes (missing coordinates vs genuine non-contact); (3) validate the partner-derived face with an orthogonal experiment — e.g. alanine-scanning mutagenesis of representative residues (3, 21, 54-71, 117, 143, 165) plus 32-40 controls, measuring binding to a defined partner (e.g. RAF1 RBD) by ITC/SPR — and test 166-185 separately for membrane/localization function. Reconcile the two sources as complementary annotation layers rather than competing interface definitions."
-                }
-              }
-            ],
-            "score": 1.0,
-            "per_protein": {
-              "P01112": {
-                "hit": true,
-                "recall": 0.9375,
-                "predicted_length": 37,
-                "true_span": 36,
-                "f1": 0.5660377358490566,
-                "jaccard": 0.39473684210526316
-              },
-              "P04049": {
-                "hit": true,
-                "recall": 0.9411764705882353,
-                "predicted_length": 24,
-                "true_span": 34,
-                "f1": 0.7804878048780487,
-                "jaccard": 0.64
-              }
-            },
-            "latency_s": 32.726,
-            "cost_usd": 0.007506464,
-            "llm_calls": 8,
-            "tools": [
-              "get_partner_interfaces",
-              "get_partner_interfaces",
-              "get_expected_interface_region",
-              "get_expected_interface_region",
-              "list_interface_tools",
-              "get_md_interface_scores",
-              "search_literature",
-              "fetch_structures",
-              "fetch_structures",
-              "validate_residues",
-              "validate_residues",
-              "map_residues",
-              "map_residues",
-              "map_residues",
-              "map_residues",
-              "convene_debate",
-              "submit_adjudication"
-            ],
-            "stop_reason": "submitted",
-            "loop": "adaptive",
-            "pending_share": 0.1765,
-            "still_unsupported": 0,
-            "run": 2
-          },
-          {
-            "arm": "agent",
-            "error": null,
-            "predicted_regions": [
-              {
-                "uniprot": "P01112",
-                "start": 24,
-                "end": 41
-              },
-              {
-                "uniprot": "P01112",
-                "start": 54,
                 "end": 71
               },
               {
@@ -2074,7 +1818,7 @@
                   "true_interface_experimentally_known": false,
                   "confidence_in_contradiction": 0.15,
                   "confidence_in_which_side_is_right": 0.1,
-                  "recommendation": "Do not treat either side as ground truth. Recheck the 15 partner complexes for contact quality (buried surface area, distance cutoffs, crystal contacts, conservation across complexes) and separately test the functional relevance of the claimed residues by alanine-scanning mutagenesis or HDX-MS/SPR binding assays, with 32-40 as a positive-control effector motif and 166-185 as a negative/region control; also verify whether the UniProt features are being compared to a contact list at all, since motif/region boundaries are not interface definitions."
+                  "recommendation": "Do not adjudicate truth from these two models. Recheck the partner-derived face by (1) splitting the 15 PDB complexes by partner and asking whether the listed residues are a single recurring interface or several partner-specific sub-sites, (2) filtering contacts by buried surface area / conservation / interface propensity rather than mere contact distance, and (3) testing whether the 166-185 hypervariable region is absent because it is disordered or unmodeled in those constructs. If a direct test is needed, run an alanine-scanning or mutagenesis panel on representative residues from 24-42, 54-71, and the scattered positions (e.g. 12-13, 17-18, 21, 117) against one or two partners, and separately test 166-185 engagement. Treat both the partner face and the UniProt boundaries as models, not ground truth."
                 }
               }
             ],
@@ -2082,24 +1826,117 @@
             "per_protein": {
               "P01112": {
                 "hit": true,
-                "recall": 0.9375,
-                "predicted_length": 36,
-                "true_span": 36,
-                "f1": 0.5769230769230769,
-                "jaccard": 0.40540540540540543
+                "recall": 0.5833333333333334,
+                "predicted_length": 27,
+                "true_span": 21,
+                "f1": 0.358974358974359,
+                "jaccard": 0.21875
               },
               "P04049": {
                 "hit": true,
-                "recall": 0.9411764705882353,
+                "recall": 1.0,
                 "predicted_length": 22,
-                "true_span": 34,
-                "f1": 0.8205128205128205,
-                "jaccard": 0.6956521739130435
+                "true_span": 32,
+                "f1": 0.7058823529411764,
+                "jaccard": 0.5454545454545454
               }
             },
-            "latency_s": 28.713,
-            "cost_usd": 0.0053040119999999994,
-            "llm_calls": 6,
+            "latency_s": 28.273,
+            "cost_usd": 0.006157480000000001,
+            "llm_calls": 7,
+            "tools": [
+              "get_partner_interfaces",
+              "get_partner_interfaces",
+              "get_expected_interface_region",
+              "get_expected_interface_region",
+              "search_literature",
+              "list_interface_tools",
+              "get_md_interface_scores",
+              "fetch_structures",
+              "validate_residues",
+              "validate_residues",
+              "map_residues",
+              "map_residues",
+              "map_residues",
+              "map_residues",
+              "submit_adjudication"
+            ],
+            "stop_reason": "submitted",
+            "loop": "adaptive",
+            "pending_share": 0.1333,
+            "still_unsupported": 0,
+            "run": 1
+          },
+          {
+            "arm": "agent",
+            "error": null,
+            "predicted_regions": [
+              {
+                "uniprot": "P01112",
+                "start": 32,
+                "end": 41
+              },
+              {
+                "uniprot": "P01112",
+                "start": 55,
+                "end": 71
+              },
+              {
+                "uniprot": "P01112",
+                "start": 73,
+                "end": 74
+              },
+              {
+                "uniprot": "P04049",
+                "start": 57,
+                "end": 71
+              },
+              {
+                "uniprot": "P04049",
+                "start": 84,
+                "end": 90
+              }
+            ],
+            "debate": [
+              {
+                "uniprot": "P01112",
+                "agreement": 0.31,
+                "sides": [
+                  "partner",
+                  "annotation"
+                ],
+                "summary": "For P01112, face reused against other partners points at 3-3, 12-13, 17-18, 21-21, 24-42, 54-71, 73-74, 95-95, 102-103, 117-117, 127-128, 131-132, 135-136, 138-138, 143-143, 147-148, 150-150, 154-154, 165-165 while UniProt domain/motif boundaries points at 32-40, 166-185. Only 31% of the smaller claim is shared, so they are not describing the same interface.",
+                "verdict": {
+                  "contradicts_literature_expectation": false,
+                  "true_interface_experimentally_known": false,
+                  "confidence_in_contradiction": 0.15,
+                  "confidence_in_which_side_is_right": 0.1,
+                  "recommendation": "Do not treat either list as ground truth. Recheck the 15 PDBe complexes for whether the recurring face is a genuine biological interface versus crystal-packing/shared-core contacts (e.g., compare buried surface area, conservation, and interface recurrence across non-redundant complexes), and separately test the 166-185 hypervariable region for partner engagement (e.g., peptide/SPR or NMR/HDX with a partner) rather than inferring absence from unresolved complexes. Also verify whether the UniProt Effector motif 32-40 is intended as a functional motif boundary rather than an exhaustive interface enumeration."
+                }
+              }
+            ],
+            "score": 1.0,
+            "per_protein": {
+              "P01112": {
+                "hit": true,
+                "recall": 0.5833333333333334,
+                "predicted_length": 29,
+                "true_span": 21,
+                "f1": 0.34146341463414637,
+                "jaccard": 0.20588235294117646
+              },
+              "P04049": {
+                "hit": true,
+                "recall": 1.0,
+                "predicted_length": 22,
+                "true_span": 32,
+                "f1": 0.7058823529411764,
+                "jaccard": 0.5454545454545454
+              }
+            },
+            "latency_s": 28.698,
+            "cost_usd": 0.005051984000000001,
+            "llm_calls": 7,
             "tools": [
               "get_partner_interfaces",
               "get_partner_interfaces",
@@ -2109,17 +1946,103 @@
               "search_literature",
               "list_interface_tools",
               "fetch_structures",
-              "fetch_structures",
-              "validate_residues",
               "validate_residues",
               "validate_residues",
               "map_residues",
               "map_residues",
+              "validate_residues",
               "submit_adjudication"
             ],
             "stop_reason": "submitted",
             "loop": "adaptive",
-            "pending_share": 0.1333,
+            "pending_share": 0.1429,
+            "still_unsupported": 0,
+            "run": 2
+          },
+          {
+            "arm": "agent",
+            "error": null,
+            "predicted_regions": [
+              {
+                "uniprot": "P01112",
+                "start": 25,
+                "end": 41
+              },
+              {
+                "uniprot": "P01112",
+                "start": 63,
+                "end": 74
+              },
+              {
+                "uniprot": "P04049",
+                "start": 57,
+                "end": 71
+              },
+              {
+                "uniprot": "P04049",
+                "start": 84,
+                "end": 90
+              }
+            ],
+            "debate": [
+              {
+                "uniprot": "P01112",
+                "agreement": 0.31,
+                "sides": [
+                  "partner",
+                  "annotation"
+                ],
+                "summary": "For P01112, face reused against other partners points at 3-3, 12-13, 17-18, 21-21, 24-42, 54-71, 73-74, 95-95, 102-103, 117-117, 127-128, 131-132, 135-136, 138-138, 143-143, 147-148, 150-150, 154-154, 165-165 while UniProt domain/motif boundaries points at 32-40, 166-185. Only 31% of the smaller claim is shared, so they are not describing the same interface.",
+                "verdict": {
+                  "contradicts_literature_expectation": false,
+                  "true_interface_experimentally_known": false,
+                  "confidence_in_contradiction": 0.15,
+                  "confidence_in_which_side_is_right": 0.1,
+                  "recommendation": "Do not treat this as a model rejection. Recheck the partner-derived contact list at residue level: (1) filter the 15 PDBe complexes to remove crystal-packing and ligand contacts, and report per-residue buried surface area and contact frequency; (2) verify whether the 24-42 block contacts are consistently protein-protein across complexes and whether 32-40 is the dominant contact sub-region; (3) separately test the 166-185 hypervariable region for any solved-complex coverage or mutagenesis data. If a specific interface claim is needed, run a targeted mutagenesis or crosslinking experiment on the disputed residues rather than adjudicating between the two annotations."
+                }
+              }
+            ],
+            "score": 1.0,
+            "per_protein": {
+              "P01112": {
+                "hit": true,
+                "recall": 0.8333333333333334,
+                "predicted_length": 29,
+                "true_span": 21,
+                "f1": 0.4878048780487806,
+                "jaccard": 0.3225806451612903
+              },
+              "P04049": {
+                "hit": true,
+                "recall": 1.0,
+                "predicted_length": 22,
+                "true_span": 32,
+                "f1": 0.7058823529411764,
+                "jaccard": 0.5454545454545454
+              }
+            },
+            "latency_s": 27.887,
+            "cost_usd": 0.004517268,
+            "llm_calls": 5,
+            "tools": [
+              "get_partner_interfaces",
+              "get_partner_interfaces",
+              "get_expected_interface_region",
+              "get_expected_interface_region",
+              "get_md_interface_scores",
+              "list_interface_tools",
+              "search_literature",
+              "validate_residues",
+              "validate_residues",
+              "fetch_structures",
+              "map_residues",
+              "map_residues",
+              "fetch_structures",
+              "submit_adjudication"
+            ],
+            "stop_reason": "submitted",
+            "loop": "adaptive",
+            "pending_share": 0.1429,
             "still_unsupported": 0,
             "run": 3
           }
@@ -2128,11 +2051,11 @@
       "baseline": {
         "n_runs": 3,
         "n_errors": 0,
-        "mean_score": 0.0,
-        "protein_hits": 0,
+        "mean_score": 0.5,
+        "protein_hits": 3,
         "protein_total": 6,
         "stability": 1.0,
-        "median_latency_s": 0.858,
+        "median_latency_s": 0.685,
         "mean_cost_usd": 5.8240000000000005e-05,
         "runs": [
           {
@@ -2151,26 +2074,26 @@
               }
             ],
             "debate": [],
-            "score": 0.0,
+            "score": 0.5,
             "per_protein": {
               "P01112": {
-                "hit": false,
-                "recall": 0.4375,
+                "hit": true,
+                "recall": 0.5,
                 "predicted_length": 9,
-                "true_span": 36,
-                "f1": 0.56,
-                "jaccard": 0.3888888888888889
+                "true_span": 21,
+                "f1": 0.5714285714285715,
+                "jaccard": 0.4
               },
               "P04049": {
                 "hit": false,
                 "recall": 1.0,
                 "predicted_length": 76,
-                "true_span": 34,
-                "f1": 0.3655913978494624,
-                "jaccard": 0.2236842105263158
+                "true_span": 32,
+                "f1": 0.2727272727272727,
+                "jaccard": 0.15789473684210525
               }
             },
-            "latency_s": 0.925,
+            "latency_s": 0.655,
             "cost_usd": 5.8240000000000005e-05,
             "llm_calls": 1,
             "tools": [],
@@ -2196,26 +2119,26 @@
               }
             ],
             "debate": [],
-            "score": 0.0,
+            "score": 0.5,
             "per_protein": {
               "P01112": {
-                "hit": false,
-                "recall": 0.4375,
+                "hit": true,
+                "recall": 0.5,
                 "predicted_length": 9,
-                "true_span": 36,
-                "f1": 0.56,
-                "jaccard": 0.3888888888888889
+                "true_span": 21,
+                "f1": 0.5714285714285715,
+                "jaccard": 0.4
               },
               "P04049": {
                 "hit": false,
                 "recall": 1.0,
                 "predicted_length": 76,
-                "true_span": 34,
-                "f1": 0.3655913978494624,
-                "jaccard": 0.2236842105263158
+                "true_span": 32,
+                "f1": 0.2727272727272727,
+                "jaccard": 0.15789473684210525
               }
             },
-            "latency_s": 0.682,
+            "latency_s": 0.685,
             "cost_usd": 5.8240000000000005e-05,
             "llm_calls": 1,
             "tools": [],
@@ -2241,26 +2164,26 @@
               }
             ],
             "debate": [],
-            "score": 0.0,
+            "score": 0.5,
             "per_protein": {
               "P01112": {
-                "hit": false,
-                "recall": 0.4375,
+                "hit": true,
+                "recall": 0.5,
                 "predicted_length": 9,
-                "true_span": 36,
-                "f1": 0.56,
-                "jaccard": 0.3888888888888889
+                "true_span": 21,
+                "f1": 0.5714285714285715,
+                "jaccard": 0.4
               },
               "P04049": {
                 "hit": false,
                 "recall": 1.0,
                 "predicted_length": 76,
-                "true_span": 34,
-                "f1": 0.3655913978494624,
-                "jaccard": 0.2236842105263158
+                "true_span": 32,
+                "f1": 0.2727272727272727,
+                "jaccard": 0.15789473684210525
               }
             },
-            "latency_s": 0.858,
+            "latency_s": 0.851,
             "cost_usd": 5.8240000000000005e-05,
             "llm_calls": 1,
             "tools": [],
@@ -2278,21 +2201,21 @@
     "agent": {
       "n_runs": 15,
       "n_errors": 0,
-      "mean_score": 0.7333333333333333,
-      "protein_hits": 22,
+      "mean_score": 0.7666666666666667,
+      "protein_hits": 23,
       "protein_total": 30,
       "stability": 0.9333333333333333,
-      "median_latency_s": 20.328,
-      "mean_cost_usd": 0.007224304266666666
+      "median_latency_s": 18.26,
+      "mean_cost_usd": 0.005999373333333334
     },
     "baseline": {
       "n_runs": 15,
       "n_errors": 0,
-      "mean_score": 0.6666666666666666,
-      "protein_hits": 20,
+      "mean_score": 0.7333333333333333,
+      "protein_hits": 22,
       "protein_total": 30,
       "stability": 0.9333333333333333,
-      "median_latency_s": 0.735,
+      "median_latency_s": 0.692,
       "mean_cost_usd": 5.8632000000000004e-05
     }
   },
@@ -2603,48 +2526,48 @@
   "workload": {
     "status": "ok",
     "source": "results/runs.jsonl",
-    "log_lines": 506,
+    "log_lines": 539,
     "log_composition": {
-      "benchmark_case_lines": 470,
-      "non_benchmark_lines": 36,
+      "benchmark_case_lines": 500,
+      "non_benchmark_lines": 39,
       "non_benchmark_by_kind": {
         "agent": 12,
-        "debate": 17,
+        "debate": 20,
         "flag_paraphrase": 7
       },
       "benchmark_agent_lines_by_date": {
         "2026-09-26": 15,
         "2026-12-24": 144,
-        "2026-12-25": 96
+        "2026-12-25": 111
       }
     },
     "excluded_lines_without_activity": 30,
     "groups": {
       "benchmark_agent": {
-        "queries": 255,
-        "mean_tool_calls": 14.388235294118,
-        "mean_databases": 2.882352941176,
+        "queries": 270,
+        "mean_tool_calls": 14.414814814815,
+        "mean_databases": 2.888888888889,
         "databases_used": [
           "PDBe",
           "PubMed",
           "UniProt"
         ],
-        "mean_data_api_calls": 13.725490196078,
-        "mean_failed_data_api_calls": 0.007843137255,
-        "mean_llm_calls": 6.313725490196,
-        "mean_records_processed": 1204.541176470588,
-        "median_wall_clock_s": 18.12,
-        "mean_cost_usd": 0.005259613992,
-        "mean_prompt_tokens": 75908.02745098039,
-        "mean_completion_tokens": 2874.505882352941,
+        "mean_data_api_calls": 13.777777777778,
+        "mean_failed_data_api_calls": 0.007407407407,
+        "mean_llm_calls": 6.337037037037,
+        "mean_records_processed": 1214.903703703704,
+        "median_wall_clock_s": 18.1715,
+        "mean_cost_usd": 0.005300711733,
+        "mean_prompt_tokens": 76977.33333333333,
+        "mean_completion_tokens": 2892.544444444444,
         "mean_calls_by_database": {
-          "PDBe": 5.482352941176,
-          "PubMed": 1.623529411765,
-          "UniProt": 6.619607843137
+          "PDBe": 5.511111111111,
+          "PubMed": 1.611111111111,
+          "UniProt": 6.655555555556
         }
       },
       "benchmark_baseline": {
-        "queries": 185,
+        "queries": 200,
         "mean_tool_calls": 0.0,
         "mean_databases": 0.0,
         "databases_used": [],
@@ -2682,7 +2605,7 @@
         }
       },
       "other_debate": {
-        "queries": 17,
+        "queries": 20,
         "mean_tool_calls": 0.0,
         "mean_databases": 0.0,
         "databases_used": [],
@@ -2690,10 +2613,10 @@
         "mean_failed_data_api_calls": 0.0,
         "mean_llm_calls": 3.0,
         "mean_records_processed": 0.0,
-        "median_wall_clock_s": 8.423,
-        "mean_cost_usd": 0.001002971529,
-        "mean_prompt_tokens": 3449.176470588235,
-        "mean_completion_tokens": 1281.235294117647,
+        "median_wall_clock_s": 8.6025,
+        "mean_cost_usd": 0.0009874144,
+        "mean_prompt_tokens": 3518.95,
+        "mean_completion_tokens": 1279.9,
         "mean_calls_by_database": {}
       }
     },

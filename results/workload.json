@@ -1,48 +1,48 @@
 {
   "status": "ok",
   "source": "results/runs.jsonl",
-  "log_lines": 506,
+  "log_lines": 539,
   "log_composition": {
-    "benchmark_case_lines": 470,
-    "non_benchmark_lines": 36,
+    "benchmark_case_lines": 500,
+    "non_benchmark_lines": 39,
     "non_benchmark_by_kind": {
       "agent": 12,
-      "debate": 17,
+      "debate": 20,
       "flag_paraphrase": 7
     },
     "benchmark_agent_lines_by_date": {
       "2026-09-26": 15,
       "2026-12-24": 144,
-      "2026-12-25": 96
+      "2026-12-25": 111
     }
   },
   "excluded_lines_without_activity": 30,
   "groups": {
     "benchmark_agent": {
-      "queries": 255,
-      "mean_tool_calls": 14.388235294118,
-      "mean_databases": 2.882352941176,
+      "queries": 270,
+      "mean_tool_calls": 14.414814814815,
+      "mean_databases": 2.888888888889,
       "databases_used": [
         "PDBe",
         "PubMed",
         "UniProt"
       ],
-      "mean_data_api_calls": 13.725490196078,
-      "mean_failed_data_api_calls": 0.007843137255,
-      "mean_llm_calls": 6.313725490196,
-      "mean_records_processed": 1204.541176470588,
-      "median_wall_clock_s": 18.12,
-      "mean_cost_usd": 0.005259613992,
-      "mean_prompt_tokens": 75908.02745098039,
-      "mean_completion_tokens": 2874.505882352941,
+      "mean_data_api_calls": 13.777777777778,
+      "mean_failed_data_api_calls": 0.007407407407,
+      "mean_llm_calls": 6.337037037037,
+      "mean_records_processed": 1214.903703703704,
+      "median_wall_clock_s": 18.1715,
+      "mean_cost_usd": 0.005300711733,
+      "mean_prompt_tokens": 76977.33333333333,
+      "mean_completion_tokens": 2892.544444444444,
       "mean_calls_by_database": {
-        "PDBe": 5.482352941176,
-        "PubMed": 1.623529411765,
-        "UniProt": 6.619607843137
+        "PDBe": 5.511111111111,
+        "PubMed": 1.611111111111,
+        "UniProt": 6.655555555556
       }
     },
     "benchmark_baseline": {
-      "queries": 185,
+      "queries": 200,
       "mean_tool_calls": 0.0,
       "mean_databases": 0.0,
       "databases_used": [],
@@ -80,7 +80,7 @@
       }
     },
     "other_debate": {
-      "queries": 17,
+      "queries": 20,
       "mean_tool_calls": 0.0,
       "mean_databases": 0.0,
       "databases_used": [],
@@ -88,10 +88,10 @@
       "mean_failed_data_api_calls": 0.0,
       "mean_llm_calls": 3.0,
       "mean_records_processed": 0.0,
-      "median_wall_clock_s": 8.423,
-      "mean_cost_usd": 0.001002971529,
-      "mean_prompt_tokens": 3449.176470588235,
-      "mean_completion_tokens": 1281.235294117647,
+      "median_wall_clock_s": 8.6025,
+      "mean_cost_usd": 0.0009874144,
+      "mean_prompt_tokens": 3518.95,
+      "mean_completion_tokens": 1279.9,
       "mean_calls_by_database": {}
     }
   },

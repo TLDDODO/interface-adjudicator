@@ -115,12 +115,22 @@ tools:
 #   not typical traffic - that is what a regression tripwire is for, but it does mean a
 #   run would have to roughly double against the worst case before this fires.
 #   Only the breaching budget was raised. --suggest also proposes max_prompt_tokens 400000,
-#   which is NOT applied here: that budget is not breaching, and raising a budget nothing
-#   has crossed only costs sensitivity. Reproduce both with:
+#   which was NOT applied at the time: that budget was not breaching, and raising a budget
+#   nothing has crossed only costs sensitivity. Reproduce both with:
 #     python scripts/check_budgets.py --suggest --factor 2.5
 #     python scripts/check_budgets.py --show-observed
+#
+# RECALIBRATED 2026-12-25 (second time today), max_prompt_tokens 280000 -> 400000, from the
+# logs and not by hand - it is the value --suggest --factor 2.5 proposes from the observed
+# maximum, 263463 x 1.5 rounded up.
+#   Why now, when the same proposal was declined hours ago: rag top_k went from 5 to 20
+#   (agent/rag.py, results/topk_sweep.md), which puts roughly 2.93x the passage text into the
+#   generation prompt. The observed maximum moved with it, 208089 before today to 263463 in
+#   today's runs, +27%. That leaves 6% of headroom under 280000, so the tripwire was about to
+#   fire on normal traffic rather than on a regression. The earlier reasoning still holds for
+#   budgets nothing has approached; this one is no longer in that category.
 run:
-  max_prompt_tokens: 280000
+  max_prompt_tokens: 400000
   max_completion_tokens: 25000
   max_wall_clock_s: 110.0
   max_llm_calls: 18
