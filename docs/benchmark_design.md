@@ -152,3 +152,87 @@ The calls A-1 to A-6 all returned successfully (HTTP 200); A-7 lists endpoints t
   - `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=5&term=<query>`, for 5 queries ("CDK2 cyclin A binding interface", "HRAS RAF1 interaction binding domain", "MDM2 p53 interaction binding domain", "BCL2L1 BAK1 interaction binding region", "PCNA CDKN1A p21 interaction binding region"), intersected with the co-complex publication PMIDs: only HRAS–RAF1 hits `34356620`.
   - `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id=34356620` (title, journal and year are recorded in `leaked_pmid_summaries` of `evidence.json`: Crystal Structure Reveals the Full Ras-Raf Interface and Advances Mechanistic Understanding of Raf Activation, Biomolecules, 2021).
 - **A-7 Endpoints that were probed and failed**: `endpoint_probes` in `evidence.json` records the URLs of three probes and their 404 results (`/pdbe/api/pisa/interfaces/1fin`, `/pdbe/api/pdb/entry/interfaces/1fin`, `data.rcsb.org/rest/v1/core/interface/1FIN/1`); none of them was used.
+
+---
+
+# 11. Selection rule for the expansion to 25 cases
+
+**This section was written and committed before any candidate entry was looked at.** The git
+history is the evidence: the commit that adds it touches this file only, and no case list,
+no `PAIRS` entry and no `benchmark/*.yaml` exists in it. Everything below is mechanical — it
+can be executed by a script with no judgement calls, and it was, by
+`scripts/select_benchmark_cases.py`.
+
+The point of fixing the rule first is that a benchmark chosen after seeing the scores is not a
+benchmark. Any later change to this rule must be its own commit, must state the reason, and
+must re-run the **whole** selection from scratch. Changing the rule and keeping the cases that
+already scored well is the specific thing this section exists to prevent.
+
+## 11.1 Candidate source
+
+PDBe search API, the same endpoint family as Appendix A-1:
+
+    https://www.ebi.ac.uk/pdbe/search/pdb/select?q=<query>&fl=<fields>&rows=<n>&wt=json
+
+Candidates are PDB entries that have **exactly two distinct UniProt accessions** mapped, both
+*Homo sapiens* and both reviewed (Swiss-Prot). Two accessions is what makes the pair
+unambiguous: with three or more there is no single "the interface" between "the two proteins",
+and the scoring rule in §4 is defined per protein of a pair.
+
+## 11.2 Inclusion criteria — all must hold
+
+| # | Criterion | Threshold | Why this value |
+|---|---|---|---|
+| a | Distinct UniProt accessions on the entry | exactly 2 | §11.1 |
+| b | Both accessions reviewed (Swiss-Prot), *Homo sapiens* | — | the agent's UniProt tools assume a reviewed human entry |
+| c | Experimental method | X-ray with resolution ≤ 3.0 Å, **or** Solution NMR | the existing five are four X-ray at 2.3–2.6 Å and one Solution NMR (1BXL), which has no resolution; a rule that excluded NMR would exclude a case already in the set |
+| d | UniProt sequence length of each protein | 50 ≤ L ≤ 1000 | existing five span 164–648; the window is wider than the observed range on both sides so it is not fitted to them |
+| e | PISA largest interface connecting the two mapped chains | area ≥ 500 Å² | smallest existing is 4G0N at 614 Å²; 500 is below every existing case |
+| f | Interface residues per protein, after SIFTS→UniProt mapping and the residue-name check | ≥ 10 each | smallest existing is 1YCR's p53 side at 12; below ~10 the recall denominator is so small that one residue moves the score by 10% |
+
+Criteria (e) and (f) are computed by **exactly the code that produced the existing five**:
+`docs/benchmark_evidence/pdbe_helpers.py:interface()` (largest interface connecting the two
+mapped chains, interface residues = bsa > 0) followed by the SIFTS mapping and the
+three-letter residue-name check of Appendix A-2 and A-4. No separate implementation is
+written for the new cases, so a new case's ground truth cannot differ in method from an old
+one's.
+
+## 11.3 Exclusions
+
+| # | Exclusion | Reason |
+|---|---|---|
+| g | The unordered accession pair is one of the five already in the benchmark | no duplicates |
+| h | An accession already appears in 2 accepted cases | stops one well-studied protein (p53, PCNA) from dominating the set |
+| i | A Pfam family already appears in 5 accepted cases (20% of 25) | stops one fold from dominating. Family = the Pfam cross-references on each protein's UniProt entry; a case is counted against every Pfam family either of its proteins carries |
+
+## 11.4 Ordering and how many are taken
+
+Surviving candidates are sorted by **PDB ID ascending, ASCII** — a deterministic key that has
+nothing to do with how well any case scores. The sorted list is walked from the top and a
+candidate is accepted when it still satisfies (g), (h) and (i) against the cases accepted so
+far, until **20** have been accepted, giving 25 with the existing five.
+
+There is no manual pass over the list, and no case is skipped for any reason not in §11.2 or
+§11.3. In particular **a case is never dropped because the agent scores badly on it.** If a
+case cannot be built at all — the PDBe or PISA call fails, SIFTS has no mapping, the
+residue-name check rejects every residue — that is recorded in `results/blocked.md` with the
+error, and the walk continues to the next candidate in the same sorted order.
+
+## 11.5 Ground truth and case files
+
+`PAIRS` in `docs/benchmark_evidence/build_evidence.py` is extended with the accepted entries
+and the script is re-run, rebuilding `evidence.json` for all 25. `scripts/make_benchmark_cases.py`
+then writes `benchmark/<id>.yaml`. Both are the existing scripts, unchanged in method. No
+residue, accession or PDB ID is typed by hand at any point.
+
+`literature_query` for a new case is the fixed template `"<NAME_A> <NAME_B> interaction
+binding"`, where the names are the UniProt entry-name prefixes. The five existing queries were
+written individually and are left as they are; changing them would alter the five cases'
+behaviour, which §9 forbids.
+
+## 11.6 Leakage
+
+Every new case goes through the same guard as the existing five (§6): the ground-truth PDB
+entry is filtered out of structure results, and literature that states the interface directly
+is filtered out. Each new case gets a test proving its own complex and its leaked PMIDs are
+blocked. A case whose leakage test fails is not included.
