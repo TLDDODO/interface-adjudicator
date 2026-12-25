@@ -244,8 +244,59 @@ and the scoring rule in §4 is defined per protein of a pair.
 | b | Both accessions reviewed (Swiss-Prot), *Homo sapiens* | — | the agent's UniProt tools assume a reviewed human entry |
 | c | Experimental method | X-ray with resolution ≤ 3.0 Å, **or** Solution NMR | the existing five are four X-ray at 2.3–2.6 Å and one Solution NMR (1BXL), which has no resolution; a rule that excluded NMR would exclude a case already in the set |
 | d | UniProt sequence length of each protein | 50 ≤ L ≤ 1000 | existing five span 164–648; the window is wider than the observed range on both sides so it is not fitted to them |
-| e | PISA largest interface connecting the two mapped chains | area ≥ 500 Å² | smallest existing is 4G0N at 614 Å²; 500 is below every existing case |
-| f | Interface residues per protein, after SIFTS→UniProt mapping and the residue-name check | ≥ 10 each | smallest existing is 1YCR's p53 side at 12; below ~10 the recall denominator is so small that one residue moves the score by 10% |
+| ~~e~~ | ~~PISA largest interface connecting the two mapped chains, area ≥ 500 Å²~~ | **REMOVED 2026-12-25** | see §11.2.1 |
+| f | Interface residues per protein, after the residue-name check | ≥ 10 each | see §11.2.2 — recalibrated against the graph-API truth |
+
+### 11.2.1 Criterion (e) was removed, and what that costs
+
+The PDBe graph API does not report an interface area. Criterion (e) could therefore not be
+evaluated at all, which made the rule **unexecutable**: the first entry reaching criterion (e)
+would have stopped the selection. It is removed rather than left in place to fail.
+
+**This commit is deliberately placed before any candidate was selected.** At this point no
+case has been chosen and no score exists for any candidate, so the revision cannot be fitted
+to a result — there is no result to fit it to. Had it been made after the expansion started,
+the git history would read "looked, then changed the rule", whatever the reason given. The
+order on the branch is: write the rule → change the data source → revise the rule for the new
+source → select cases.
+
+**What (e) was for.** An area floor excludes crystal-packing artefacts: small, incidental
+contacts between chains that happen to touch in the lattice but are not a biological
+interface. A 500 Å² floor is a direct measure of how much surface is actually buried.
+
+**What now does that job, and how much weaker it is.** Criterion (f), the floor on interface
+residues per protein, is the surviving filter against the same artefact — a packing contact
+typically involves few residues, so a floor on residue count removes much of the same
+population. It is **weaker than the area criterion**, and this is stated rather than quietly
+dropped:
+
+- A residue count does not say how much surface each residue buries. Twelve residues making
+  glancing contact and twelve residues packed into a deep pocket both pass (f); the first
+  would have failed (e).
+- The count is the number of residues the graph API reports at the interface, which is a
+  contact criterion, not a buried-area one. So (f) no longer cross-checks (e) with a different
+  kind of measurement — the two remaining interface criteria now come from one source.
+- Entries whose only contact between the two chains is a lattice artefact can therefore enter
+  the candidate pool if the artefact happens to involve ≥ 10 residues on each side.
+
+No substitute threshold is invented to compensate. Inventing one would mean choosing a number
+with no measurement behind it, which is worse than a stated weakness. If an area source
+becomes available again — PISA returning, or another endpoint publishing buried surface area —
+criterion (e) should be restored, in its own commit, with the whole selection re-run.
+
+### 11.2.2 Criterion (f) was recalibrated for the graph-API truth
+
+The thresholds in this section were originally calibrated against the PISA ground truth. That
+truth was rebuilt on 2026-12-25 and lost 26% of its residues (§2), so every threshold derived
+from it had to be rechecked against the five cases already in the benchmark — a rule that
+excludes a case from its own set is broken.
+
+Measured under the graph-API truth by `python scripts/check_selection_thresholds.py`: the
+smallest interface is **MDM2–p53's p53 side (P04637) at 11 residues**, against a floor of 10.
+Under the PISA truth the smallest was 12. **The margin is one residue.** The floor is left at
+10, because it still admits all five and because 10 is where the stated reason for it bites —
+below about ten residues one residue moves recall by more than 10% — but the margin is now
+thin enough that it is recorded here rather than left to be rediscovered.
 
 Criteria (e) and (f) are computed by **exactly the code that produced the existing five**:
 `docs/benchmark_evidence/pdbe_helpers.py:interface()` (largest interface connecting the two
