@@ -1,5 +1,6 @@
 {
- "fetched": "2026-09-26",
+ "fetched": "2026-12-25",
+ "interface_source": "pdbe-graph-api",
  "cases": {
   "1FIN": {
    "pdb": "1FIN",
@@ -8,87 +9,24 @@
     "X-ray diffraction"
    ],
    "resolution": 2.3,
-   "pisa_interface_id": "1",
-   "int_area": 1697.4992918,
+   "interface_source": "pdbe-graph-api",
+   "pisa_interface_id": null,
+   "int_area": null,
    "proteins": {
-    "P20248": {
-     "uniprot_id": "CCNA2_HUMAN",
-     "name": "Cyclin-A2",
-     "length": 432,
-     "chain": "B",
-     "bsa_residues_checked": 42,
-     "interface_residues": [
-      173,
-      174,
-      175,
-      176,
-      177,
-      178,
-      181,
-      182,
-      185,
-      186,
-      189,
-      228,
-      230,
-      263,
-      266,
-      267,
-      268,
-      269,
-      270,
-      271,
-      272,
-      274,
-      275,
-      288,
-      289,
-      292,
-      293,
-      295,
-      296,
-      299,
-      300,
-      303,
-      304,
-      305,
-      306,
-      307,
-      308,
-      309,
-      312,
-      313,
-      316,
-      317
-     ],
-     "n_interface_residues": 42,
-     "dropped_name_mismatch": [],
-     "sifts_author_numbers_missing_assumed_equal_unp": false,
-     "features": [],
-     "all_features_non_disordered": [],
-     "n_disordered_features": 2,
-     "ground_truth_pdb_id_in_uniprot": {
-      "comments": false,
-      "features": false,
-      "uniProtKBCrossReferences": true
-     }
-    },
     "P24941": {
      "uniprot_id": "CDK2_HUMAN",
      "name": "Cyclin-dependent kinase 2",
      "length": 298,
-     "chain": "A",
-     "bsa_residues_checked": 52,
+     "chain": "B,D",
+     "bsa_residues_checked": 38,
      "interface_residues": [
       37,
-      38,
       39,
       40,
       41,
       42,
       43,
       44,
-      45,
       46,
       49,
       50,
@@ -97,43 +35,31 @@
       54,
       56,
       57,
-      69,
       71,
-      72,
       73,
-      76,
-      116,
       119,
       120,
       121,
       122,
       124,
-      126,
       150,
-      151,
       152,
       153,
       154,
       155,
       156,
       157,
-      158,
       159,
-      162,
-      179,
       180,
       181,
       182,
-      183,
       271,
       272,
-      274,
       276,
       277,
-      278,
-      279
+      278
      ],
-     "n_interface_residues": 52,
+     "n_interface_residues": 38,
      "dropped_name_mismatch": [],
      "sifts_author_numbers_missing_assumed_equal_unp": false,
      "features": [
@@ -142,7 +68,7 @@
        "description": "Protein kinase",
        "start": 4,
        "end": 286,
-       "interface_residues_inside": 52
+       "interface_residues_inside": 38
       }
      ],
      "all_features_non_disordered": [
@@ -151,10 +77,61 @@
        "description": "Protein kinase",
        "start": 4,
        "end": 286,
-       "interface_residues_inside": 52
+       "interface_residues_inside": 38
       }
      ],
      "n_disordered_features": 0,
+     "ground_truth_pdb_id_in_uniprot": {
+      "comments": false,
+      "features": false,
+      "uniProtKBCrossReferences": true
+     }
+    },
+    "P20248": {
+     "uniprot_id": "CCNA2_HUMAN",
+     "name": "Cyclin-A2",
+     "length": 432,
+     "chain": "C,A",
+     "bsa_residues_checked": 31,
+     "interface_residues": [
+      173,
+      174,
+      175,
+      177,
+      178,
+      181,
+      182,
+      185,
+      189,
+      263,
+      266,
+      267,
+      268,
+      269,
+      270,
+      272,
+      275,
+      288,
+      289,
+      292,
+      295,
+      296,
+      299,
+      303,
+      304,
+      305,
+      306,
+      307,
+      312,
+      313,
+      316
+     ],
+     "n_interface_residues": 31,
+     "dropped_name_mismatch": [],
+     "sifts_author_numbers_missing_assumed_equal_unp": false,
+     "features": [],
+     "all_features_non_disordered": [],
+     "n_disordered_features": 2,
      "ground_truth_pdb_id_in_uniprot": {
       "comments": false,
       "features": false,
@@ -525,17 +502,72 @@
     "X-ray diffraction"
    ],
    "resolution": 2.45,
-   "pisa_interface_id": "2",
-   "int_area": 614.02207069,
+   "interface_source": "pdbe-graph-api",
+   "pisa_interface_id": null,
+   "int_area": null,
    "proteins": {
+    "P01112": {
+     "uniprot_id": "RASH_HUMAN",
+     "name": "GTPase HRas",
+     "length": 189,
+     "chain": "B",
+     "bsa_residues_checked": 12,
+     "interface_residues": [
+      21,
+      24,
+      25,
+      29,
+      31,
+      33,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41
+     ],
+     "n_interface_residues": 12,
+     "dropped_name_mismatch": [],
+     "sifts_author_numbers_missing_assumed_equal_unp": false,
+     "features": [
+      {
+       "type": "Motif",
+       "description": "Effector region",
+       "start": 32,
+       "end": 40,
+       "interface_residues_inside": 6
+      }
+     ],
+     "all_features_non_disordered": [
+      {
+       "type": "Region",
+       "description": "Hypervariable region",
+       "start": 166,
+       "end": 185,
+       "interface_residues_inside": 0
+      },
+      {
+       "type": "Motif",
+       "description": "Effector region",
+       "start": 32,
+       "end": 40,
+       "interface_residues_inside": 6
+      }
+     ],
+     "n_disordered_features": 0,
+     "ground_truth_pdb_id_in_uniprot": {
+      "comments": false,
+      "features": false,
+      "uniProtKBCrossReferences": true
+     }
+    },
     "P04049": {
      "uniprot_id": "RAF1_HUMAN",
      "name": "RAF proto-oncogene serine/threonine-protein kinase",
      "length": 648,
-     "chain": "B",
-     "bsa_residues_checked": 17,
+     "chain": "A",
+     "bsa_residues_checked": 12,
      "interface_residues": [
-      57,
       59,
       64,
       65,
@@ -543,17 +575,13 @@
       67,
       68,
       69,
-      70,
-      71,
-      73,
       84,
-      85,
       87,
       88,
       89,
       90
      ],
-     "n_interface_residues": 17,
+     "n_interface_residues": 12,
      "dropped_name_mismatch": [],
      "sifts_author_numbers_missing_assumed_equal_unp": false,
      "features": [
@@ -562,7 +590,7 @@
        "description": "RBD",
        "start": 56,
        "end": 131,
-       "interface_residues_inside": 17
+       "interface_residues_inside": 12
       }
      ],
      "all_features_non_disordered": [
@@ -571,7 +599,7 @@
        "description": "RBD",
        "start": 56,
        "end": 131,
-       "interface_residues_inside": 17
+       "interface_residues_inside": 12
       },
       {
        "type": "Domain",
@@ -596,65 +624,6 @@
       }
      ],
      "n_disordered_features": 1,
-     "ground_truth_pdb_id_in_uniprot": {
-      "comments": false,
-      "features": false,
-      "uniProtKBCrossReferences": true
-     }
-    },
-    "P01112": {
-     "uniprot_id": "RASH_HUMAN",
-     "name": "GTPase HRas",
-     "length": 189,
-     "chain": "A",
-     "bsa_residues_checked": 16,
-     "interface_residues": [
-      21,
-      24,
-      25,
-      27,
-      29,
-      31,
-      33,
-      34,
-      36,
-      37,
-      38,
-      39,
-      40,
-      41,
-      54,
-      56
-     ],
-     "n_interface_residues": 16,
-     "dropped_name_mismatch": [],
-     "sifts_author_numbers_missing_assumed_equal_unp": false,
-     "features": [
-      {
-       "type": "Motif",
-       "description": "Effector region",
-       "start": 32,
-       "end": 40,
-       "interface_residues_inside": 7
-      }
-     ],
-     "all_features_non_disordered": [
-      {
-       "type": "Region",
-       "description": "Hypervariable region",
-       "start": 166,
-       "end": 185,
-       "interface_residues_inside": 0
-      },
-      {
-       "type": "Motif",
-       "description": "Effector region",
-       "start": 32,
-       "end": 40,
-       "interface_residues_inside": 7
-      }
-     ],
-     "n_disordered_features": 0,
      "ground_truth_pdb_id_in_uniprot": {
       "comments": false,
       "features": false,
@@ -714,15 +683,181 @@
     "X-ray diffraction"
    ],
    "resolution": 2.6,
-   "pisa_interface_id": "1",
-   "int_area": 722.35994173,
+   "interface_source": "pdbe-graph-api",
+   "pisa_interface_id": null,
+   "int_area": null,
    "proteins": {
+    "Q00987": {
+     "uniprot_id": "MDM2_HUMAN",
+     "name": "E3 ubiquitin-protein ligase Mdm2",
+     "length": 491,
+     "chain": "B",
+     "bsa_residues_checked": 17,
+     "interface_residues": [
+      25,
+      26,
+      50,
+      51,
+      54,
+      57,
+      58,
+      61,
+      62,
+      72,
+      73,
+      75,
+      93,
+      94,
+      96,
+      100,
+      104
+     ],
+     "n_interface_residues": 17,
+     "dropped_name_mismatch": [],
+     "sifts_author_numbers_missing_assumed_equal_unp": false,
+     "features": [
+      {
+       "type": "Domain",
+       "description": "SWIB/MDM2",
+       "start": 26,
+       "end": 109,
+       "interface_residues_inside": 16
+      },
+      {
+       "type": "Region",
+       "description": "Necessary for interaction with USP2",
+       "start": 1,
+       "end": 110,
+       "interface_residues_inside": 17
+      },
+      {
+       "type": "Region",
+       "description": "Sufficient to promote the mitochondrial pathway of apoptosis",
+       "start": 1,
+       "end": 101,
+       "interface_residues_inside": 16
+      }
+     ],
+     "all_features_non_disordered": [
+      {
+       "type": "Domain",
+       "description": "SWIB/MDM2",
+       "start": 26,
+       "end": 109,
+       "interface_residues_inside": 16
+      },
+      {
+       "type": "Zinc finger",
+       "description": "RanBP2-type",
+       "start": 299,
+       "end": 328,
+       "interface_residues_inside": 0
+      },
+      {
+       "type": "Zinc finger",
+       "description": "RING-type",
+       "start": 438,
+       "end": 479,
+       "interface_residues_inside": 0
+      },
+      {
+       "type": "Region",
+       "description": "Necessary for interaction with USP2",
+       "start": 1,
+       "end": 110,
+       "interface_residues_inside": 17
+      },
+      {
+       "type": "Region",
+       "description": "Sufficient to promote the mitochondrial pathway of apoptosis",
+       "start": 1,
+       "end": 101,
+       "interface_residues_inside": 16
+      },
+      {
+       "type": "Region",
+       "description": "Interaction with PYHIN1 and necessary for interaction with RFFL and RNF34",
+       "start": 150,
+       "end": 230,
+       "interface_residues_inside": 0
+      },
+      {
+       "type": "Region",
+       "description": "Interaction with MTBP",
+       "start": 170,
+       "end": 306,
+       "interface_residues_inside": 0
+      },
+      {
+       "type": "Region",
+       "description": "Mediates interaction with RAD54B",
+       "start": 200,
+       "end": 290,
+       "interface_residues_inside": 0
+      },
+      {
+       "type": "Region",
+       "description": "ARF-binding",
+       "start": 210,
+       "end": 304,
+       "interface_residues_inside": 0
+      },
+      {
+       "type": "Region",
+       "description": "Interaction with USP7",
+       "start": 223,
+       "end": 232,
+       "interface_residues_inside": 0
+      },
+      {
+       "type": "Region",
+       "description": "Region II",
+       "start": 242,
+       "end": 331,
+       "interface_residues_inside": 0
+      },
+      {
+       "type": "Region",
+       "description": "Necessary for interaction with USP2",
+       "start": 276,
+       "end": 491,
+       "interface_residues_inside": 0
+      },
+      {
+       "type": "Motif",
+       "description": "Nuclear localization signal",
+       "start": 179,
+       "end": 185,
+       "interface_residues_inside": 0
+      },
+      {
+       "type": "Motif",
+       "description": "Nuclear export signal",
+       "start": 190,
+       "end": 202,
+       "interface_residues_inside": 0
+      },
+      {
+       "type": "Motif",
+       "description": "Nucleolar localization signal",
+       "start": 466,
+       "end": 473,
+       "interface_residues_inside": 0
+      }
+     ],
+     "n_disordered_features": 4,
+     "ground_truth_pdb_id_in_uniprot": {
+      "comments": false,
+      "features": false,
+      "uniProtKBCrossReferences": true
+     }
+    },
     "P04637": {
      "uniprot_id": "P53_HUMAN",
      "name": "Cellular tumor antigen p53",
      "length": 393,
-     "chain": "B",
-     "bsa_residues_checked": 12,
+     "chain": "A",
+     "bsa_residues_checked": 11,
      "interface_residues": [
       17,
       18,
@@ -730,14 +865,13 @@
       20,
       22,
       23,
-      24,
       25,
       26,
       27,
       28,
       29
      ],
-     "n_interface_residues": 12,
+     "n_interface_residues": 11,
      "dropped_name_mismatch": [],
      "sifts_author_numbers_missing_assumed_equal_unp": false,
      "features": [
@@ -746,28 +880,28 @@
        "description": "Interaction with CCAR2",
        "start": 1,
        "end": 320,
-       "interface_residues_inside": 12
+       "interface_residues_inside": 11
       },
       {
        "type": "Region",
        "description": "Interaction with HRMT1L2",
        "start": 1,
        "end": 83,
-       "interface_residues_inside": 12
+       "interface_residues_inside": 11
       },
       {
        "type": "Region",
        "description": "Transcription activation (acidic)",
        "start": 1,
        "end": 44,
-       "interface_residues_inside": 12
+       "interface_residues_inside": 11
       },
       {
        "type": "Motif",
        "description": "TADI",
        "start": 17,
        "end": 25,
-       "interface_residues_inside": 8
+       "interface_residues_inside": 7
       }
      ],
      "all_features_non_disordered": [
@@ -776,21 +910,21 @@
        "description": "Interaction with CCAR2",
        "start": 1,
        "end": 320,
-       "interface_residues_inside": 12
+       "interface_residues_inside": 11
       },
       {
        "type": "Region",
        "description": "Interaction with HRMT1L2",
        "start": 1,
        "end": 83,
-       "interface_residues_inside": 12
+       "interface_residues_inside": 11
       },
       {
        "type": "Region",
        "description": "Transcription activation (acidic)",
        "start": 1,
        "end": 44,
-       "interface_residues_inside": 12
+       "interface_residues_inside": 11
       },
       {
        "type": "Region",
@@ -895,7 +1029,7 @@
        "description": "TADI",
        "start": 17,
        "end": 25,
-       "interface_residues_inside": 8
+       "interface_residues_inside": 7
       },
       {
        "type": "Motif",
@@ -932,190 +1066,16 @@
       "features": false,
       "uniProtKBCrossReferences": true
      }
-    },
-    "Q00987": {
-     "uniprot_id": "MDM2_HUMAN",
-     "name": "E3 ubiquitin-protein ligase Mdm2",
-     "length": 491,
-     "chain": "A",
-     "bsa_residues_checked": 26,
-     "interface_residues": [
-      25,
-      26,
-      49,
-      50,
-      51,
-      54,
-      55,
-      57,
-      58,
-      61,
-      62,
-      67,
-      70,
-      71,
-      72,
-      73,
-      75,
-      86,
-      91,
-      93,
-      94,
-      96,
-      99,
-      100,
-      103,
-      104
-     ],
-     "n_interface_residues": 26,
-     "dropped_name_mismatch": [],
-     "sifts_author_numbers_missing_assumed_equal_unp": true,
-     "features": [
-      {
-       "type": "Domain",
-       "description": "SWIB/MDM2",
-       "start": 26,
-       "end": 109,
-       "interface_residues_inside": 25
-      },
-      {
-       "type": "Region",
-       "description": "Necessary for interaction with USP2",
-       "start": 1,
-       "end": 110,
-       "interface_residues_inside": 26
-      },
-      {
-       "type": "Region",
-       "description": "Sufficient to promote the mitochondrial pathway of apoptosis",
-       "start": 1,
-       "end": 101,
-       "interface_residues_inside": 24
-      }
-     ],
-     "all_features_non_disordered": [
-      {
-       "type": "Domain",
-       "description": "SWIB/MDM2",
-       "start": 26,
-       "end": 109,
-       "interface_residues_inside": 25
-      },
-      {
-       "type": "Zinc finger",
-       "description": "RanBP2-type",
-       "start": 299,
-       "end": 328,
-       "interface_residues_inside": 0
-      },
-      {
-       "type": "Zinc finger",
-       "description": "RING-type",
-       "start": 438,
-       "end": 479,
-       "interface_residues_inside": 0
-      },
-      {
-       "type": "Region",
-       "description": "Necessary for interaction with USP2",
-       "start": 1,
-       "end": 110,
-       "interface_residues_inside": 26
-      },
-      {
-       "type": "Region",
-       "description": "Sufficient to promote the mitochondrial pathway of apoptosis",
-       "start": 1,
-       "end": 101,
-       "interface_residues_inside": 24
-      },
-      {
-       "type": "Region",
-       "description": "Interaction with PYHIN1 and necessary for interaction with RFFL and RNF34",
-       "start": 150,
-       "end": 230,
-       "interface_residues_inside": 0
-      },
-      {
-       "type": "Region",
-       "description": "Interaction with MTBP",
-       "start": 170,
-       "end": 306,
-       "interface_residues_inside": 0
-      },
-      {
-       "type": "Region",
-       "description": "Mediates interaction with RAD54B",
-       "start": 200,
-       "end": 290,
-       "interface_residues_inside": 0
-      },
-      {
-       "type": "Region",
-       "description": "ARF-binding",
-       "start": 210,
-       "end": 304,
-       "interface_residues_inside": 0
-      },
-      {
-       "type": "Region",
-       "description": "Interaction with USP7",
-       "start": 223,
-       "end": 232,
-       "interface_residues_inside": 0
-      },
-      {
-       "type": "Region",
-       "description": "Region II",
-       "start": 242,
-       "end": 331,
-       "interface_residues_inside": 0
-      },
-      {
-       "type": "Region",
-       "description": "Necessary for interaction with USP2",
-       "start": 276,
-       "end": 491,
-       "interface_residues_inside": 0
-      },
-      {
-       "type": "Motif",
-       "description": "Nuclear localization signal",
-       "start": 179,
-       "end": 185,
-       "interface_residues_inside": 0
-      },
-      {
-       "type": "Motif",
-       "description": "Nuclear export signal",
-       "start": 190,
-       "end": 202,
-       "interface_residues_inside": 0
-      },
-      {
-       "type": "Motif",
-       "description": "Nucleolar localization signal",
-       "start": 466,
-       "end": 473,
-       "interface_residues_inside": 0
-      }
-     ],
-     "n_disordered_features": 4,
-     "ground_truth_pdb_id_in_uniprot": {
-      "comments": false,
-      "features": false,
-      "uniProtKBCrossReferences": true
-     }
     }
    },
    "literature_query": {
     "term": "MDM2 p53 interaction binding domain",
     "top5": [
+     "43177753",
+     "42793175",
      "42560601",
      "42557376",
-     "42556724",
-     "42425489",
-     "41951044"
+     "42556724"
     ],
     "leaked_pmids": []
    },
@@ -1140,56 +1100,34 @@
     "Solution NMR"
    ],
    "resolution": null,
-   "pisa_interface_id": "1",
-   "int_area": 865.67860691,
+   "interface_source": "pdbe-graph-api",
+   "pisa_interface_id": null,
+   "int_area": null,
    "proteins": {
     "Q07817": {
      "uniprot_id": "B2CL1_HUMAN",
      "name": "Bcl-2-like protein 1",
      "length": 233,
-     "chain": "A",
-     "bsa_residues_checked": 30,
+     "chain": "B",
+     "bsa_residues_checked": 14,
      "interface_residues": [
-      93,
-      96,
       97,
       100,
       101,
-      104,
       105,
-      107,
-      108,
-      111,
-      112,
       125,
       126,
       129,
       130,
       132,
-      136,
-      137,
-      138,
-      139,
-      141,
       142,
-      146,
       194,
       195,
       199,
-      200,
-      203,
-      204
+      203
      ],
-     "n_interface_residues": 29,
-     "dropped_name_mismatch": [
-      {
-       "chain": "A",
-       "author_seq": 210,
-       "pdb_residue": "LEU",
-       "unp_pos": 210,
-       "unp_residue": "F"
-      }
-     ],
+     "n_interface_residues": 14,
+     "dropped_name_mismatch": [],
      "sifts_author_numbers_missing_assumed_equal_unp": false,
      "features": [
       {
@@ -1197,14 +1135,14 @@
        "description": "BH3",
        "start": 86,
        "end": 100,
-       "interface_residues_inside": 4
+       "interface_residues_inside": 2
       },
       {
        "type": "Motif",
        "description": "BH1",
        "start": 129,
        "end": 148,
-       "interface_residues_inside": 10
+       "interface_residues_inside": 4
       },
       {
        "type": "Motif",
@@ -1227,14 +1165,14 @@
        "description": "BH3",
        "start": 86,
        "end": 100,
-       "interface_residues_inside": 4
+       "interface_residues_inside": 2
       },
       {
        "type": "Motif",
        "description": "BH1",
        "start": 129,
        "end": 148,
-       "interface_residues_inside": 10
+       "interface_residues_inside": 4
       },
       {
        "type": "Motif",
@@ -1255,26 +1193,23 @@
      "uniprot_id": "BAK_HUMAN",
      "name": "Bcl-2 homologous antagonist/killer",
      "length": 211,
-     "chain": "B",
-     "bsa_residues_checked": 15,
+     "chain": "A",
+     "bsa_residues_checked": 12,
      "interface_residues": [
       72,
-      73,
       74,
       75,
       76,
       77,
       78,
-      79,
       80,
       81,
-      82,
       84,
       85,
       86,
       87
      ],
-     "n_interface_residues": 15,
+     "n_interface_residues": 12,
      "dropped_name_mismatch": [],
      "sifts_author_numbers_missing_assumed_equal_unp": false,
      "features": [
@@ -1283,7 +1218,7 @@
        "description": "BH3",
        "start": 74,
        "end": 88,
-       "interface_residues_inside": 13
+       "interface_residues_inside": 11
       }
      ],
      "all_features_non_disordered": [
@@ -1292,7 +1227,7 @@
        "description": "BH3",
        "start": 74,
        "end": 88,
-       "interface_residues_inside": 13
+       "interface_residues_inside": 11
       },
       {
        "type": "Motif",
@@ -1353,14 +1288,83 @@
     "X-ray diffraction"
    ],
    "resolution": 2.6,
-   "pisa_interface_id": "1",
-   "int_area": 1087.4542735,
+   "interface_source": "pdbe-graph-api",
+   "pisa_interface_id": null,
+   "int_area": null,
    "proteins": {
+    "P12004": {
+     "uniprot_id": "PCNA_HUMAN",
+     "name": "DNA sliding clamp PCNA",
+     "length": 261,
+     "chain": "F,B,D",
+     "bsa_residues_checked": 32,
+     "interface_residues": [
+      27,
+      29,
+      40,
+      44,
+      45,
+      46,
+      47,
+      67,
+      68,
+      69,
+      97,
+      118,
+      119,
+      120,
+      121,
+      122,
+      123,
+      124,
+      125,
+      126,
+      127,
+      128,
+      131,
+      208,
+      232,
+      233,
+      234,
+      250,
+      252,
+      253,
+      254,
+      255
+     ],
+     "n_interface_residues": 32,
+     "dropped_name_mismatch": [],
+     "sifts_author_numbers_missing_assumed_equal_unp": false,
+     "features": [
+      {
+       "type": "Region",
+       "description": "Interaction with NUDT15",
+       "start": 7,
+       "end": 100,
+       "interface_residues_inside": 11
+      }
+     ],
+     "all_features_non_disordered": [
+      {
+       "type": "Region",
+       "description": "Interaction with NUDT15",
+       "start": 7,
+       "end": 100,
+       "interface_residues_inside": 11
+      }
+     ],
+     "n_disordered_features": 0,
+     "ground_truth_pdb_id_in_uniprot": {
+      "comments": false,
+      "features": false,
+      "uniProtKBCrossReferences": true
+     }
+    },
     "P38936": {
      "uniprot_id": "CDN1A_HUMAN",
      "name": "Cyclin-dependent kinase inhibitor 1",
      "length": 164,
-     "chain": "D",
+     "chain": "C,E,A",
      "bsa_residues_checked": 17,
      "interface_residues": [
       143,
@@ -1457,80 +1461,6 @@
       "features": false,
       "uniProtKBCrossReferences": true
      }
-    },
-    "P12004": {
-     "uniprot_id": "PCNA_HUMAN",
-     "name": "DNA sliding clamp PCNA",
-     "length": 261,
-     "chain": "C",
-     "bsa_residues_checked": 38,
-     "interface_residues": [
-      27,
-      29,
-      40,
-      43,
-      44,
-      45,
-      46,
-      47,
-      67,
-      68,
-      69,
-      96,
-      97,
-      118,
-      119,
-      120,
-      121,
-      122,
-      123,
-      124,
-      125,
-      126,
-      127,
-      128,
-      129,
-      131,
-      133,
-      208,
-      211,
-      232,
-      233,
-      234,
-      250,
-      251,
-      252,
-      253,
-      254,
-      255
-     ],
-     "n_interface_residues": 38,
-     "dropped_name_mismatch": [],
-     "sifts_author_numbers_missing_assumed_equal_unp": false,
-     "features": [
-      {
-       "type": "Region",
-       "description": "Interaction with NUDT15",
-       "start": 7,
-       "end": 100,
-       "interface_residues_inside": 13
-      }
-     ],
-     "all_features_non_disordered": [
-      {
-       "type": "Region",
-       "description": "Interaction with NUDT15",
-       "start": 7,
-       "end": 100,
-       "interface_residues_inside": 13
-      }
-     ],
-     "n_disordered_features": 0,
-     "ground_truth_pdb_id_in_uniprot": {
-      "comments": false,
-      "features": false,
-      "uniProtKBCrossReferences": true
-     }
     }
    },
    "literature_query": {
@@ -1574,8 +1504,8 @@
   }
  },
  "endpoint_probes": {
-  "https://www.ebi.ac.uk/pdbe/api/pisa/interfaces/1fin": "HTTP Error 404: Not Found",
-  "https://www.ebi.ac.uk/pdbe/api/pdb/entry/interfaces/1fin": "HTTP Error 404: Not Found",
-  "https://data.rcsb.org/rest/v1/core/interface/1FIN/1": "HTTP Error 404: Not Found"
+  "https://www.ebi.ac.uk/pdbe/api/pisa/interfaces/1fin": "HTTPError after 5 attempts for https://www.ebi.ac.uk/pdbe/api/pisa/interfaces/1fin: HTTP Error 404: Not Found",
+  "https://www.ebi.ac.uk/pdbe/api/pdb/entry/interfaces/1fin": "HTTPError after 5 attempts for https://www.ebi.ac.uk/pdbe/api/pdb/entry/interfaces/1fin: HTTP Error 404: Not Found",
+  "https://data.rcsb.org/rest/v1/core/interface/1FIN/1": "URLError after 5 attempts for https://data.rcsb.org/rest/v1/core/interface/1FIN/1: <urlopen error Tunnel connection failed: 403 Forbidden (agent proxy: no rule or network setting allows this host)>"
  }
 }

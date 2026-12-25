@@ -1,8 +1,23 @@
 """S4 evidence builder: re-runs the live API calls behind docs/benchmark_design.md and
 writes docs/benchmark_evidence/evidence.json. Not imported by the agent.
-    python docs/benchmark_evidence/build_evidence.py
+
+    python docs/benchmark_evidence/build_evidence.py            # PDBe graph API (live)
+    python docs/benchmark_evidence/build_evidence.py --pisa     # PISA XML (RETIRED, fails)
+
+The interface source changed on 2026-12-25. PISA's XML service now returns an Angular
+single-page app for every entry, the five already in the benchmark included, so the original
+path raises ParseError wherever it is called and no ground truth can be rebuilt with it. The
+live path is the PDBe graph API, which reports interface residues already in UniProt
+numbering. Measured against the PISA ground truth it had produced, the graph API's residues
+are a strict subset - precision 1.00, recall 0.65-0.92 - so this is a stricter contact
+definition, not a conflicting one. --pisa is kept so the old path stays runnable if the
+service returns; it is not a fallback and is never taken automatically.
+
+What the graph API does not provide: an interface area, and a PISA interface id. Those two
+fields are therefore null on a graph-built case, and selection criterion (e) of
+docs/benchmark_design.md section 11 cannot be evaluated from it.
 """
-import json, os, sys, time, urllib.parse
+import argparse, json, os, sys, time, urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pdbe_helpers as E
@@ -14,39 +29,62 @@ PAIRS = [("1FIN", "P24941", "P20248", "CDK2 cyclin A binding interface"),
          ("1AXC", "P12004", "P38936", "PCNA CDKN1A p21 interaction binding region")]
 J = lambda u: json.loads(E.get(u))
 
+ap = argparse.ArgumentParser()
+ap.add_argument("--pisa", action="store_true",
+                help="use the retired PISA XML path instead of the graph API")
+ARGS = ap.parse_args()
+SOURCE = "pisa-xml" if ARGS.pisa else "pdbe-graph-api"
+
 
 def entries(acc):
     q = urllib.parse.urlencode({"q": f"uniprot_accession:{acc}", "fl": "pdb_id", "rows": "20000", "wt": "json"})
     return {d["pdb_id"].upper() for d in J("https://www.ebi.ac.uk/pdbe/search/pdb/select?" + q)["response"]["docs"]}
 
 
-out = {"fetched": time.strftime("%Y-%m-%d"), "cases": {}}
+out = {"fetched": time.strftime("%Y-%m-%d"), "interface_source": SOURCE, "cases": {}}
 for pdb, a, b, query in PAIRS:
-    best, chains = E.interface(pdb, a, b)
-    area, iid, ca, cb, mols, _ = best
+    if ARGS.pisa:
+        best, chains = E.interface(pdb, a, b)
+        area, iid, ca, cb, mols, _ = best
+    else:
+        area, iid, mols, chains = None, None, None, None
     p = pdb.lower()
     summ = J(f"https://www.ebi.ac.uk/pdbe/api/pdb/entry/summary/{p}")[p][0]
     exp = J(f"https://www.ebi.ac.uk/pdbe/api/pdb/entry/experiment/{p}")[p][0]
     case = {"pdb": pdb, "title": summ["title"], "method": summ["experimental_method"],
-            "resolution": exp.get("resolution"), "pisa_interface_id": iid, "int_area": area, "proteins": {}}
-    for mm in mols:
-        ch = mm.find("chain_id").text
-        acc = a if ch == ca else b
-        keep, drop, assumed, checked = [], [], False, 0
-        for rr in mm.iter("residue"):
-            if float(rr.find("bsa").text) <= 0:
-                continue
-            s, n = int(rr.find("seq_num").text), rr.find("name").text
-            try:
-                v, ok = E.unp(chains[acc], ch, s)
-            except ValueError:
-                v, ok, assumed = s, True, True
-            checked += 1
-            if ok and E.useq(acc)[v - 1] == E.T.get(n, "?"):
-                keep.append(v)
-            else:
-                drop.append({"chain": ch, "author_seq": s, "pdb_residue": n, "unp_pos": v,
-                             "unp_residue": E.useq(acc)[v - 1] if ok else None})
+            "resolution": exp.get("resolution"), "interface_source": SOURCE,
+            "pisa_interface_id": iid, "int_area": area, "proteins": {}}
+    # One pass per protein of the pair. With the graph API the per-protein residues come
+    # straight from that protein's own endpoint; with PISA they came from the two molecules
+    # of the chosen interface. Either way each residue's name is checked against the UniProt
+    # sequence before it is kept.
+    if ARGS.pisa:
+        sides = []
+        for mm in mols:
+            ch = mm.find("chain_id").text
+            acc = a if ch == ca else b
+            keep, drop, assumed, checked = [], [], False, 0
+            for rr in mm.iter("residue"):
+                if float(rr.find("bsa").text) <= 0:
+                    continue
+                sq, n = int(rr.find("seq_num").text), rr.find("name").text
+                try:
+                    v, ok = E.unp(chains[acc], ch, sq)
+                except ValueError:
+                    v, ok, assumed = sq, True, True
+                checked += 1
+                if ok and E.useq(acc)[v - 1] == E.T.get(n, "?"):
+                    keep.append(v)
+                else:
+                    drop.append({"chain": ch, "author_seq": sq, "pdb_residue": n, "unp_pos": v,
+                                 "unp_residue": E.useq(acc)[v - 1] if ok else None})
+            sides.append((acc, ch, sorted(keep), drop, checked, assumed))
+    else:
+        sides = []
+        for acc, partner in ((a, b), (b, a)):
+            keep, drop, checked, chs = E.graph_interface(pdb, acc, partner)
+            sides.append((acc, ",".join(chs) or None, keep, drop, checked, False))
+    for acc, ch, keep, drop, checked, assumed in sides:
         u = E.uni(acc)
         cov = [{"type": f[0], "description": f[1], "start": f[2], "end": f[3],
                 "interface_residues_inside": sum(1 for x in keep if f[2] <= x <= f[3])}

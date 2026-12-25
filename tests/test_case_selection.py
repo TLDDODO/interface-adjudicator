@@ -55,19 +55,49 @@ def test_thresholds_match_the_committed_rule():
     assert sel.MAX_PER_FAMILY == 5
 
 
-def test_every_threshold_admits_all_five_existing_cases():
-    """A rule that excluded a case already in the benchmark would be fitted to something.
-    Measured values from docs/benchmark_evidence/evidence.json."""
+def _evidence():
     import json
-    ev = json.loads((ROOT / "docs/benchmark_evidence/evidence.json").read_text(encoding="utf-8"))
+    return json.loads((ROOT / "docs/benchmark_evidence/evidence.json").read_text(encoding="utf-8"))
+
+
+def test_every_evaluable_threshold_admits_all_five_existing_cases():
+    """A rule that excluded a case already in the benchmark would be fitted to something.
+    Measured values from docs/benchmark_evidence/evidence.json. Criterion (e), interface area,
+    is checked only where an area exists - see the test below for why it may not."""
+    ev = _evidence()
     for pdb, case in ev["cases"].items():
         res = case.get("resolution")
         assert res is None or res <= sel.MAX_RESOLUTION, f"{pdb} resolution excluded"
-        assert case["int_area"] >= sel.MIN_AREA, f"{pdb} area excluded"
+        if case.get("int_area") is not None:
+            assert case["int_area"] >= sel.MIN_AREA, f"{pdb} area excluded"
         for acc, p in case["proteins"].items():
             assert sel.MIN_LEN <= p["length"] <= sel.MAX_LEN, f"{pdb} {acc} length excluded"
             assert p["n_interface_residues"] >= sel.MIN_INTERFACE_RESIDUES, \
                 f"{pdb} {acc} interface size excluded"
+
+
+def test_the_area_criterion_is_unevaluable_under_the_graph_api():
+    """Pinned, not hidden. The PDBe graph API reports interface residues but no interface
+    area, so criterion (e) of section 11.2 cannot be computed from the current source. The
+    expansion is parked (results/blocked.md), so the rule is not amended here - amending it
+    would need its own commit and a re-run of the whole selection. This test exists so the
+    gap cannot be forgotten: if an area ever appears again, it will fail and say so."""
+    ev = _evidence()
+    if ev.get("interface_source") != "pdbe-graph-api":
+        pytest.skip("evidence was not built from the graph API")
+    assert all(c.get("int_area") is None for c in ev["cases"].values()), \
+        "an area is available again - re-enable criterion (e) in a commit of its own"
+    assert all(c.get("pisa_interface_id") is None for c in ev["cases"].values())
+
+
+def test_the_interface_residue_floor_still_admits_all_five():
+    """The graph API's sets are smaller, so this is the criterion most likely to start
+    excluding an existing case. It does not: the smallest is still above the floor."""
+    ev = _evidence()
+    smallest = min(p["n_interface_residues"]
+                   for c in ev["cases"].values() for p in c["proteins"].values())
+    assert smallest >= sel.MIN_INTERFACE_RESIDUES, \
+        f"smallest interface is now {smallest}, below the floor of {sel.MIN_INTERFACE_RESIDUES}"
 
 
 def test_the_five_existing_pairs_are_the_ones_excluded_as_duplicates():

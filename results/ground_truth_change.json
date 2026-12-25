@@ -1,0 +1,654 @@
+{
+  "old_source": "pisa-xml",
+  "new_source": "pdbe-graph-api",
+  "old_file": "docs/benchmark_evidence/evidence_pisa_2026-09-26.json",
+  "new_file": "docs/benchmark_evidence/evidence.json",
+  "benchmark_generated_at": "2026-12-25T02:34:01Z",
+  "shapes": [
+    {
+      "case": "pcna_cdn1a",
+      "pdb": "1AXC",
+      "uniprot": "P12004",
+      "old": {
+        "n": 38,
+        "span": 229,
+        "segments": 13,
+        "first": 27,
+        "last": 255
+      },
+      "new": {
+        "n": 32,
+        "span": 229,
+        "segments": 12,
+        "first": 27,
+        "last": 255
+      },
+      "shared": 32,
+      "recall_of_old": 0.8421,
+      "precision_against_old": 1.0,
+      "d_n": -6,
+      "d_span": 0,
+      "d_segments": -1
+    },
+    {
+      "case": "pcna_cdn1a",
+      "pdb": "1AXC",
+      "uniprot": "P38936",
+      "old": {
+        "n": 17,
+        "span": 18,
+        "segments": 2,
+        "first": 143,
+        "last": 160
+      },
+      "new": {
+        "n": 17,
+        "span": 18,
+        "segments": 2,
+        "first": 143,
+        "last": 160
+      },
+      "shared": 17,
+      "recall_of_old": 1.0,
+      "precision_against_old": 1.0,
+      "d_n": 0,
+      "d_span": 0,
+      "d_segments": 0
+    },
+    {
+      "case": "b2cl1_bak",
+      "pdb": "1BXL",
+      "uniprot": "Q07817",
+      "old": {
+        "n": 29,
+        "span": 112,
+        "segments": 15,
+        "first": 93,
+        "last": 204
+      },
+      "new": {
+        "n": 14,
+        "span": 107,
+        "segments": 10,
+        "first": 97,
+        "last": 203
+      },
+      "shared": 14,
+      "recall_of_old": 0.4828,
+      "precision_against_old": 1.0,
+      "d_n": -15,
+      "d_span": -5,
+      "d_segments": -5
+    },
+    {
+      "case": "b2cl1_bak",
+      "pdb": "1BXL",
+      "uniprot": "Q16611",
+      "old": {
+        "n": 15,
+        "span": 16,
+        "segments": 2,
+        "first": 72,
+        "last": 87
+      },
+      "new": {
+        "n": 12,
+        "span": 16,
+        "segments": 4,
+        "first": 72,
+        "last": 87
+      },
+      "shared": 12,
+      "recall_of_old": 0.8,
+      "precision_against_old": 1.0,
+      "d_n": -3,
+      "d_span": 0,
+      "d_segments": 2
+    },
+    {
+      "case": "cdk2_ccna2",
+      "pdb": "1FIN",
+      "uniprot": "P20248",
+      "old": {
+        "n": 42,
+        "span": 145,
+        "segments": 16,
+        "first": 173,
+        "last": 317
+      },
+      "new": {
+        "n": 31,
+        "span": 144,
+        "segments": 16,
+        "first": 173,
+        "last": 316
+      },
+      "shared": 31,
+      "recall_of_old": 0.7381,
+      "precision_against_old": 1.0,
+      "d_n": -11,
+      "d_span": -1,
+      "d_segments": 0
+    },
+    {
+      "case": "cdk2_ccna2",
+      "pdb": "1FIN",
+      "uniprot": "P24941",
+      "old": {
+        "n": 52,
+        "span": 243,
+        "segments": 17,
+        "first": 37,
+        "last": 279
+      },
+      "new": {
+        "n": 38,
+        "span": 242,
+        "segments": 16,
+        "first": 37,
+        "last": 278
+      },
+      "shared": 38,
+      "recall_of_old": 0.7308,
+      "precision_against_old": 1.0,
+      "d_n": -14,
+      "d_span": -1,
+      "d_segments": -1
+    },
+    {
+      "case": "mdm2_p53",
+      "pdb": "1YCR",
+      "uniprot": "P04637",
+      "old": {
+        "n": 12,
+        "span": 13,
+        "segments": 2,
+        "first": 17,
+        "last": 29
+      },
+      "new": {
+        "n": 11,
+        "span": 13,
+        "segments": 3,
+        "first": 17,
+        "last": 29
+      },
+      "shared": 11,
+      "recall_of_old": 0.9167,
+      "precision_against_old": 1.0,
+      "d_n": -1,
+      "d_span": 0,
+      "d_segments": 1
+    },
+    {
+      "case": "mdm2_p53",
+      "pdb": "1YCR",
+      "uniprot": "Q00987",
+      "old": {
+        "n": 26,
+        "span": 80,
+        "segments": 14,
+        "first": 25,
+        "last": 104
+      },
+      "new": {
+        "n": 17,
+        "span": 80,
+        "segments": 11,
+        "first": 25,
+        "last": 104
+      },
+      "shared": 17,
+      "recall_of_old": 0.6538,
+      "precision_against_old": 1.0,
+      "d_n": -9,
+      "d_span": 0,
+      "d_segments": -3
+    },
+    {
+      "case": "rash_raf1",
+      "pdb": "4G0N",
+      "uniprot": "P01112",
+      "old": {
+        "n": 16,
+        "span": 36,
+        "segments": 9,
+        "first": 21,
+        "last": 56
+      },
+      "new": {
+        "n": 12,
+        "span": 21,
+        "segments": 6,
+        "first": 21,
+        "last": 41
+      },
+      "shared": 12,
+      "recall_of_old": 0.75,
+      "precision_against_old": 1.0,
+      "d_n": -4,
+      "d_span": -15,
+      "d_segments": -3
+    },
+    {
+      "case": "rash_raf1",
+      "pdb": "4G0N",
+      "uniprot": "P04049",
+      "old": {
+        "n": 17,
+        "span": 34,
+        "segments": 6,
+        "first": 57,
+        "last": 90
+      },
+      "new": {
+        "n": 12,
+        "span": 32,
+        "segments": 4,
+        "first": 59,
+        "last": 90
+      },
+      "shared": 12,
+      "recall_of_old": 0.7059,
+      "precision_against_old": 1.0,
+      "d_n": -5,
+      "d_span": -2,
+      "d_segments": -2
+    }
+  ],
+  "scores": {
+    "b2cl1_bak": {
+      "pdb": "1BXL",
+      "runs": [
+        {
+          "run": 0,
+          "old": 0.5,
+          "new": 0.5,
+          "old_per_protein": {
+            "Q07817": true,
+            "Q16611": false
+          },
+          "new_per_protein": {
+            "Q07817": true,
+            "Q16611": false
+          },
+          "detail": {
+            "Q07817": {
+              "recall": 0.8571428571428571,
+              "span_ratio": null
+            },
+            "Q16611": {
+              "recall": 1.0,
+              "span_ratio": null
+            }
+          }
+        },
+        {
+          "run": 1,
+          "old": 0.5,
+          "new": 0.5,
+          "old_per_protein": {
+            "Q07817": true,
+            "Q16611": false
+          },
+          "new_per_protein": {
+            "Q07817": true,
+            "Q16611": false
+          },
+          "detail": {
+            "Q07817": {
+              "recall": 1.0,
+              "span_ratio": null
+            },
+            "Q16611": {
+              "recall": 0.9166666666666666,
+              "span_ratio": null
+            }
+          }
+        },
+        {
+          "run": 2,
+          "old": 0.5,
+          "new": 0.5,
+          "old_per_protein": {
+            "Q07817": true,
+            "Q16611": false
+          },
+          "new_per_protein": {
+            "Q07817": true,
+            "Q16611": false
+          },
+          "detail": {
+            "Q07817": {
+              "recall": 0.9285714285714286,
+              "span_ratio": null
+            },
+            "Q16611": {
+              "recall": 1.0,
+              "span_ratio": null
+            }
+          }
+        }
+      ],
+      "old_mean": 0.5,
+      "new_mean": 0.5,
+      "recorded_mean": 0.5
+    },
+    "cdk2_ccna2": {
+      "pdb": "1FIN",
+      "runs": [
+        {
+          "run": 0,
+          "old": 0.5,
+          "new": 0.5,
+          "old_per_protein": {
+            "P20248": false,
+            "P24941": true
+          },
+          "new_per_protein": {
+            "P24941": true,
+            "P20248": false
+          },
+          "detail": {
+            "P24941": {
+              "recall": 0.9210526315789473,
+              "span_ratio": null
+            },
+            "P20248": {
+              "recall": 0.0967741935483871,
+              "span_ratio": null
+            }
+          }
+        },
+        {
+          "run": 1,
+          "old": 0.5,
+          "new": 0.5,
+          "old_per_protein": {
+            "P20248": false,
+            "P24941": true
+          },
+          "new_per_protein": {
+            "P24941": true,
+            "P20248": false
+          },
+          "detail": {
+            "P24941": {
+              "recall": 0.9473684210526315,
+              "span_ratio": null
+            },
+            "P20248": {
+              "recall": 0.25806451612903225,
+              "span_ratio": null
+            }
+          }
+        },
+        {
+          "run": 2,
+          "old": 0.5,
+          "new": 0.5,
+          "old_per_protein": {
+            "P20248": false,
+            "P24941": true
+          },
+          "new_per_protein": {
+            "P24941": true,
+            "P20248": false
+          },
+          "detail": {
+            "P24941": {
+              "recall": 0.9473684210526315,
+              "span_ratio": null
+            },
+            "P20248": {
+              "recall": 0.0,
+              "span_ratio": null
+            }
+          }
+        }
+      ],
+      "old_mean": 0.5,
+      "new_mean": 0.5,
+      "recorded_mean": 0.5
+    },
+    "mdm2_p53": {
+      "pdb": "1YCR",
+      "runs": [
+        {
+          "run": 0,
+          "old": 1.0,
+          "new": 1.0,
+          "old_per_protein": {
+            "P04637": true,
+            "Q00987": true
+          },
+          "new_per_protein": {
+            "Q00987": true,
+            "P04637": true
+          },
+          "detail": {
+            "Q00987": {
+              "recall": 1.0,
+              "span_ratio": null
+            },
+            "P04637": {
+              "recall": 1.0,
+              "span_ratio": null
+            }
+          }
+        },
+        {
+          "run": 1,
+          "old": 1.0,
+          "new": 1.0,
+          "old_per_protein": {
+            "P04637": true,
+            "Q00987": true
+          },
+          "new_per_protein": {
+            "Q00987": true,
+            "P04637": true
+          },
+          "detail": {
+            "Q00987": {
+              "recall": 1.0,
+              "span_ratio": null
+            },
+            "P04637": {
+              "recall": 1.0,
+              "span_ratio": null
+            }
+          }
+        },
+        {
+          "run": 2,
+          "old": 1.0,
+          "new": 1.0,
+          "old_per_protein": {
+            "P04637": true,
+            "Q00987": true
+          },
+          "new_per_protein": {
+            "Q00987": true,
+            "P04637": true
+          },
+          "detail": {
+            "Q00987": {
+              "recall": 1.0,
+              "span_ratio": null
+            },
+            "P04637": {
+              "recall": 0.8181818181818182,
+              "span_ratio": null
+            }
+          }
+        }
+      ],
+      "old_mean": 1.0,
+      "new_mean": 1.0,
+      "recorded_mean": 1.0
+    },
+    "pcna_cdn1a": {
+      "pdb": "1AXC",
+      "runs": [
+        {
+          "run": 0,
+          "old": 0.5,
+          "new": 0.5,
+          "old_per_protein": {
+            "P38936": true,
+            "P12004": false
+          },
+          "new_per_protein": {
+            "P12004": false,
+            "P38936": true
+          },
+          "detail": {
+            "P12004": {
+              "recall": 0.4375,
+              "span_ratio": null
+            },
+            "P38936": {
+              "recall": 0.6470588235294118,
+              "span_ratio": null
+            }
+          }
+        },
+        {
+          "run": 1,
+          "old": 0.5,
+          "new": 0.5,
+          "old_per_protein": {
+            "P38936": true,
+            "P12004": false
+          },
+          "new_per_protein": {
+            "P12004": false,
+            "P38936": true
+          },
+          "detail": {
+            "P12004": {
+              "recall": 0.40625,
+              "span_ratio": null
+            },
+            "P38936": {
+              "recall": 0.6470588235294118,
+              "span_ratio": null
+            }
+          }
+        },
+        {
+          "run": 2,
+          "old": 1.0,
+          "new": 1.0,
+          "old_per_protein": {
+            "P38936": true,
+            "P12004": true
+          },
+          "new_per_protein": {
+            "P12004": true,
+            "P38936": true
+          },
+          "detail": {
+            "P12004": {
+              "recall": 0.65625,
+              "span_ratio": null
+            },
+            "P38936": {
+              "recall": 0.6470588235294118,
+              "span_ratio": null
+            }
+          }
+        }
+      ],
+      "old_mean": 0.6666666666666666,
+      "new_mean": 0.6666666666666666,
+      "recorded_mean": 0.6666666666666666
+    },
+    "rash_raf1": {
+      "pdb": "4G0N",
+      "runs": [
+        {
+          "run": 0,
+          "old": 1.0,
+          "new": 1.0,
+          "old_per_protein": {
+            "P04049": true,
+            "P01112": true
+          },
+          "new_per_protein": {
+            "P01112": true,
+            "P04049": true
+          },
+          "detail": {
+            "P01112": {
+              "recall": 0.5833333333333334,
+              "span_ratio": null
+            },
+            "P04049": {
+              "recall": 1.0,
+              "span_ratio": null
+            }
+          }
+        },
+        {
+          "run": 1,
+          "old": 1.0,
+          "new": 1.0,
+          "old_per_protein": {
+            "P04049": true,
+            "P01112": true
+          },
+          "new_per_protein": {
+            "P01112": true,
+            "P04049": true
+          },
+          "detail": {
+            "P01112": {
+              "recall": 0.9166666666666666,
+              "span_ratio": null
+            },
+            "P04049": {
+              "recall": 1.0,
+              "span_ratio": null
+            }
+          }
+        },
+        {
+          "run": 2,
+          "old": 1.0,
+          "new": 1.0,
+          "old_per_protein": {
+            "P04049": true,
+            "P01112": true
+          },
+          "new_per_protein": {
+            "P01112": true,
+            "P04049": true
+          },
+          "detail": {
+            "P01112": {
+              "recall": 0.9166666666666666,
+              "span_ratio": null
+            },
+            "P04049": {
+              "recall": 1.0,
+              "span_ratio": null
+            }
+          }
+        }
+      ],
+      "old_mean": 1.0,
+      "new_mean": 1.0,
+      "recorded_mean": 1.0
+    }
+  },
+  "overall": {
+    "old_mean": 0.7333,
+    "new_mean": 0.7333,
+    "n_runs": 15,
+    "old_protein_hits": 22,
+    "new_protein_hits": 22,
+    "protein_verdicts": 30
+  }
+}
