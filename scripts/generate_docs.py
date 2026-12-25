@@ -596,7 +596,51 @@ def truth_robustness_block(_data: dict) -> str:
     return "\n".join(L)
 
 
+def headline_block(_data: dict) -> str:
+    """The three numbers on README's first screen.
+
+    Every value is read from a result file: results/topk_sweep.json for retrieval, and
+    results/benchmark_change.json for the end-to-end row, whose "before" side is read out of
+    git by scripts/compare_benchmark_runs.py rather than typed.
+    """
+    sweep = _side_file("topk_sweep.json")
+    change = _side_file("benchmark_change.json")
+    rows = []
+    if sweep.get("mean"):
+        m = sweep["mean"]
+        lo = m[str(min(int(k) for k in m))]["unreranked"]
+        hi = m["20"]["reranked_span_bonus"] if "20" in m else None
+        if lo is not None and hi is not None:
+            rows.append(
+                f"| **Literature retrieval recall** | **{lo:.3f} → {hi:.3f}** | "
+                f"`top_k` 5 → 20 plus a residue-range signal in the reranker; "
+                f"offline, no LLM | `python scripts/measure_retrieval_depth.py --sweep` |")
+    ag = (change.get("sides") or {}).get("agent") or {}
+    if ag.get("pct"):
+        pct, before, after = ag["pct"], ag["before"], ag["after"]
+        rows.append(
+            f"| **Cost and latency per query** | **{pct['mean_cost_usd']:+.0f}% cost, "
+            f"{pct['median_latency_s']:+.0f}% latency** | "
+            f"${before['mean_cost_usd']:.5f} → ${after['mean_cost_usd']:.5f} and "
+            f"{before['median_latency_s']:.1f}s → {after['median_latency_s']:.1f}s: better "
+            f"evidence arrives earlier, so the loop runs fewer turns | "
+            f"`python scripts/compare_benchmark_runs.py` |")
+        rows.append(
+            f"| **Benchmark, protein-level verdicts** | "
+            f"**{after['protein_hits']}/{after['protein_total']}** | "
+            f"score {after['mean_score']:.3f} against a no-tool baseline's "
+            f"{(change['sides']['baseline']['after']['mean_score']):.3f}; "
+            f"5 pairs × {change.get('runs_per_case')} runs. The baseline moved more than the "
+            f"agent did between these two runs, so read the gap with that in mind | "
+            f"`python scripts/run_benchmark.py --runs 3` |")
+    if not rows:
+        return "Pending — run `python scripts/measure_retrieval_depth.py --sweep` and " \
+               "`python scripts/compare_benchmark_runs.py`."
+    return "\n".join(["| | | what it is | reproduce |", "|---|---|---|---|", *rows])
+
+
 BLOCKS = [
+    ("README.md", "HEADLINE", headline_block),
     ("README.md", "T6EFFECT", t6_effect_block),
     ("README.md", "KEYRESULTS", key_results_block),
     ("README.md", "TRUTHROBUSTNESS", truth_robustness_block),

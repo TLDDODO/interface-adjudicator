@@ -1511,3 +1511,41 @@ states the interface directly"）。**第二条路不走。**
 所以两个空语料里，**一个动不了 benchmark 数字，另一个不越红线就修不了**。
 **修上游不会让现有 5 个 case 的 agent-vs-baseline gap 变大。** 仍然值得做
 （为案例研究，也为将来有开放获取全文的配对），但不是因为本轮开场的那个理由。
+
+## README 第一屏改版（本轮，没跑 LLM、没跑 benchmark）
+
+### 顺序：一句定位 → uvx 安装命令 → 结果表
+定位改成一句能让人判断要不要往下读的话：
+"**Tells you where two proteins bind, from real evidence — and says so plainly when the
+evidence does not agree.**" + 手写 ReAct 循环、无框架、案例 FAT10–MAD2。
+原来那段 PyPI 未上传的说明从第一屏移到了新的 "Install from source" 小节
+（内容一字未改，`zero_install.md` 里那两条带凭据的命令没碰）。
+
+### 结果表（新增生成块 `HEADLINE`）
+
+| | | |
+|---|---|---|
+| **检索召回** | **0.250 → 0.917** | top_k 5→20 + 残基区间信号，离线可复现 |
+| **成本与延迟** | **−17% / −10%** | $0.00722 → $0.00600、20.3s → 18.3s |
+| **benchmark 蛋白级判定** | **23/30** | 0.767 对无工具基线 0.733 |
+
+三行各自带复现命令（有测试强制：每行必须含 `python scripts/*.py`）。
+
+### 数字全部走生成块，一个没写死
+- 召回两个数读 `results/topk_sweep.json`。
+- 成本/延迟/判定数读 `results/benchmark_change.json`——这个文件是**新脚本
+  `scripts/compare_benchmark_runs.py` 从 git 里取出改动前那版 `benchmark.json` 算的**，
+  "改动前"的数字不是我手打的，默认取上一次改过该文件的 commit。
+- 第三行里仍然写着"baseline 这两次之间动得比 agent 还多，看 gap 时请带着这一点"——
+  上轮那个诚实声明没有因为上第一屏就被拿掉。
+
+### 测试钉住（新增 `tests/test_readme_first_screen.py`，8 条）
+顺序（定位 < 安装 < 结果）、第一屏那条命令必须是 uvx、定位必须短且含"no agent framework"、
+表头第一行必须是召回/第二行成本延迟/第三行 `/30`、每行必须带复现命令、
+**块里的数字必须和它声称读的结果文件对得上**、第一屏不许把没成的事藏掉
+（必须仍出现 lower / no gain / nothing 之一）、
+以及 `twine upload` / `uv publish` 不许出现在 README 里、只能留在 `zero_install.md`。
+`test_s8_docs` 那条"结果文件不可用时生成块必须哑掉"的守卫也把 `HEADLINE` 纳入了。
+
+`pytest -q`：**728 passed, 5 skipped**；`generate_docs.py --check`：up to date；
+`verify_release.py`：**27/27**，仍然停在凭据边界，那两条命令只打印不执行。

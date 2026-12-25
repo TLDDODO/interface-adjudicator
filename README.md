@@ -2,8 +2,9 @@
 
 [![tests](https://github.com/TLDDODO/sv-agent-poc/actions/workflows/tests.yml/badge.svg)](https://github.com/TLDDODO/sv-agent-poc/actions/workflows/tests.yml)
 
-*An autonomous LLM agent that adjudicates protein–protein interfaces from real evidence.*
-**Case study: FAT10–MAD2.**
+**Tells you where two proteins bind, from real evidence — and says so plainly when the
+evidence does not agree.** A hand-written ReAct loop over PDBe, UniProt, PubMed and MD
+contact data; no agent framework. Case study: FAT10–MAD2.
 
 <!-- mcp-name: io.github.TLDDODO/interface-adjudicator -->
 
@@ -13,6 +14,25 @@
 uvx --from interface-adjudicator interface-adjudicator-web   # web client on :8000
 uvx interface-adjudicator                                     # MCP server on stdio
 ```
+
+## Results
+
+<!-- GENERATED:HEADLINE:START -->
+| | | what it is | reproduce |
+|---|---|---|---|
+| **Literature retrieval recall** | **0.250 → 0.917** | `top_k` 5 → 20 plus a residue-range signal in the reranker; offline, no LLM | `python scripts/measure_retrieval_depth.py --sweep` |
+| **Cost and latency per query** | **-17% cost, -10% latency** | $0.00722 → $0.00600 and 20.3s → 18.3s: better evidence arrives earlier, so the loop runs fewer turns | `python scripts/compare_benchmark_runs.py` |
+| **Benchmark, protein-level verdicts** | **23/30** | score 0.767 against a no-tool baseline's 0.733; 5 pairs × 3 runs. The baseline moved more than the agent did between these two runs, so read the gap with that in mind | `python scripts/run_benchmark.py --runs 3` |
+<!-- GENERATED:HEADLINE:END -->
+
+Every number in this file comes from a script in this repo and carries the command that
+reproduces it. Where something did not improve, it says so: the self-directed loop scored
+*lower* than the scripted one, self-consistency sampling bought nothing at 5.7× the cost, and
+enlarging the candidate pool on its own changed nothing. The full table is under
+[Key results](#key-results); the scoring rule and the baseline's training-data caveat are in
+[`docs/benchmark_design.md`](docs/benchmark_design.md).
+
+## Install from source
 
 Not yet uploaded to PyPI — that is a one-way public action needing the owner's credentials,
 and the two remaining commands are written out in [`docs/zero_install.md`](docs/zero_install.md)

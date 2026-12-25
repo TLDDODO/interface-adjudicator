@@ -1,0 +1,72 @@
+{
+  "before_commit": "32c4179df49c25c87ede718d319dbd0eb4a8abad",
+  "before_generated_at": "2026-12-25T02:34:01Z",
+  "after_generated_at": "2026-12-25T07:20:55Z",
+  "runs_per_case": 3,
+  "sides": {
+    "agent": {
+      "before": {
+        "mean_score": 0.7333333333333333,
+        "protein_hits": 22,
+        "protein_total": 30,
+        "mean_cost_usd": 0.007224304266666666,
+        "median_latency_s": 20.328,
+        "stability": 0.9333333333333333,
+        "n_runs": 15,
+        "n_errors": 0
+      },
+      "after": {
+        "mean_score": 0.7666666666666667,
+        "protein_hits": 23,
+        "protein_total": 30,
+        "mean_cost_usd": 0.005999373333333334,
+        "median_latency_s": 18.26,
+        "stability": 0.9333333333333333,
+        "n_runs": 15,
+        "n_errors": 0
+      },
+      "delta": {
+        "mean_score": 0.033333,
+        "mean_cost_usd": -0.001225,
+        "median_latency_s": -2.068
+      },
+      "pct": {
+        "mean_score": 4.5,
+        "mean_cost_usd": -17.0,
+        "median_latency_s": -10.2
+      }
+    },
+    "baseline": {
+      "before": {
+        "mean_score": 0.6666666666666666,
+        "protein_hits": 20,
+        "protein_total": 30,
+        "mean_cost_usd": 5.8632000000000004e-05,
+        "median_latency_s": 0.735,
+        "stability": 0.9333333333333333,
+        "n_runs": 15,
+        "n_errors": 0
+      },
+      "after": {
+        "mean_score": 0.7333333333333333,
+        "protein_hits": 22,
+        "protein_total": 30,
+        "mean_cost_usd": 5.8632000000000004e-05,
+        "median_latency_s": 0.692,
+        "stability": 0.9333333333333333,
+        "n_runs": 15,
+        "n_errors": 0
+      },
+      "delta": {
+        "mean_score": 0.066667,
+        "mean_cost_usd": 0.0,
+        "median_latency_s": -0.043
+      },
+      "pct": {
+        "mean_score": 10.0,
+        "mean_cost_usd": 0.0,
+        "median_latency_s": -5.9
+      }
+    }
+  }
+}
