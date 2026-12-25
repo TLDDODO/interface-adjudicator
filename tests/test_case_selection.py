@@ -48,7 +48,6 @@ def test_accession_shapes_uniprot_uses_are_recognised(acc):
 # --- the thresholds are the ones the rule states, and admit the existing five --------------
 def test_thresholds_match_the_committed_rule():
     assert (sel.MIN_LEN, sel.MAX_LEN) == (50, 1000)
-    assert sel.MIN_AREA == 500.0
     assert sel.MIN_INTERFACE_RESIDUES == 10
     assert sel.MAX_RESOLUTION == 3.0
     assert sel.MAX_PER_ACCESSION == 2
@@ -76,18 +75,51 @@ def test_every_evaluable_threshold_admits_all_five_existing_cases():
                 f"{pdb} {acc} interface size excluded"
 
 
-def test_the_area_criterion_is_unevaluable_under_the_graph_api():
-    """Pinned, not hidden. The PDBe graph API reports interface residues but no interface
-    area, so criterion (e) of section 11.2 cannot be computed from the current source. The
-    expansion is parked (results/blocked.md), so the rule is not amended here - amending it
-    would need its own commit and a re-run of the whole selection. This test exists so the
-    gap cannot be forgotten: if an area ever appears again, it will fail and say so."""
+def test_criterion_e_is_gone_and_no_substitute_was_invented():
+    """Section 11.2.1: the area floor was removed because the graph API reports no area, and
+    deliberately NOT replaced by a made-up threshold. A number with no measurement behind it
+    would be worse than the stated weakness."""
+    assert not hasattr(sel, "MIN_AREA"), "criterion (e) was removed in section 11.2.1"
+    src = (ROOT / "scripts/select_benchmark_cases.py").read_text(encoding="utf-8")
+    assert "interface area below" not in src
+    for invented in ("MIN_BSA", "MIN_CONTACT_AREA", "MIN_BURIED"):
+        assert invented not in src, f"{invented} looks like a substitute threshold"
+
+
+def test_an_area_reappearing_is_flagged_rather_than_silently_ignored():
+    """If PISA returns or another endpoint publishes buried surface area, criterion (e)
+    should be restored in its own commit with the whole selection re-run. This fails and says
+    so rather than letting the area sit unused."""
     ev = _evidence()
     if ev.get("interface_source") != "pdbe-graph-api":
         pytest.skip("evidence was not built from the graph API")
     assert all(c.get("int_area") is None for c in ev["cases"].values()), \
-        "an area is available again - re-enable criterion (e) in a commit of its own"
-    assert all(c.get("pisa_interface_id") is None for c in ev["cases"].values())
+        "an area is available again - restore criterion (e) in a commit of its own"
+
+
+def test_the_selector_measures_interfaces_the_same_way_the_truth_is_built():
+    """Criterion (f) must be evaluated by the code that builds the ground truth, or a
+    candidate could be admitted on a count the truth would not agree with."""
+    src = (ROOT / "scripts/select_benchmark_cases.py").read_text(encoding="utf-8")
+    assert "graph_interface" in src
+    assert "E.interface(" not in src, "the retired PISA path cannot evaluate criterion (f)"
+
+
+def test_every_threshold_margin_is_positive_under_the_committed_truth(capsys):
+    """The thresholds were calibrated against a ground truth that has since lost 26% of its
+    residues. A rule that excludes a case from its own set is broken, so this runs the same
+    check the design doc cites and fails if any margin went negative."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "check_selection_thresholds", ROOT / "scripts/check_selection_thresholds.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    got = mod.check(_evidence())
+    assert got["ok"], f"the rule excludes its own cases: {got['excluded']}"
+    tight = [r for r in got["rows"] if r["margin"] is not None and r["margin"] <= 1]
+    # Criterion (f) is expected to be the tight one: 11 residues against a floor of 10.
+    assert any(r["criterion"] == "f" for r in tight), \
+        "criterion (f) is no longer the tightest - recheck section 11.2.2"
 
 
 def test_the_interface_residue_floor_still_admits_all_five():

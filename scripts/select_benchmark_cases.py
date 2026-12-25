@@ -22,9 +22,11 @@ sys.path.insert(0, str(ROOT / "docs/benchmark_evidence"))
 import pdbe_helpers as E                                                      # noqa: E402
 
 SEARCH = "https://www.ebi.ac.uk/pdbe/search/pdb/select?"
-# Section 11.2
+# Section 11.2. Criterion (e), the PISA interface-area floor, was removed on 2026-12-25:
+# the PDBe graph API reports no area, so it could not be evaluated and left the rule
+# unexecutable. Section 11.2.1 states what that costs - criterion (f) below is the surviving
+# filter against crystal-packing artefacts and is weaker than an area floor.
 MIN_LEN, MAX_LEN = 50, 1000
-MIN_AREA = 500.0
 MIN_INTERFACE_RESIDUES = 10
 MAX_RESOLUTION = 3.0
 # Section 11.3
@@ -97,30 +99,18 @@ def candidates(rows: int = 1000):
 
 
 def interface_sizes(pdb: str, a: str, b: str):
-    """PISA area and per-protein interface residue counts, by exactly the code that built the
-    existing five: pdbe_helpers.interface, then the SIFTS mapping and residue-name check."""
-    got = E.interface(pdb, a, b)
-    if not got or not got[0]:
+    """Per-protein interface residue counts, by exactly the code that now builds the ground
+    truth: pdbe_helpers.graph_interface, including its residue-name check against the UniProt
+    sequence. No area is returned - the graph API does not report one, which is why criterion
+    (e) was removed (section 11.2.1)."""
+    counts, chains = {}, {}
+    for acc, partner in ((a, b), (b, a)):
+        keep, _drop, _checked, chs = E.graph_interface(pdb, acc, partner)
+        counts[acc] = len(keep)
+        chains[acc] = ",".join(chs) or None
+    if not any(counts.values()):
         return None
-    best, chains = got
-    area, iid, ca, cb, mols, _ = best
-    counts = {}
-    for mm in mols:
-        ch = mm.find("chain_id").text
-        acc = a if ch == ca else b
-        keep = 0
-        for rr in mm.iter("residue"):
-            if float(rr.find("bsa").text) <= 0:
-                continue
-            s, n = int(rr.find("seq_num").text), rr.find("name").text
-            try:
-                v, ok = E.unp(chains[acc], ch, s)
-            except ValueError:
-                v, ok = s, True
-            if ok and 0 < v <= len(E.useq(acc)) and E.useq(acc)[v - 1] == E.T.get(n, "?"):
-                keep += 1
-        counts[acc] = keep
-    return {"area": area, "interface_id": iid, "counts": counts, "chains": {a: ca, b: cb}}
+    return {"area": None, "interface_id": None, "counts": counts, "chains": chains}
 
 
 def select(n: int, limit: int, log) -> dict:
@@ -164,10 +154,7 @@ def select(n: int, limit: int, log) -> dict:
             note("interface could not be computed")
             continue
         if not itf:
-            note("no PISA interface connects the two mapped chains")
-            continue
-        if itf["area"] < MIN_AREA:
-            note("interface area below 500 A^2")
+            note("no interface residues are reported between the two proteins")
             continue
         if min(itf["counts"].values()) < MIN_INTERFACE_RESIDUES:
             note("fewer than 10 interface residues on one protein")
@@ -177,14 +164,14 @@ def select(n: int, limit: int, log) -> dict:
                          "length_a": ua["length"], "length_b": ub["length"],
                          "resolution": meta.get("resolution"),
                          "method": meta.get("experimental_method"),
-                         "pisa_interface_id": itf["interface_id"], "int_area": round(itf["area"], 2),
+                         "pisa_interface_id": itf["interface_id"], "int_area": itf["area"],
                          "n_interface_a": itf["counts"][a], "n_interface_b": itf["counts"][b],
                          "pfam": fams})
         for x in (a, b):
             seen_acc[x] = seen_acc.get(x, 0) + 1
         for f in fams:
             seen_fam[f] = seen_fam.get(f, 0) + 1
-        log(f"[{len(accepted):2d}/{n}] {pdb} {a}/{b} area {itf['area']:.0f} "
+        log(f"[{len(accepted):2d}/{n}] {pdb} {a}/{b} "
             f"residues {itf['counts'][a]}/{itf['counts'][b]}")
         if len(accepted) >= n:
             break
