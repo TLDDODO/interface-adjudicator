@@ -1,7 +1,7 @@
 {
   "status": "ok",
-  "runs_checked": 334,
-  "tool_calls_checked": 1551,
+  "runs_checked": 337,
+  "tool_calls_checked": 1586,
   "violations": [],
   "enforced_from": "2026-12-24T16:30:00Z",
   "fixed_breaches": [
