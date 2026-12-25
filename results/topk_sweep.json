@@ -14,21 +14,25 @@
         "5": {
           "unreranked": 0.0,
           "reranked": 0.0,
+          "reranked_span_bonus": 1.0,
           "ceiling": 1.0
         },
         "10": {
           "unreranked": 0.0,
           "reranked": 0.0,
+          "reranked_span_bonus": 1.0,
           "ceiling": 1.0
         },
         "20": {
           "unreranked": 1.0,
           "reranked": 1.0,
+          "reranked_span_bonus": 1.0,
           "ceiling": 1.0
         },
         "30": {
           "unreranked": 1.0,
           "reranked": 1.0,
+          "reranked_span_bonus": 1.0,
           "ceiling": 1.0
         }
       }
@@ -40,21 +44,25 @@
         "5": {
           "unreranked": 0.3333,
           "reranked": 0.3333,
+          "reranked_span_bonus": 0.8333,
           "ceiling": 0.8333
         },
         "10": {
           "unreranked": 0.5,
           "reranked": 0.3333,
+          "reranked_span_bonus": 0.8333,
           "ceiling": 1.0
         },
         "20": {
           "unreranked": 0.5,
           "reranked": 0.8333,
+          "reranked_span_bonus": 0.8333,
           "ceiling": 1.0
         },
         "30": {
           "unreranked": 0.6667,
           "reranked": 0.8333,
+          "reranked_span_bonus": 0.8333,
           "ceiling": 1.0
         }
       }
@@ -66,21 +74,25 @@
         "5": {
           "unreranked": 0.1667,
           "reranked": 0.0,
+          "reranked_span_bonus": 0.3333,
           "ceiling": 0.8333
         },
         "10": {
           "unreranked": 0.1667,
           "reranked": 0.1667,
+          "reranked_span_bonus": 0.8333,
           "ceiling": 1.0
         },
         "20": {
           "unreranked": 0.1667,
           "reranked": 0.1667,
+          "reranked_span_bonus": 0.8333,
           "ceiling": 1.0
         },
         "30": {
           "unreranked": 0.1667,
           "reranked": 0.8333,
+          "reranked_span_bonus": 0.8333,
           "ceiling": 1.0
         }
       }
@@ -92,21 +104,25 @@
         "5": {
           "unreranked": 0.5,
           "reranked": 0.5,
+          "reranked_span_bonus": 1.0,
           "ceiling": 1.0
         },
         "10": {
           "unreranked": 1.0,
           "reranked": 1.0,
+          "reranked_span_bonus": 1.0,
           "ceiling": 1.0
         },
         "20": {
           "unreranked": 1.0,
           "reranked": 1.0,
+          "reranked_span_bonus": 1.0,
           "ceiling": 1.0
         },
         "30": {
           "unreranked": 1.0,
           "reranked": 1.0,
+          "reranked_span_bonus": 1.0,
           "ceiling": 1.0
         }
       }
@@ -118,25 +134,30 @@
   ],
   "embed_model": "sentence-transformers/all-MiniLM-L6-v2",
   "rerank_model": "Xenova/ms-marco-MiniLM-L-6-v2",
+  "span_bonus": 5.0,
   "mean": {
     "5": {
       "unreranked": 0.25,
       "reranked": 0.2083,
+      "reranked_span_bonus": 0.7916,
       "ceiling": 0.9166
     },
     "10": {
       "unreranked": 0.4167,
       "reranked": 0.375,
+      "reranked_span_bonus": 0.9166,
       "ceiling": 1.0
     },
     "20": {
       "unreranked": 0.6667,
       "reranked": 0.75,
+      "reranked_span_bonus": 0.9166,
       "ceiling": 1.0
     },
     "30": {
       "unreranked": 0.7084,
       "reranked": 0.9166,
+      "reranked_span_bonus": 0.9166,
       "ceiling": 1.0
     }
   }

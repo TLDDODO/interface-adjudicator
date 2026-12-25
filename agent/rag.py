@@ -109,6 +109,9 @@ class RagConfig:
     candidates: int = field(default_factory=lambda: _int("RAG_CANDIDATES", 50))
     rerank_model: str = field(default_factory=lambda: os.environ.get("RAG_RERANK_MODEL")
                               or RERANK_MODEL)
+    # Off with RAG_SPAN_BONUS=0, so the stage has its own switch and its own measurement.
+    span_bonus: float = field(default_factory=lambda: float(
+        os.environ.get("RAG_SPAN_BONUS", SPAN_BONUS)))
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -495,17 +498,45 @@ def _rerank_cache_path(model: str, query: str, texts: list[str]):
     return d / f"{h.hexdigest()[:32]}.npy"
 
 
-def rerank(query: str, candidates: list[dict], k: int, *, model: str | None = None
-           ) -> list[tuple[dict, float]]:
+# How much a passage that actually states a residue range is favoured over one that does not.
+#
+# Why a signal is needed at all: the cross-encoder ranks TOPICAL relevance, while a passage is
+# only useful here if it STATES a residue range. In pcna_cdn1a's corpus just 8 of 89 passages
+# contain one, and the reranked top-5 held none of the six labelled relevant - it promoted
+# passages discussing PCNA-p21 that give no numbers (results/rerank_wiring.md).
+#
+# The detector is not a new one: it is spans(require_context=True), the same function the
+# relevance labelling uses to decide whether a passage SUPPORTS a residue claim, so the signal
+# and the label read the text through identical code.
+#
+# The size is anchored, not fitted: the cross-encoder's observed range on this corpus is about
+# +8.5 for a clearly relevant passage to -11.3 for a clearly irrelevant one, roughly 20 wide.
+# A quarter of that lets a range-bearing passage overtake near neighbours without jumping a
+# decisively better one. It was NOT chosen by trying values and keeping the best.
+SPAN_BONUS = 5.0
+
+
+def _span_bonus(chunk: dict, bonus: float) -> float:
+    if not bonus:
+        return 0.0
+    return bonus if spans(chunk.get("text", ""), require_context=True) else 0.0
+
+
+def rerank(query: str, candidates: list[dict], k: int, *, model: str | None = None,
+           span_bonus: float | None = None) -> list[tuple[dict, float]]:
     """Reorder `candidates` by a cross-encoder and return the best `k`.
 
     The pool handed in is deliberately larger than `k`: a passage the dense arm ranked 30th
     can only reach the top-k if it is in the pool at all (results/rerank_wiring.md).
+
+    `span_bonus` adds SPAN_BONUS to a passage that states a residue range. The cache stores the
+    model's RAW scores, before the bonus, so changing the bonus does not invalidate it.
     """
     import numpy as np
     if not candidates:
         return []
     name = model or RERANK_MODEL
+    span_bonus = SPAN_BONUS if span_bonus is None else span_bonus
     texts = [c["text"] for c in candidates]
     path = _rerank_cache_path(name, query, texts)
     scores = None
@@ -523,8 +554,9 @@ def rerank(query: str, candidates: list[dict], k: int, *, model: str | None = No
                 np.save(path, np.asarray(scores, dtype="float32"))
             except Exception:
                 pass                                        # a cache that cannot be written
-    paired = sorted(zip(candidates, scores), key=lambda x: -x[1])
-    return [(c, float(s)) for c, s in paired[:k]]
+    adjusted = [float(sc) + _span_bonus(c, span_bonus) for c, sc in zip(candidates, scores)]
+    paired = sorted(zip(candidates, adjusted), key=lambda x: -x[1])
+    return [(c, float(sc)) for c, sc in paired[:k]]
 
 
 # --- stage 6: generate, citing only what was retrieved --------------------------------------
@@ -732,7 +764,7 @@ def retrieve(chunks: list[dict], question: str, config: RagConfig) -> dict:
     if use_rerank:
         try:
             reranked = rerank(question, candidates, config.top_k,
-                              model=config.rerank_model)
+                              model=config.rerank_model, span_bonus=config.span_bonus)
         except Exception as exc:
             reranked = []
             notes.append(f"rerank failed, fused order kept: {type(exc).__name__}")

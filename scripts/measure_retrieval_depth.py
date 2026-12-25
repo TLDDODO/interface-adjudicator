@@ -112,10 +112,15 @@ def sweep_top_k(cache: dict, pool: int = SWEEP_POOL, top_ks=TOP_KS) -> dict:
         cand = [by_id[i] for i in dense[:min(pool, len(chunks))]]
         row = {"case": cid, "n_relevant": len(relevant), "at": {}}
         for k in top_ks:
-            top = [ch["id"] for ch, _ in rag.rerank(question, cand, k, model=cfg.rerank_model)]
+            plain = [ch["id"] for ch, _ in rag.rerank(question, cand, k,
+                                                      model=cfg.rerank_model, span_bonus=0.0)]
+            spanned = [ch["id"] for ch, _ in rag.rerank(question, cand, k,
+                                                        model=cfg.rerank_model,
+                                                        span_bonus=rag.SPAN_BONUS)]
             row["at"][str(k)] = {
                 "unreranked": round(_recall(dense, relevant, k), 4),
-                "reranked": round(_recall(top, relevant, k), 4),
+                "reranked": round(_recall(plain, relevant, k), 4),
+                "reranked_span_bonus": round(_recall(spanned, relevant, k), 4),
                 "ceiling": round(min(1.0, k / len(relevant)), 4),
             }
         rows.append(row)
@@ -125,7 +130,9 @@ def sweep_top_k(cache: dict, pool: int = SWEEP_POOL, top_ks=TOP_KS) -> dict:
 
     return {"pool": pool, "top_ks": list(top_ks), "cases": rows, "skipped": skipped,
             "embed_model": cfg.embed_model, "rerank_model": cfg.rerank_model,
-            "mean": {str(k): {f: mean(k, f) for f in ("unreranked", "reranked", "ceiling")}
+            "span_bonus": rag.SPAN_BONUS,
+            "mean": {str(k): {f: mean(k, f) for f in
+                              ("unreranked", "reranked", "reranked_span_bonus", "ceiling")}
                      for k in top_ks}}
 
 
@@ -139,12 +146,13 @@ def render_sweep(d: dict) -> str:
          "threshold and nothing in `agent/scoring.py` is touched by it. The pool is fixed at "
          f"top-{d['pool']}, which already holds 0.917 of the relevant passages, so what moves "
          "below is the cut and not the search.", "",
-         "| top_k | recall, not reranked | recall, reranked | ceiling at this k |",
-         "|---|---|---|---|"]
+         f"| top_k | not reranked | reranked | reranked + span bonus "
+         f"({d.get('span_bonus')}) | ceiling at this k |",
+         "|---|---|---|---|---|"]
     for k in d["top_ks"]:
         m = d["mean"][str(k)]
-        L.append(f"| {k} | **{m['unreranked']:.3f}** | {m['reranked']:.3f} | "
-                 f"{m['ceiling']:.3f} |")
+        L.append(f"| {k} | {m['unreranked']:.3f} | {m['reranked']:.3f} | "
+                 f"**{m['reranked_span_bonus']:.3f}** | {m['ceiling']:.3f} |")
     L += ["", "Per case, not reranked:", "",
           "| case | relevant | " + " | ".join(f"k={k}" for k in d["top_ks"]) + " |",
           "|---|---|" + "---|" * len(d["top_ks"])]

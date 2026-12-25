@@ -176,3 +176,82 @@ def test_the_defaults_are_recorded_as_measured(monkeypatch):
         "a pool equal to top_k leaves the reranker nothing to promote from"
     src = Path(rag.__file__).read_text(encoding="utf-8")
     assert "retrieval_depth.md" in src and "topk_sweep.md" in src
+
+
+# --- the residue-range signal -----------------------------------------------------------
+WITH_RANGE = "The interface involves residues 25-109 of the partner protein."
+NO_RANGE = "The two proteins interact in cells and the association is well documented."
+
+
+def _signal_fake(scores):
+    class F:
+        def rerank(self, query, texts):
+            return [scores[t] for t in texts]
+    return F()
+
+
+def test_a_passage_stating_a_residue_range_is_promoted_over_a_near_neighbour(monkeypatch):
+    """The whole point: the cross-encoder ranks topical relevance, the annotation wants a
+    passage that states a range. A passage 2 points better on topic but with no numbers
+    should lose to one within the bonus."""
+    monkeypatch.setattr(rag, "RERANK_CACHE_DIR", None)
+    monkeypatch.setattr(rag, "_reranker",
+                        lambda name=None: _signal_fake({NO_RANGE: 2.0, WITH_RANGE: 0.0}))
+    cands = [{"id": "topical", "text": NO_RANGE}, {"id": "ranged", "text": WITH_RANGE}]
+    assert [c["id"] for c, _ in rag.rerank("q", cands, 2, span_bonus=5.0)] == ["ranged", "topical"]
+
+
+def test_the_bonus_does_not_overturn_a_decisively_better_passage(monkeypatch):
+    """A signal that always wins would be a filter, not a signal."""
+    monkeypatch.setattr(rag, "RERANK_CACHE_DIR", None)
+    monkeypatch.setattr(rag, "_reranker",
+                        lambda name=None: _signal_fake({NO_RANGE: 50.0, WITH_RANGE: 0.0}))
+    cands = [{"id": "topical", "text": NO_RANGE}, {"id": "ranged", "text": WITH_RANGE}]
+    assert [c["id"] for c, _ in rag.rerank("q", cands, 2, span_bonus=5.0)][0] == "topical"
+
+
+def test_the_signal_can_be_switched_off(monkeypatch):
+    monkeypatch.setattr(rag, "RERANK_CACHE_DIR", None)
+    monkeypatch.setattr(rag, "_reranker",
+                        lambda name=None: _signal_fake({NO_RANGE: 2.0, WITH_RANGE: 0.0}))
+    cands = [{"id": "topical", "text": NO_RANGE}, {"id": "ranged", "text": WITH_RANGE}]
+    assert [c["id"] for c, _ in rag.rerank("q", cands, 2, span_bonus=0.0)] == ["topical", "ranged"]
+
+
+def test_the_signal_reuses_the_detector_the_labelling_uses(monkeypatch):
+    """Not a second regex: the signal and the relevance label must read text through the same
+    code, or the signal could favour passages the label does not count."""
+    seen = []
+    real = rag.spans
+    monkeypatch.setattr(rag, "spans", lambda t, **kw: seen.append(kw) or real(t, **kw))
+    rag._span_bonus({"text": WITH_RANGE}, 5.0)
+    assert seen == [{"require_context": True}]
+
+
+def test_the_signal_reads_no_ground_truth(monkeypatch):
+    """It must be deployable: it may look at the passage, never at the reference interface.
+    A signal that read the answer would make every recall number here meaningless."""
+    import inspect
+    src = inspect.getsource(rag._span_bonus)
+    for forbidden in ("relevant", "reference", "truth", "label", "gold"):
+        assert forbidden not in src.lower(), f"the signal must not consult {forbidden}"
+    assert rag._span_bonus({"text": WITH_RANGE}, 5.0) == 5.0
+    assert rag._span_bonus({"text": NO_RANGE}, 5.0) == 0.0
+
+
+def test_the_cache_holds_raw_scores_so_the_bonus_can_change(monkeypatch, tmp_path):
+    """Design property: the bonus is applied after the cache, so re-measuring at another
+    weight does not force every cross-encoder pass to be recomputed."""
+    calls = []
+    monkeypatch.setattr(rag, "RERANK_CACHE_DIR", str(tmp_path))
+
+    class F:
+        def rerank(self, query, texts):
+            calls.append(1)
+            return [2.0 if t == NO_RANGE else 0.0 for t in texts]
+    monkeypatch.setattr(rag, "_reranker", lambda name=None: F())
+    cands = [{"id": "topical", "text": NO_RANGE}, {"id": "ranged", "text": WITH_RANGE}]
+    first = [c["id"] for c, _ in rag.rerank("q", cands, 2, span_bonus=0.0)]
+    second = [c["id"] for c, _ in rag.rerank("q", cands, 2, span_bonus=5.0)]
+    assert len(calls) == 1, "the second weight must reuse the cached raw scores"
+    assert first == ["topical", "ranged"] and second == ["ranged", "topical"]
