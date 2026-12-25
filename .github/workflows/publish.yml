@@ -48,7 +48,9 @@ jobs:
           esac
       - name: Tests must pass on the tagged commit
         run: |
-          pip install --ignore-installed pytest -r requirements.txt
+          # Same install as .github/workflows/tests.yml - if these drift, tests goes green
+          # while this job fails on the tag, which is the worst time to find out.
+          pip install --ignore-installed pytest -r requirements.txt -r requirements-rag.txt
           pytest -q
 
   pypi:

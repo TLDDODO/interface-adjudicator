@@ -1,6 +1,16 @@
 # Optional: the retrieval pipeline in agent/rag.py (T7). Without these, the vector and
 # rerank stages switch themselves off and the keyword arm carries the query - see
-# docs/rag_pipeline.md. Kept out of requirements.txt so the test suite and the agent itself
-# stay installable without an ONNX runtime or a vector index.
+# docs/rag_pipeline.md. The agent and the API stay installable from requirements.txt alone.
+#
+# The TEST SUITE, however, no longer runs without these: the tests covering the retrieval
+# stages import numpy through agent/rag.py. An earlier version of this comment claimed the
+# suite stayed installable without them, which stopped being true and cost about sixty red
+# CI runs from 2026-12-24 - CI installed only requirements.txt and failed on
+# ModuleNotFoundError: numpy, while local runs passed because numpy was already there.
+# Both workflows now install this file too; tests/test_t8_packaging.py keeps it in step
+# with pyproject.toml's `rag` extra.
 fastembed>=0.10
 faiss-cpu>=1.8
+# Imported directly by agent/rag.py, so it is declared rather than left to arrive as a
+# transitive dependency of fastembed or faiss.
+numpy>=1.24

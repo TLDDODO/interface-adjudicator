@@ -12,8 +12,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install dependencies
-        run: pip install -r requirements.txt pytest
+      # requirements-rag.txt as well as requirements.txt: agent/rag.py's retrieval stages need numpy,
+      # fastembed and faiss, which are an optional extra, and the tests covering those stages
+      # cannot run without them. Installing only the core left CI red from run #65 on
+      # 2026-12-24 with ModuleNotFoundError: numpy, for about sixty runs, while the suite
+      # passed locally where those packages happened to be installed.
+      - name: Install dependencies, including the optional retrieval extra
+        run: pip install --ignore-installed pytest -r requirements.txt -r requirements-rag.txt
       - name: Run offline tests (no network needed, no API key)
         run: pytest -q
 

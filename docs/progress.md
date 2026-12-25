@@ -1549,3 +1549,50 @@ evidence does not agree.**" + 手写 ReAct 循环、无框架、案例 FAT10–M
 
 `pytest -q`：**728 passed, 5 skipped**；`generate_docs.py --check`：up to date；
 `verify_release.py`：**27/27**，仍然停在凭据边界，那两条命令只打印不执行。
+
+---
+
+## 发布轮（12-25）：CI 红了约 20 小时没人看见
+
+### 本地绿 ≠ CI 绿
+
+`tests` workflow 从 **#65（2026-12-24 14:42）一直红到 #130**，约 60 次运行。
+根因一条：**`requirements.txt` 不含 `numpy`**，它是随可选 extra `rag`
+（fastembed/faiss）进来的；而 `agent/rag.py` 的检索阶段直接 import numpy，
+覆盖这些阶段的测试没有它就跑不起来。CI 只装 `requirements.txt`，于是
+`ModuleNotFoundError: No module named 'numpy'`。
+
+本地一直是 728 passed，因为这个容器里 numpy 早就被别的安装带进来了。
+**我前面每一轮报"pytest 绿了"，报的都只是本地那一份环境；CI 我一次都没看。**
+README 上那枚 CI badge 这 20 小时一直显示失败。
+
+**以后报"测试通过"必须看 CI 结论，不能只看本地 `pytest -q`。**
+查法：`gh api repos/TLDDODO/sv-agent-poc/actions/workflows/tests.yml/runs`，
+看最近一次的 `conclusion`。
+
+### 这一轮同时暴露出来的另外两个真 bug
+
+- `scripts/generate_docs.py:287` 在 f-string 里嵌套了同类引号。那是 PEP 701，
+  只有 3.12+ 能解析；CI 跑 3.11，而 `requires-python = ">=3.10"`——
+  **是真 bug，不是 CI 配错**。已改成在 f-string 外格式化，生成结果逐字节相同。
+- `agent/rag.py` 的 `rerank()` 无条件 `import numpy`，**这个是我加 rerank
+  磁盘缓存时引入的**。`pyproject.toml` 写明没有 extra 时"vector 和 rerank
+  阶段自动关闭"，这个 import 把承诺破坏成了直接抛异常。numpy 已挪进
+  `_cached_scores` / `_store_scores`，取不到就不缓存。
+
+两处都在真解释器上验过，不是推理：3.10 全仓库 compile 通过；
+3.11 纯核心依赖下 rerank 不再抛；3.11 + rag extra 728 passed。
+
+### 修法与版本
+
+- `tests.yml` 和 `publish.yml` 的 check job 改成装同一套
+  `-r requirements.txt ".[rag]"`。两处必须一致，否则 CI 绿了而打 tag 时
+  check 仍然红——那是最糟的发现时机。
+- `pyproject.toml` 的 `rag` extra 补上 `numpy>=1.24`：`agent/rag.py` 直接
+  import 它，就不该靠 fastembed/faiss 顺带装进来。
+- 版本 2.0.0 → **2.0.1**（`pyproject.toml`、`server.json` 两处）。
+  **`v2.0.0` 的 tag 和 release 保留不动，不 force update**——它指向
+  `4b0c84f`，那个 commit 带着上面的 bug，留着就是留着这段记录。
+
+`v2.0.0` 那次发布没有发出任何东西：`publish #1` 停在 check，
+`pypi` 和 `mcp-registry` 都是 skipped。PyPI 上没有 2.0.0。

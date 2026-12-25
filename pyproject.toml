@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "interface-adjudicator"
-version = "2.0.0"
+version = "2.0.1"
 description = "Adjudicates protein-protein interfaces from real evidence, reporting contradictions instead of inventing a winner"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -28,7 +28,7 @@ dependencies = [
 [project.optional-dependencies]
 # The retrieval pipeline in agent/rag.py (T7). Without these the vector and rerank stages
 # switch themselves off and the keyword arm carries the query - see docs/rag_pipeline.md.
-rag = ["fastembed>=0.10", "faiss-cpu>=1.8"]
+rag = ["fastembed>=0.10", "faiss-cpu>=1.8", "numpy>=1.24"]
 dev = ["pytest>=8"]
 
 [project.urls]
