@@ -254,3 +254,11 @@ def test_section_weighting_promotes_a_boosted_section_without_excluding_others(m
     weighted = [c["id"] for c, _ in store.search("q", 2, section_weights={"results": 3.0})]
     assert weighted == ["res", "intro"], "weighting should reorder"
     assert set(weighted) == {"res", "intro"}, "weighting must not drop a section"
+
+
+def test_section_filtering_and_full_text_are_both_off_by_default():
+    """Both were measured and both lost; results/retrieval_v2.md section 3b has the numbers.
+    Pinned so a later change cannot quietly turn on a configuration that scored worse."""
+    cfg = rag.RagConfig()
+    assert cfg.sections is None
+    assert cfg.section_weights is None

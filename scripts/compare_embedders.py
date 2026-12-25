@@ -184,22 +184,24 @@ def render(store: dict) -> str:
     models = store["models"]
     k = store["k"]
     L = ["<!-- GENERATED:EMBEDDERS:START -->",
-         "| embedding model | corpus | dim | cases | labels | ceiling | vector | "
+         "| embedding model | corpus | sections | dim | cases | labels | ceiling | vector | "
          "vector / ceiling | keyword | fused | final |",
-         "|---|---|---|---|---|---|---|---|---|---|---|"]
+         "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     # "Best" is only meaningful within one corpus: two corpora have different ceilings.
     best = {}
     for name, m in models.items():
-        c = m.get("corpus", "abstract")
+        c = (m.get("corpus", "abstract"), m.get("section_config", "none"))
         if m.get("vector") is not None and m["vector"] > (best.get(c, {}).get("vector", -1)):
             best[c] = {"key": name, "vector": m["vector"]}
     for name, m in sorted(models.items(),
                           key=lambda kv: (kv[1].get("corpus", "abstract"),
+                                          kv[1].get("section_config", "none"),
                                           -(kv[1].get("vector") or -1))):
-        c = m.get("corpus", "abstract")
+        c = (m.get("corpus", "abstract"), m.get("section_config", "none"))
         mark = " **(best on this corpus)**" if best.get(c, {}).get("key") == name else ""
         f = lambda x: "n/a" if x is None else f"{x:.4f}"      # noqa: E731
-        L.append(f"| `{m['model']}`{mark} | {m.get('corpus', 'abstract')} | {m['dim']} | "
+        L.append(f"| `{m['model']}`{mark} | {m.get('corpus', 'abstract')} | "
+                 f"{m.get('section_config', 'none')} | {m['dim']} | "
                  f"{m['scorable_cases']} | {m.get('relevant_labels', '?')} | "
                  f"{f(m.get('recall_ceiling'))} | {f(m['vector'])} | "
                  f"{f(m.get('vector_share_of_ceiling'))} | {f(m['keyword'])} | "

@@ -22,15 +22,17 @@ Reproduce a row: `python scripts/compare_embedders.py --model <name>`
 Rebuild the table: `python scripts/compare_embedders.py --render`
 
 <!-- GENERATED:EMBEDDERS:START -->
-| embedding model | corpus | dim | cases | labels | ceiling | vector | vector / ceiling | keyword | fused | final |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `sentence-transformers/all-MiniLM-L6-v2` **(best on this corpus)** | abstract | 384 | 4 | 15 | 0.9167 | 0.2500 | 0.2727 | 0.0417 | 0.0417 | 0.2500 |
-| `BAAI/bge-small-en-v1.5` | abstract | 384 | 4 | 15 | 0.9167 | 0.2083 | 0.2272 | 0.0417 | 0.0417 | 0.2500 |
-| `ncbi/MedCPT-Query-Encoder` | abstract | 768 | 4 | 15 | 0.9167 | 0.1250 | 0.1364 | 0.0417 | 0.0417 | 0.2500 |
-| `NeuML/pubmedbert-base-embeddings` | abstract | 768 | 4 | 15 | 0.9167 | 0.0417 | 0.0455 | 0.0417 | 0.0417 | 0.0833 |
-| `allenai/specter2_base` | abstract | 768 | 4 | 15 | 0.9167 | 0.0417 | 0.0455 | 0.0417 | 0.0417 | 0.2083 |
-| `sentence-transformers/all-MiniLM-L6-v2` **(best on this corpus)** | fulltext | 384 | 5 | 72 | 0.4954 | 0.0624 | 0.1260 | 0.0499 | 0.0568 | 0.0624 |
-| `BAAI/bge-small-en-v1.5` | fulltext | 384 | 5 | 72 | 0.4954 | 0.0555 | 0.1120 | 0.0499 | 0.0555 | 0.0624 |
+| embedding model | corpus | sections | dim | cases | labels | ceiling | vector | vector / ceiling | keyword | fused | final |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `sentence-transformers/all-MiniLM-L6-v2` **(best on this corpus)** | abstract | none | 384 | 4 | 15 | 0.9167 | 0.2500 | 0.2727 | 0.0417 | 0.0417 | 0.2500 |
+| `BAAI/bge-small-en-v1.5` | abstract | none | 384 | 4 | 15 | 0.9167 | 0.2083 | 0.2272 | 0.0417 | 0.0417 | 0.2500 |
+| `ncbi/MedCPT-Query-Encoder` | abstract | none | 768 | 4 | 15 | 0.9167 | 0.1250 | 0.1364 | 0.0417 | 0.0417 | 0.2500 |
+| `NeuML/pubmedbert-base-embeddings` | abstract | none | 768 | 4 | 15 | 0.9167 | 0.0417 | 0.0455 | 0.0417 | 0.0417 | 0.0833 |
+| `allenai/specter2_base` | abstract | none | 768 | 4 | 15 | 0.9167 | 0.0417 | 0.0455 | 0.0417 | 0.0417 | 0.2083 |
+| `sentence-transformers/all-MiniLM-L6-v2` **(best on this corpus)** | fulltext | none | 384 | 5 | 55 | 0.5625 | 0.0725 | 0.1289 | 0.0658 | 0.0658 | 0.0625 |
+| `BAAI/bge-small-en-v1.5` | fulltext | none | 384 | 5 | 72 | 0.4954 | 0.0555 | 0.1120 | 0.0499 | 0.0555 | 0.0624 |
+| `sentence-transformers/all-MiniLM-L6-v2` **(best on this corpus)** | fulltext | results_methods | 384 | 5 | 55 | 0.5625 | 0.0433 | 0.0770 | 0.0533 | 0.0700 | 0.0267 |
+| `sentence-transformers/all-MiniLM-L6-v2` **(best on this corpus)** | fulltext | weighted | 384 | 5 | 55 | 0.5625 | 0.0433 | 0.0770 | 0.0658 | 0.0800 | 0.0458 |
 
 recall@5. Within one corpus every row sees identical passages and identical labels; the keyword column does not depend on the embedding model and is shown to confirm that. **Rows from different corpora are not comparable as raw recall**: `ceiling` is the highest recall@5 that corpus's label counts allow, and `vector / ceiling` is the share of it the dense arm reached, which is the column to compare across corpora.
 <!-- GENERATED:EMBEDDERS:END -->
@@ -187,6 +189,81 @@ What would plausibly fix it (section-aware retrieval that looks in Results and M
 or a two-stage search that finds the paper and then the paragraph) is not in this round's
 scope: the round was allowed to change the model and the data source, not to add a retrieval
 stage.
+
+## 3b. What is actually in the full-text index, and whether sections help
+
+### The index is mostly introduction
+
+Section labels come from the JATS structure (`agent/literature.py:split_sections`), with a
+subsection inheriting its parent — without that, 23 of one paper's 29 parts classified as
+"other" and none of this would mean anything. Across the 6 cases, **5,353 chunks**:
+
+| section | share of the index | relevant passages | share of the relevant ones |
+|---|---|---|---|
+| introduction | **40.1%** | 18 | **32.7%** |
+| methods | 18.0% | 9 | 16.4% |
+| discussion | 14.2% | 9 | 16.4% |
+| results | 12.8% | 16 | 29.1% |
+| other | 9.8% | 3 | 5.5% |
+| abstract | 5.1% | 0 | 0.0% |
+
+Results *is* enriched — 12.8% of the index holds 29.1% of the answers, 2.3× — and introduction
+is diluted, 40.1% of the index for 32.7% of the answers. So the premise behind prioritising
+Results is directionally right.
+
+### Removing the junk (A3)
+
+Reference lists, figure and table captions, acknowledgements and affiliations are out of the
+index. They are where page ranges, panel numbers and grant numbers live, and the residue
+pattern cannot tell those from residue ranges. **It also removed 17 of the 72 "relevant"
+labels** — those labels were junk matches, which is the point.
+
+Because both the labels and the index changed, raw recall is not comparable across the two
+builds; the share of the achievable ceiling is. **0.1260 → 0.1289.** That is a rounding error,
+not an improvement. What the clean-up really bought is a higher ceiling (0.4954 → 0.5625,
+fewer junk labels crowding the five slots) and labels that mean what they say. The retrieval
+itself did not get better.
+
+### Prioritising Results and Methods (A4) — it made retrieval worse
+
+Same corpus, same labels, same model, same queries:
+
+| configuration | vector recall@5 | share of ceiling | final (after rerank) |
+|---|---|---|---|
+| no section filter | **0.0725** | **0.1289** | **0.0625** |
+| only Results + Methods + Abstract | 0.0433 | 0.0770 | 0.0267 |
+| weighted toward Results and Methods | 0.0433 | 0.0770 | 0.0458 |
+
+Both lose, and the cause is in the table above, not in the tuning: **the filter can reach only
+25 of the 55 relevant passages — 45.5%.** Introduction alone holds 32.7% of them, more than
+Results does. Papers restate a known interface in their introduction while citing the work that
+established it, and that sentence is often the cleanest statement of it in the whole paper. The
+weighted configuration lost for the same reason: down-weighting introduction to 0.8 demoted a
+third of the answers.
+
+**So section filtering is off by default, and so is full text.** Not because it could not be
+made to work — because on this corpus, with these labels, it was measured and it lost.
+
+A weighting fitted to the enrichment column above would score better. It is not in the code and
+no number from it is reported: those weights would be read off the same cases they were then
+scored on, which measures the fitting, not the retrieval.
+
+### Full text against abstracts, after all of this
+
+| corpus | labels | ceiling | vector | share of ceiling |
+|---|---|---|---|---|
+| abstracts | 15 | 0.9167 | **0.2500** | **0.2727** |
+| full text, junk removed | 55 | 0.5625 | 0.0725 | 0.1289 |
+
+Abstracts still win by more than 2× on the share of what is reachable. The full-text haystack
+grew roughly 50× while the needles grew under 4×. **Full text stays off by default** — the same
+conclusion as before the section work, now with the section hypothesis tested rather than
+assumed.
+
+*The `BAAI/bge-small-en-v1.5 [fulltext]` row in the table above was measured on the pre-A3
+corpus (72 labels, ceiling 0.4954) and is not comparable with the 55-label rows; it was not
+re-measured because it takes ~46 minutes and the default was already decided on the abstract
+corpus, where both models were measured identically.*
 
 ## 4. Final configuration and why
 

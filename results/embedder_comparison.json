@@ -211,31 +211,35 @@
       "model": "sentence-transformers/all-MiniLM-L6-v2",
       "dim": 384,
       "scorable_cases": 5,
-      "vector": 0.0624,
-      "keyword": 0.0499,
-      "fused_before_rerank": 0.0568,
-      "final": 0.0624,
-      "seconds": 120.4,
+      "section_config": "none",
+      "recall_ceiling": 0.5625,
+      "relevant_labels": 55,
+      "vector_share_of_ceiling": 0.1289,
+      "vector": 0.0725,
+      "keyword": 0.0658,
+      "fused_before_rerank": 0.0658,
+      "final": 0.0625,
+      "seconds": 69.9,
       "backend": "fastembed",
-      "measured_at": "2026-12-24T22:13:55Z",
+      "measured_at": "2026-12-24T23:57:53Z",
       "per_case": {
         "fat10_mad2": {
-          "vector": 0.1875,
-          "keyword": 0.125,
-          "fused_before_rerank": 0.125,
-          "final_after_rerank": 0.1875
+          "vector": 0.25,
+          "keyword": 0.16666666666666666,
+          "fused_before_rerank": 0.16666666666666666,
+          "final_after_rerank": 0.25
         },
         "cdk2_ccna2": {
-          "vector": 0.06896551724137931,
-          "keyword": 0.06896551724137931,
-          "fused_before_rerank": 0.10344827586206896,
-          "final_after_rerank": 0.06896551724137931
+          "vector": 0.05,
+          "keyword": 0.1,
+          "fused_before_rerank": 0.1,
+          "final_after_rerank": 0.0
         },
         "mdm2_p53": {
-          "vector": 0.05555555555555555,
-          "keyword": 0.05555555555555555,
-          "fused_before_rerank": 0.05555555555555555,
-          "final_after_rerank": 0.05555555555555555
+          "vector": 0.0625,
+          "keyword": 0.0625,
+          "fused_before_rerank": 0.0625,
+          "final_after_rerank": 0.0625
         },
         "pcna_cdn1a": {
           "vector": 0.0,
@@ -250,10 +254,7 @@
           "final_after_rerank": 0.0
         }
       },
-      "corpus": "fulltext",
-      "recall_ceiling": 0.4954,
-      "relevant_labels": 72,
-      "vector_share_of_ceiling": 0.126
+      "corpus": "fulltext"
     },
     "BAAI/bge-small-en-v1.5 [fulltext]": {
       "model": "BAAI/bge-small-en-v1.5",
@@ -302,11 +303,109 @@
       "recall_ceiling": 0.4954,
       "relevant_labels": 72,
       "vector_share_of_ceiling": 0.112
+    },
+    "sentence-transformers/all-MiniLM-L6-v2 [fulltext] [sections: results_methods]": {
+      "model": "sentence-transformers/all-MiniLM-L6-v2",
+      "dim": 384,
+      "scorable_cases": 5,
+      "section_config": "results_methods",
+      "recall_ceiling": 0.5625,
+      "relevant_labels": 55,
+      "vector_share_of_ceiling": 0.077,
+      "vector": 0.0433,
+      "keyword": 0.0533,
+      "fused_before_rerank": 0.07,
+      "final": 0.0267,
+      "seconds": 26.5,
+      "backend": "fastembed",
+      "measured_at": "2026-12-24T23:58:20Z",
+      "per_case": {
+        "fat10_mad2": {
+          "vector": 0.16666666666666666,
+          "keyword": 0.16666666666666666,
+          "fused_before_rerank": 0.25,
+          "final_after_rerank": 0.08333333333333333
+        },
+        "cdk2_ccna2": {
+          "vector": 0.05,
+          "keyword": 0.1,
+          "fused_before_rerank": 0.1,
+          "final_after_rerank": 0.05
+        },
+        "mdm2_p53": {
+          "vector": 0.0,
+          "keyword": 0.0,
+          "fused_before_rerank": 0.0,
+          "final_after_rerank": 0.0
+        },
+        "pcna_cdn1a": {
+          "vector": 0.0,
+          "keyword": 0.0,
+          "fused_before_rerank": 0.0,
+          "final_after_rerank": 0.0
+        },
+        "rash_raf1": {
+          "vector": 0.0,
+          "keyword": 0.0,
+          "fused_before_rerank": 0.0,
+          "final_after_rerank": 0.0
+        }
+      },
+      "corpus": "fulltext"
+    },
+    "sentence-transformers/all-MiniLM-L6-v2 [fulltext] [sections: weighted]": {
+      "model": "sentence-transformers/all-MiniLM-L6-v2",
+      "dim": 384,
+      "scorable_cases": 5,
+      "section_config": "weighted",
+      "recall_ceiling": 0.5625,
+      "relevant_labels": 55,
+      "vector_share_of_ceiling": 0.077,
+      "vector": 0.0433,
+      "keyword": 0.0658,
+      "fused_before_rerank": 0.08,
+      "final": 0.0458,
+      "seconds": 3.4,
+      "backend": "fastembed",
+      "measured_at": "2026-12-24T23:58:23Z",
+      "per_case": {
+        "fat10_mad2": {
+          "vector": 0.16666666666666666,
+          "keyword": 0.16666666666666666,
+          "fused_before_rerank": 0.25,
+          "final_after_rerank": 0.16666666666666666
+        },
+        "cdk2_ccna2": {
+          "vector": 0.05,
+          "keyword": 0.1,
+          "fused_before_rerank": 0.15,
+          "final_after_rerank": 0.0
+        },
+        "mdm2_p53": {
+          "vector": 0.0,
+          "keyword": 0.0625,
+          "fused_before_rerank": 0.0,
+          "final_after_rerank": 0.0625
+        },
+        "pcna_cdn1a": {
+          "vector": 0.0,
+          "keyword": 0.0,
+          "fused_before_rerank": 0.0,
+          "final_after_rerank": 0.0
+        },
+        "rash_raf1": {
+          "vector": 0.0,
+          "keyword": 0.0,
+          "fused_before_rerank": 0.0,
+          "final_after_rerank": 0.0
+        }
+      },
+      "corpus": "fulltext"
     }
   },
-  "corpus_built_at": "2026-12-24T20:21:19Z",
+  "corpus_built_at": "2026-12-24T23:46:43Z",
   "corpora": {
-    "fulltext": "2026-12-24T21:18:03Z",
+    "fulltext": "2026-12-24T23:46:43Z",
     "abstract": "2026-12-24T20:21:19Z"
   }
 }
