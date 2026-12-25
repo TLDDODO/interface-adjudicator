@@ -4,8 +4,8 @@ Starts from an empty uv cache (a stand-in for a clean container: the machine has
 nothing else of this project) and times the single command a new user runs, stopping the
 clock when the web client actually answers 200 at "/" - not when the process starts.
 
-    python scripts/measure_cold_start.py            # from the local wheel in dist/
-    python scripts/measure_cold_start.py --from-pypi  # once the package is published
+    python scripts/measure_cold_start.py              # from the published PyPI package
+    python scripts/measure_cold_start.py --from-wheel # from the local wheel in dist/
 
 Writes results/cold_start.json. README's numbers come from that file, never from a guess.
 """
@@ -99,19 +99,27 @@ def _caveats(from_pypi: bool) -> list[str]:
            "figure, so a slower link will give a larger one",
            f"uv was {'already installed' if shutil.which('uv') else 'not found'} on the "
            "measuring machine, and installing it is not included in the time"]
-    if not from_pypi:
-        out.append("the package is not published, so the PyPI path in `steps` is untested "
-                   "and only the local-wheel path has a measured number")
+    if from_pypi:
+        out.append("the timed command installs the published PyPI package "
+                   f"`{PACKAGE}` into a fresh uv cache")
+    else:
+        out.append("this run used a locally built wheel; the published PyPI path is "
+                   "measured with the default invocation of this script")
     return out
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--from-pypi", action="store_true",
-                    help="install from PyPI instead of the local wheel (needs it published)")
+                    help="install from PyPI (the default; kept so existing commands still work)")
+    ap.add_argument("--from-wheel", action="store_true",
+                    help="install from the local wheel in dist/ instead of PyPI")
     ap.add_argument("--port", type=int, default=8123)
     ap.add_argument("--timeout", type=float, default=300.0)
     args = ap.parse_args(argv)
+
+    if args.from_pypi and args.from_wheel:
+        raise SystemExit("choose either --from-pypi or --from-wheel, not both")
 
     if not shutil.which("uvx"):
         OUT.write_text(json.dumps({"status": "blocked", "reason": "uvx is not installed"},
@@ -119,26 +127,31 @@ def main(argv=None) -> int:
         print("BLOCKED: uvx is not installed; wrote", OUT)
         return 1
 
-    source = PACKAGE if args.from_pypi else str(_wheel())
+    from_pypi = not args.from_wheel
+    source = PACKAGE if from_pypi else str(_wheel())
     run = measure(source, args.port, args.timeout)
     # The step count is the list below, counted - not a number typed into a document.
-    steps = ["install uv (curl -LsSf https://astral.sh/uv/install.sh | sh)",
-             f"uvx --from {PACKAGE} interface-adjudicator-web"]
-    if not args.from_pypi:
+    if from_pypi:
         steps = ["install uv (curl -LsSf https://astral.sh/uv/install.sh | sh)",
-                 "git clone + python -m build --wheel (not needed once published)",
+                 f"uvx --from {PACKAGE} interface-adjudicator-web"]
+        not_timed = ["installing uv itself",
+                     "docker image builds (the container demo is a separate path)"]
+    else:
+        steps = ["install uv (curl -LsSf https://astral.sh/uv/install.sh | sh)",
+                 "git clone + python -m build --wheel",
                  "uvx --from ./dist/*.whl interface-adjudicator-web"]
+        not_timed = ["installing uv itself",
+                     "building the wheel",
+                     "docker image builds (the container demo is a separate path)"]
     out = {
         "status": "ok" if run["reached_200"] else "failed",
         # What the stopwatch covers, so the number is not read as more than it is.
         "timed": "the final command only: resolving and installing the package into a fresh "
                  "environment, starting the server, and polling until GET / answers 200",
-        "not_timed": ["installing uv itself",
-                      "building the wheel (not needed once the package is published)",
-                      "docker image builds (the container demo is a separate path)"],
-        "caveats": _caveats(args.from_pypi),
+        "not_timed": not_timed,
+        "caveats": _caveats(from_pypi),
         "measured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "source": "pypi" if args.from_pypi else "local wheel (package not published)",
+        "source": "pypi" if from_pypi else "local wheel",
         "uv_cache": "emptied before the run",
         "steps": steps,
         "step_count": len(steps),

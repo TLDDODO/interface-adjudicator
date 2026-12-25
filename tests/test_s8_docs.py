@@ -62,10 +62,10 @@ def test_numbers_come_only_from_the_json(tmp_path):
             r["cost_usd"] = 1.0
     _sandbox(tmp_path, mutate)
     _write_all(tmp_path)
-    readme, biz = _read(tmp_path / "README.md"), _read(tmp_path / "docs" / "business_case.md")
-    assert "**0.78**" in readme and "**0.12**" in readme and "| 0.61 |" in readme
+    results, biz = _read(tmp_path / "docs" / "results.md"), _read(tmp_path / "docs" / "business_case.md")
+    assert "**0.78**" in results and "**0.12**" in results and "| 0.61 |" in results
     assert "agent 0.78" in biz and "0.12" in biz
-    assert "0.43" not in readme and "0.43" not in biz       # the old value is gone
+    assert "0.43" not in results and "0.43" not in biz       # the old value is gone
 
 
 def test_business_case_states_manual_time_is_unmeasured():
@@ -98,8 +98,8 @@ def test_no_numbers_from_dry_run_blocked_or_missing_results(tmp_path, state):
     if state == "missing":
         (tmp_path / "results" / "benchmark.json").unlink()
     _write_all(tmp_path)
-    for rel, name in (("README.md", "BENCHMARK"), ("README.md", "KEYRESULTS"),
-                      ("README.md", "TRUTHROBUSTNESS"), ("README.md", "HEADLINE"),
+    for rel, name in (("docs/results.md", "BENCHMARK"), ("docs/results.md", "KEYRESULTS"),
+                      ("docs/results.md", "TRUTHROBUSTNESS"), ("README.md", "HEADLINE"),
                       ("docs/business_case.md", "BUSINESS"),
                       ("docs/rag_pipeline.md", "RAGFINDINGS")):
         block = re.search(rf"GENERATED:{name}:START -->\r?\n(.*?)\r?\n<!-- GENERATED:{name}:END",
@@ -129,11 +129,12 @@ def test_each_generated_marker_appears_exactly_once():
 
 
 def test_readme_status_matches_the_recorded_live_checks():
-    readme = _read(ROOT / "README.md")
+    status = (ROOT / "docs" / "status.md").read_text(encoding="utf-8")
+    history = (ROOT / "docs" / "history.md").read_text(encoding="utf-8")
     progress = (ROOT / "docs" / "progress.md").read_text(encoding="utf-8")
-    assert "2026-09-26" in readme and "PASSED 2/2" in progress          # the live checks it cites happened
-    assert "v1 → v2" in readme and "Honest status" in readme
-    assert "not walked through on a real Dify" in readme                 # unverified things stay marked
+    assert "2026-09-26" in status and "PASSED 2/2" in progress          # the live checks it cites happened
+    assert "v1 → v2" in history and "Honest status" in status
+    assert "not walked through on a real Dify" in status                 # unverified things stay marked
 
 
 def test_files_named_in_the_readme_exist():

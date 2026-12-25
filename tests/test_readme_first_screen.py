@@ -11,7 +11,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 README = (ROOT / "README.md").read_text(encoding="utf-8")
-FIRST_SCREEN = README.split("## Install from source")[0]
+FIRST_SCREEN = README.split("## Quick Start")[0]
 
 
 def _block(name: str, text: str = README) -> str:

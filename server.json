@@ -3,18 +3,18 @@
   "name": "io.github.TLDDODO/interface-adjudicator",
   "title": "Interface Adjudicator",
   "description": "Adjudicates protein-protein interfaces from PDBe, UniProt, MD and PubMed evidence",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "repository": {
-    "url": "https://github.com/TLDDODO/sv-agent-poc",
+    "url": "https://github.com/TLDDODO/interface-adjudicator",
     "source": "github"
   },
-  "websiteUrl": "https://github.com/TLDDODO/sv-agent-poc#readme",
+  "websiteUrl": "https://github.com/TLDDODO/interface-adjudicator#readme",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "interface-adjudicator",
-      "version": "2.0.2",
+      "version": "2.0.3",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
@@ -32,7 +32,7 @@
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "interface-adjudicator",
-      "version": "2.0.2",
+      "version": "2.0.3",
       "runtimeHint": "uvx",
       "transport": {
         "type": "streamable-http",
