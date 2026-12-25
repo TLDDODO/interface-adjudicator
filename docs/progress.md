@@ -1445,3 +1445,69 @@ budgets 按实测日志重校（不是手填）：`max_prompt_tokens` 280000 →
 
 失败分类重新生成：漏判 8 → **7**（span_exceeded=3, range_shift=4）。
 `pytest -q`：**720 passed, 5 skipped**。
+
+## 上游诊断：两个零相关段落的 case（本轮第 1 步，只报告未改码）
+
+完整报告 `results/empty_corpora_diagnosis.md`，复现 `python scripts/diagnose_empty_corpora.py`。
+
+**两个假设都不成立**，而且其中一个 case 卡在红线上。
+
+### 实际发出的 query 和取回的东西
+
+| case | query | 被泄漏过滤扣下 | 取回 | 含残基区间 |
+|---|---|---|---|---|
+| fat10_mad2 | `FAT10 MAD2 interaction ubiquitin-like domain` | 0 | 1 | **0** |
+| b2cl1_bak | `BCL2L1 BAK1 interaction binding region` | 3 | 5 | **0** |
+
+fat10_mad2 取回的那一篇**主题是对的**（PMID 25422469《Disruption of FAT10-MAD2 binding
+inhibits tumor progression》），只是不给残基编号。b2cl1_bak 那五篇是边缘货
+（p53 与 BAK、噬菌体展示筛选、terphenyl 拟肽、BH4 结构域）。
+
+### 不是 query 的问题——而且"加结构检索词"这条路是反效果
+每个 case 试了 7 个变体（最多各取 25 篇）：**加 `crystal structure` / `interface` /
+`residues` / `mutagenesis` 反而更差**——PubMed 对词做 AND，有两个变体直接返回 0 篇。
+放宽到 `FAT10`、`Bcl-xL Bak`、`BCL2L1 BAK1` 都能满额取回 25 篇，
+**仍然一篇摘要都不给残基区间**。
+
+### fat10_mad2 的真正原因是第三种：只检索摘要
+
+| case | 摘要 chunk | 全文 chunk | 含区间 | 标注相关（摘要→全文） |
+|---|---|---|---|---|
+| fat10_mad2 | 3 | 210 | 16 | **0 → 12** |
+| b2cl1_bak | 15 | 45 | 1 | **0 → 0** |
+
+信息在正文里，不在摘要里。全文通路 R6 那轮就建好了，只是没设为默认
+（冷建约一小时，7.5 MB 正文没提交）。这和 `retrieval_v2.md` §3 记录的独立一致。
+
+### b2cl1_bak：真正说了这个界面的文献，正是泄漏过滤扣下的那几篇（**在代码里查的**）
+`agent/leakage.py` 模块 docstring 原文：
+
+> For a benchmark pair the agent must not see ANY experimental complex of the two proteins,
+> **nor the papers that report them** … literature: PMIDs published for those entries are removed
+
+所以你提的第二条路——"PDB entry 自带 primary citation，那篇按定义在描述这个结构"——
+**正是这条规则明文禁止的**，不是解释出来的。本 case 被扣下的是：
+
+| PMID | 报告的 entry |
+|---|---|
+| **9020082** | **1BXL —— 本 case 的真值 entry** |
+| 22515821 | 2LP8 |
+| 27198225 | 5FMK |
+
+用 9020082 等于把"描述真值结构的那篇论文"递给 agent。
+真值数字来自 PDBe 接触计算而非文献，**并不能让这条路变安全**——那篇论文用文字陈述了界面，
+而这正是规则要防的泄漏（`benchmark_design.md` §5；CLAUDE.md 铁律"out of literature if it
+states the interface directly"）。**第二条路不走。**
+
+过滤之后 b2cl1_bak 剩下的确实薄：全文 46 个 chunk 总共 1 个残基区间（该配对开放获取覆盖差，
+而 cdk2_ccna2 / mdm2_p53 / rash_raf1 各有 1400+ chunk）。
+**这个 case 不削弱泄漏过滤就无解**，而削弱是红线，所以它保持无解，如实记录。
+
+### 对本轮开场前提的一处更正
+- **fat10_mad2 不在 benchmark 里**：它是 `cases/fat10_mad2.yaml`、`benchmark: false`，
+  被打分的是 `benchmark/` 下那 5 个文件。修好它改变的是案例研究，不是 benchmark 分数或 gap。
+- **b2cl1_bak 在 benchmark 里**，而它正是被泄漏过滤卡住的那个。
+
+所以两个空语料里，**一个动不了 benchmark 数字，另一个不越红线就修不了**。
+**修上游不会让现有 5 个 case 的 agent-vs-baseline gap 变大。** 仍然值得做
+（为案例研究，也为将来有开放获取全文的配对），但不是因为本轮开场的那个理由。
