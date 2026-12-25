@@ -22,7 +22,10 @@ def test_every_ubl1_copy_agrees():
     assert tools.get_expected_interface_region()["residue_range"] == list(NTERM_UBL_RANGE)
     assert tuple(adjudicate_md.EXPECTED["residue_range"]) == NTERM_UBL_RANGE
     assert adjudicate_md.DOMAINS[0][1:] == NTERM_UBL_RANGE
-    assert debate.DOMAINS[0][1:] == NTERM_UBL_RANGE
+    # debate.py no longer carries a domain table: its boundaries come from UniProt per
+    # accession, so there is no copy here left to agree or disagree with 6-81. The absence is
+    # the thing to pin - a reintroduced constant would be a stale copy by definition.
+    assert not hasattr(debate, "DOMAINS"), "debate.py must not hardcode domain boundaries"
     nb = json.load(open("notebooks/fat10_mad2_pipeline.ipynb", encoding="utf-8"))
     src = "".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
     assert re.search(r"\('UBL1 \(N-term\)',\s*6,\s*81\)", src)

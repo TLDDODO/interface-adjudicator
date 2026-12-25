@@ -32,11 +32,10 @@ def main(argv=None) -> int:
 
     case = case_mod.find_case(args.case)
     truth = (case.ground_truth or {}).get("interface_residues", {})
-    token = case_mod.set_active_case(case)
-    try:
-        result, transcript = run_agent.run(case.goal)
-    finally:
-        case_mod.reset_active_case(token)
+    # run() does `case = case or default_case()`, so the case MUST be passed in: setting the
+    # active case around the call is not enough - run() would override it with FAT10-MAD2 and
+    # the trace would show FAT10 tools answering a benchmark goal.
+    result, transcript = run_agent.run(case.goal, case=case)
 
     transcript = transcript or []
     print(f"=== {case.id}: {len(transcript)} transcript entries\n")

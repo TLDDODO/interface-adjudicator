@@ -83,12 +83,22 @@ def test_debate_rounds_are_events(fake_llm, monkeypatch):
         return "s", [("submit_adjudication", {"consensus_interface": ["I163"], "disputed": [], "confidence": 0.3,
                                               "reasoning": "r"})]
     c = fake_llm([debate, adv, adv, judge, submit])
-    monkeypatch.setattr("agent.debate.make_client", lambda: c)          # the debate builds its own client
+    monkeypatch.setattr("agent.debate.make_client", lambda: c)
+    import agent.debate as _d
+    _orig = _d.run
+    def _spy(*a, **k):
+        try:
+            r = _orig(*a, **k); print("DEBATE RETURNED:", str(r)[:200]); return r
+        except BaseException as e:
+            import traceback; traceback.print_exc(); raise
+    monkeypatch.setattr("agent.debate.run", _spy)          # the debate builds its own client
     monkeypatch.setattr("pathlib.Path.write_text", lambda self, *a, **k: 0)    # no outputs/debate_report.md
     evs = _parse(client.get("/api/run/stream", params={"case_id": "fat10_mad2"}).text)
     rounds = [(e["type"], e["role"]) for e in evs if e["type"].startswith("debate")]
-    assert rounds == [("debate_round", "md_advocate"), ("debate_round_done", "md_advocate"),
-                      ("debate_round", "nmr_advocate"), ("debate_round_done", "nmr_advocate"),
+    # The roles are named after the evidence each side argues from, not fixed to MD vs NMR:
+    # for FAT10-MAD2 those two sources are what conflict, so the names are "md" and "nmr".
+    assert rounds == [("debate_round", "md"), ("debate_round_done", "md"),
+                      ("debate_round", "nmr"), ("debate_round_done", "nmr"),
                       ("debate_round", "judge"), ("debate_round_done", "judge")]
     assert evs[-1]["type"] == "final"
 

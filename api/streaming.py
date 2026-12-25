@@ -31,11 +31,24 @@ _DOING = {
     "convene_debate": T("正在召集辩论:MD 一方、文献 / NMR 一方,再由裁判评判", "Convening a debate: MD side, literature / NMR side, then a judge"),
     "submit_adjudication": T("正在提交结论", "Submitting its conclusion"),
 }
+# Keyed by the evidence kind each side argues from, because the roles are no longer fixed to
+# MD vs NMR: a pair with no MD run gets advocates named after whatever two sources disagree.
 _ROLE = {
-    "md_advocate": (T("MD / 结构一方正在陈述理由", "The MD / structure advocate is making its case"),
-                    T("MD / 结构一方陈述完毕", "The MD / structure advocate has spoken")),
-    "nmr_advocate": (T("文献 / NMR 一方正在陈述理由", "The literature / NMR advocate is making its case"),
-                     T("文献 / NMR 一方陈述完毕", "The literature / NMR advocate has spoken")),
+    "md": (T("MD / 结构一方正在陈述理由", "The MD / structure advocate is making its case"),
+           T("MD / 结构一方陈述完毕", "The MD / structure advocate has spoken")),
+    "nmr": (T("文献 / NMR 一方正在陈述理由", "The literature / NMR advocate is making its case"),
+            T("文献 / NMR 一方陈述完毕", "The literature / NMR advocate has spoken")),
+    "literature": (T("文献一方正在陈述理由", "The literature advocate is making its case"),
+                   T("文献一方陈述完毕", "The literature advocate has spoken")),
+    "annotation": (T("序列注释一方正在陈述理由(UniProt 结构域边界)",
+                     "The sequence-annotation advocate is making its case (UniProt domain boundaries)"),
+                   T("序列注释一方陈述完毕", "The sequence-annotation advocate has spoken")),
+    "partner": (T("其他伙伴界面一方正在陈述理由(这个蛋白在别的复合物里用的那一面)",
+                  "The partner-interface advocate is making its case (the face this protein uses "
+                  "in complexes with other partners)"),
+                T("其他伙伴界面一方陈述完毕", "The partner-interface advocate has spoken")),
+    "structure": (T("结构一方正在陈述理由", "The structural advocate is making its case"),
+                  T("结构一方陈述完毕", "The structural advocate has spoken")),
     "judge": (T("裁判正在权衡两方(不宣布谁对,只评估矛盾并建议实验)",
                 "The judge is weighing both sides (no winner is declared; it assesses the contradiction and recommends an experiment)"),
               T("裁判已给出评估", "The judge has given its assessment")),
@@ -75,7 +88,12 @@ def present(e: dict) -> dict | None:
                 "text": T("结论里没有残基列表,已退回让它重新提交",
                           "The conclusion had no residue list, so it was sent back to be submitted again")}
     if t in ("debate_round", "debate_round_done"):
-        start, done = _ROLE[e["role"]]
+        # .get, not [], so an evidence kind added later degrades to a plain label instead of
+        # raising inside the event sink and silently killing the whole stream.
+        role = e["role"]
+        start, done = _ROLE.get(role, (
+            T(f"{role} 一方正在陈述理由", f"The {role} advocate is making its case"),
+            T(f"{role} 一方陈述完毕", f"The {role} advocate has spoken")))
         out = {"type": t, "round": e["round"], "role": e["role"], "text": start if t == "debate_round" else done}
         if t == "debate_round_done":
             out["excerpt"] = e.get("excerpt", "")           # the model's own words, untranslated
