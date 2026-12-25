@@ -797,3 +797,90 @@ Registry 还限制 description ≤ 100 字符（我们 81），也一并查。
 复现：`python scripts/verify_release.py`
 
 **测试**：617 passed, 5 skipped（离线、无 API key）。
+
+---
+
+## 本轮（判定修复）：把 benchmark 没中的蛋白级判定修掉
+
+### [x] 第 0 步 —— 逐个列出没中的判定
+
+新增 `scripts/run_failure_analysis_v2.py` → `results/failure_analysis_v2.md`。
+30 个蛋白级判定，**9 个没中**：span_exceeded=5、range_shift=4、no_evidence=0、parse_failure=0。
+每个都列出预测区间、|R|、分段数、真值区间、真值残基数、span(T)、recall、|R|/span(T)、具体原因。
+每个判定都**从 `agent/scoring.py` 重新算过**，不是读回 benchmark 里存的，算出来和存的不一致会单独
+报成 discrepancy —— 结果是 0 个。
+
+**决定性发现（脚本算的，不是看出来的）**：把每个没中的区间拿去和 UniProt feature 表比对 ——
+就是 `get_expected_interface_region` 发给 benchmark 配对的那张表，标着"annotations, NOT a known
+interface"。**9 个里有 6 个就是那张表上的标注**：
+
+| 这个区间是什么 | 个数 |
+|---|---|
+| 逐字照抄一条 UniProt feature 的范围 | 4 |
+| 横跨好几条 feature（取了最小外包区间） | 2 |
+| 和 feature 表对不上 | 3 |
+
+- RAF1 三次都是 `56-131` = Domain "RBD" **56-131**，一字不差
+- RASH `32-40` = Motif "Effector region" **32-40**，一字不差
+- BAK `70-137` / `74-185` = BH3/BH1(/BH2) 几条 motif 的**最小外包区间**
+
+**5 个 span_exceeded 的 recall 全在 0.867–1.000**：界面找到了，提交时提宽了。9 个没中的**全是单段**。
+
+新增 `scripts/trace_submission.py`，跑一个 case 并把证据和提交并排打印出来。在 rash_raf1 上，
+agent 自己写的是 `P04049: "57-90 (Ras-binding domain, RBD)"` —— **57-90 就是真值** —— 而被评分的
+提交是 56-131 那个结构域。**所以推导环节到了对的位置，是提交环节把它放宽了。**
+
+复现：`python scripts/run_failure_analysis_v2.py` ·
+`python scripts/trace_submission.py --case rash_raf1 --uniprot P04049`
+
+### [x] 第 1 步之一 —— 修提交环节（合并 / 解析）：机制上成功，总分没提高
+
+两处改动，不加工具、不加证据源、不改评分：
+
+1. `_PREDICTED_REGIONS` 的描述改成说清评分器真正奖励什么：每个接触残基连续段一条，
+   同一个蛋白可以也应该给多条（段与段之间的空隙不计分），不要从第一个接触点到最后一个接触点
+   连成一条，不要把 feature 表里的结构域/motif 范围当界面交上来。
+2. 新增 `check_predicted_regions()`，接在循环里**已有的** resubmit 路径上（原本就用于
+   consensus_interface 为空的那条）。不是非空数组、缺一个蛋白、start/end 读不出来、
+   正好等于一条 UniProt feature、或者一条区间罩住好几条标注 —— 都带着原因打回去，
+   **最多两次**，之后保留提交并标 `regions_unscorable`，**从不替它填残基**。
+
+它只读 agent 本来就被发过的那张 UniProt feature 表（从 `get_expected_interface_region` 自己的
+输出里截下来，不额外发网络请求），**从不看 ground truth**（这条是对解析后的代码体断言的，
+不是对 docstring）。
+
+有 4 个老测试提交的是"没有 predicted_regions"/空列表/正好是 mock 的 Domain "D1" 1-5 ——
+这三种本来就是不可评分或标注形状的，**是守卫第一次就抓到了自己的目标**，所以把那些 fake
+改成提交真实形状。
+
+**重跑 benchmark 的结果（如实报）**：
+
+| | 修之前 | 修之后 | 变化 |
+|---|---|---|---|
+| agent | 0.70 | **0.67** | **−0.03，没提高** |
+| baseline | 0.63 | 0.67 | +0.04（守卫碰不到 baseline，是噪声） |
+| 稳定性 | 0.73 | **0.93** | +0.20 |
+
+逐案例：**rash_raf1 0.33 → 0.83**（2/6 → 5/6 命中，就是冲着它去的那个案例，RAF1 三次都从
+"照抄 RBD 结构域"变成命中）、mdm2_p53 1.00 → 1.00、b2cl1_bak 0.67 → 0.50、
+cdk2_ccna2 0.67 → 0.50、pcna_cdn1a 0.83 → 0.50。
+
+**机制上完全奏效**：修之前 9 个没中的**全是单段**，修之后 10 个没中的**全是多段**（2–5 段），
+照抄结构域的行为消失了，span_exceeded 从 5 降到 3。**但它把失败类型换了个地方**：
+range_shift 从 4 升到 7。
+
+现在剩下的没中是"形状对了、位置不对"：
+
+- **CCNA2（3 次，recall 0.000–0.357）**：真值 173-317，agent 交的是 27-33、48-61、72-78…
+  —— 那正是 feature 表里的 `Region "Disordered" 26-45` 和 `55-75`。它还在跟着 feature 表走，
+  只是现在分段走。
+- **PCNA（3 次，recall 0.368–0.474）**：**全都卡在 0.5 这条线下面一点**。真值是 27-255 之间
+  散布的 38 个残基。而 P12004 的 feature 表上只有一条 `Region "Interaction with NUDT15" 7-100`
+  —— **那是另一个伙伴的结合位点**，agent 交的 41-47 就在它里面。
+- **BAK（3 次，recall 全是 1.000，但 |R|/span 2.38–4.31）**：真值 72-87（span 只有 16）。
+  agent 交的是 68-100 + 110-137 + 180-185，也就是 BH3 + BH1 + BH2 三条 motif 分段交。
+  **分段没救它，因为多出来的那两条 motif 本身就是错的，问题不在合并。**
+
+**提交格式现在是对的；剩下的是"选哪一段"，那是证据与推导的问题，不是格式问题。**
+
+复现：`python scripts/run_benchmark.py --runs 3` · `python scripts/run_failure_analysis_v2.py`
