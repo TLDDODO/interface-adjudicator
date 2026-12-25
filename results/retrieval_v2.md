@@ -272,7 +272,9 @@ corpus, where both models were measured identically.*
 | embedding model | **`sentence-transformers/all-MiniLM-L6-v2`** (changed from `BAAI/bge-small-en-v1.5`) | higher dense recall@5 on **both** corpora (0.2500 vs 0.2083 on abstracts, 0.0624 vs 0.0555 on full text) and about 20x faster to embed the same passages (8.6 s vs 109.8 s on the abstract corpus; 120 s vs 2796 s on the full-text one). One corpus alone would not justify a switch of 0.0417 — one passage — but the direction is the same on two independent corpora and the speed difference is large and consistent. |
 | biomedical embedding models | **not adopted** | MedCPT 0.1250, PubMedBERT 0.0417, SPECTER2 0.0417, all below both general models on the same corpus and labels. |
 | query prefix | follows the model | the instruction prefix is bge's, and applies only to `BAAI/bge*`; MiniLM is symmetric, so the switch turns it off automatically. |
-| literature corpus | **abstracts by default; Europe PMC full text available and off** | the table above: full text reaches 0.1260 of its achievable recall@5 against 0.2727 for abstracts. It is wired, tested and leak-filtered, so it can be turned on for a single query or a future section-aware retriever, but it does not become the default on this evidence. |
+| literature corpus | **abstracts by default; Europe PMC full text available and off** | section 3b: with the junk sections removed, full text reaches 0.1289 of its achievable recall@5 against 0.2727 for abstracts. It is wired, tested and leak-filtered, so it can be turned on for a single query, but it does not become the default on this evidence. |
+| junk sections (references, captions, acknowledgements, affiliations) | **excluded from the index** | kept out not because it raised recall — share of ceiling moved 0.1260 to 0.1289, a rounding error — but because 17 of 72 "relevant" labels were junk matches on page ranges and panel numbers. The index and the labels are now honest; see section 3b. |
+| section filtering / weighting | **off** | measured and lost: 0.0725 unfiltered against 0.0433 for both Results+Methods-only and Results-weighted. The filter can reach only 45.5% of the relevant passages, because introduction holds 32.7% of them. Section 3b has the cause. |
 | chunking | 700/140 for abstracts, 1600/320 for full text | a 700-character window over a whole paper splits a Results paragraph; the chunk statistics confirm no residue range was cut in either corpus. |
 | keyword arm | **kept on** | 0.0417 on abstracts, which is weak, but switching an arm off on 4 scorable cases would be fitting the pipeline to the corpus. |
 | cross-encoder rerank | **kept on** | it is what recovers the fused ranking: 0.0417 fused against 0.2500 after reranking on the abstract corpus. |
@@ -284,13 +286,25 @@ corpus, where both models were measured identically.*
   measured by the benchmark; see the note below.
 - **Open-access coverage is uneven**, so the full-text corpus is much deeper for three pairs
   and barely changed for two.
+- **Whether a better weighting exists.** One fitted to the enrichment figures in section 3b
+  would score higher, and is deliberately absent: it would be read off the same cases it was
+  then scored on. Establishing it needs cases held out from this measurement.
 
-### The benchmark was not re-run for this round
+### The benchmark was re-run, and the score did not go up
 
-The round's plan was "recall goes up, then re-run the benchmark". Recall did not go up: full
-text lowered it, and the model switch moves dense recall by one passage on the abstract
-corpus. What reaches the agent therefore changes very little, and the benchmark figures in
-[`README.md`](../README.md) still describe the default path. Re-running it would measure
-run-to-run noise against a change this small. If the embedding switch is to be credited with
-anything at the benchmark level, that is the measurement to make, and it is named here rather
-than quietly skipped.
+| | this run | previous | change |
+|---|---|---|---|
+| agent | **0.70** | 0.733 | −0.033 |
+| no-tool baseline | **0.63** | 0.667 | −0.037 |
+| agent − baseline | **+0.07** | +0.067 | unchanged |
+
+5 pairs × 3 runs × 2 arms, live, `deepseek-chat`, 2026-12-25T00:04:15Z. Both arms fell by about
+0.03 and the gap is the same; at this sample size that is run-to-run noise, which is the only
+reading the report itself permits. Reproduce with `python scripts/run_benchmark.py --runs 3`.
+
+**Nothing in this round raised the benchmark score, and nothing here claims it did.** The only
+default behaviour the retrieval work changed is the embedding model, switched on the previous
+round; section filtering and full text were both measured and left off. What this round bought
+is retrieval that is correctly wired — SPECTER2 was being measured without its adapter, and the
+embedding cache would have served one configuration's vectors for another's — and three
+hypotheses tested instead of assumed. Not a higher number.
