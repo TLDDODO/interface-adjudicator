@@ -199,7 +199,17 @@ def test_the_eval_records_the_spans_behind_an_extrinsic_flag(monkeypatch):
                             message=types.SimpleNamespace(content=body))],
                         usage=types.SimpleNamespace(prompt_tokens=1, completion_tokens=1))
 
-    questions = [{"case": "mdm2_p53", "question": "Which residues?", "pmids": ["1"],
+    # The question deliberately carries the passage's own keywords (MDM2, residues, bind).
+    # What this test checks is the span bookkeeping in score_answer - which spans the answer
+    # states, which the passages support, and which are therefore extrinsic - not how good
+    # the retrieval is at finding a passage. With the bare "Which residues?" it used before,
+    # nothing but the vector arm could retrieve this chunk, so the test silently required a
+    # downloaded embedding model; CLAUDE.md requires `pytest -q` to pass offline, and on CI
+    # the download is blocked by the suite's own network guard, so the chunk was never
+    # retrieved and every span came back empty. The keyword arm can find it now, and the
+    # assertions below are unchanged.
+    questions = [{"case": "mdm2_p53", "question": "Which MDM2 residues does p53 bind?",
+                  "pmids": ["1"],
                   "reference_spans": [[25, 104]], "reference_source": "test"}]
     out = ev.evaluate(questions, generate_for=("full",), client=FakeClient())
     gen = out["runs"][0]["per_question"][0]["generation"]
