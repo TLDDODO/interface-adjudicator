@@ -84,6 +84,20 @@ def _one(arm: str, case: Case, model: str, max_steps: int, log_path: Path, dry_r
             result, _ = baseline_mod.run_baseline(case, model=model)
         regions = (result or {}).get("predicted_regions")
         rec["predicted_regions"] = regions
+        # Whether the loop convened a debate for this run, and over what. Recorded per run so
+        # the report can say which cases trigger it instead of only that the feature exists.
+        rec["debate"] = [
+            {"uniprot": d.get("uniprot"),
+             "agreement": (d.get("conflict") or {}).get("agreement"),
+             "sides": [x.get("source_kind") for x in (d.get("conflict") or {}).get("sides", [])],
+             "summary": (d.get("conflict") or {}).get("summary"),
+             "verdict": {k: v for k, v in (d.get("verdict") or {}).items()
+                         if k in ("contradicts_literature_expectation",
+                                  "true_interface_experimentally_known",
+                                  "confidence_in_contradiction",
+                                  "confidence_in_which_side_is_right",
+                                  "recommendation", "status")}}
+            for d in ((result or {}).get("debate") or [])]
         if regions is None:
             rec["error"] = "no predicted_regions submitted"
     except Exception as exc:                       # an API/network failure is a failed run, not hidden
