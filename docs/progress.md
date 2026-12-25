@@ -1085,3 +1085,68 @@ case 会多 3 次 LLM 调用，成本和 token 都会再涨，这条只会更紧
 复现：`python scripts/run_benchmark.py --runs 3` ·
 `python scripts/check_budgets.py --suggest --factor 2.5` ·
 `python scripts/check_budgets.py --show-observed`
+
+## 扩到 25 个 case（本轮）—— S1 已交，S2 卡住，**两个阻塞都需要你定**
+
+### [x] S1 — 入选规则，单独 commit，写在看任何候选之前
+`docs/benchmark_design.md` 第 11 节。那个 commit（`c80678e`）**只动了这一个文件**：里面没有
+case 名单、没有 `PAIRS` 条目、没有任何 `benchmark/*.yaml`，因为写的时候一个候选都还没看。
+git 历史就是"规则在前"的证据。
+
+规则是机械可执行的：来源（PDBe search，恰好两个 UniProt accession、都是 reviewed 人类条目）；
+入选（X-ray ≤3.0 Å 或 Solution NMR；长度 50–1000；PISA 最大界面面积 ≥500 Å²；
+每个蛋白界面残基 ≥10）；排除（与现有 5 对重复、同一 accession 最多出现 2 次、
+同一 Pfam 家族最多 5 次）；排序（PDB ID 升序走，取满 20）。
+
+每个阈值都对着现有 5 个 case 给了理由，而不是为了放进某些东西而选：
+NMR 必须收，因为 1BXL 本来就在集合里；长度窗口 50–1000 两头都宽于实测的 164–648；
+面积下限 500 低于最小的 4G0N 614；残基下限 10 低于最小的 1YCR 12。
+
+### [x] S2 的脚本写好了，但**接受了 0 个**——原因不在新 case
+
+`scripts/select_benchmark_cases.py` 完整执行了规则。规则里除界面那两条外**全都跑通了**：
+前 121 个候选里，107 个因"不是恰好两个 accession"被排除、2 个因"不是 reviewed 人类条目"、
+1 个因"已在 benchmark 里"——§11.3 的排除逻辑行为正确。
+
+**但 PISA 的 XML 接口没了。**
+`https://www.ebi.ac.uk/pdbe/pisa/cgi-bin/interfaces.pisa?<pdb>` 现在返回一个 Angular 单页应用。
+**这不是新 case 的问题**：对 `4g0n`（已经在 benchmark 里的那个）返回的是同样的 HTML。
+也就是说 `build_evidence.py`——产出全部现有真值的那个脚本——**今天对任何 case 都跑不了**。
+
+**第二条路找到了，而且量过了**：PDBe graph API
+（`/pdbe/graph-api/uniprot/interface_residues/<acc>`，`agent/partners.py` 已经在用）。
+拿它和已提交的 PISA 真值比（只取真值那个条目）：
+
+| case | 蛋白 | PISA(真值) | graph API | 共享 | recall | precision |
+|---|---|---|---|---|---|---|
+| 4G0N | P01112 | 16 | 12 | 12 | 0.75 | **1.00** |
+| 4G0N | P04049 | 17 | 12 | 12 | 0.71 | **1.00** |
+| 1YCR | Q00987 | 26 | 17 | 17 | 0.65 | **1.00** |
+| 1YCR | P04637 | 12 | 11 | 11 | 0.92 | **1.00** |
+
+**precision 全是 1.00** —— graph API 的集合是 PISA 的**严格子集**，覆盖 65–92%。
+是更严的接触判定，不是互相矛盾的判定。
+
+### 为什么这件事我不能替你定
+
+本轮规定"新 case 真值用与现有 5 个完全相同的脚本生成"。这现在**不可能**了。三条路各自要付的代价：
+
+1. **只给 20 个新 case 用 graph API**：25 个 case 就不共用同一套真值方法。新 case 的 `T` 更小、
+   `span(T)` 更小，`2× span` 的上限更紧——**新 case 会系统性地比老 5 个难**，
+   25 个 case 的平均分等于拿两把不同的尺子量出来的数。
+2. **25 个全部用 graph API 重算**：集合内部一致了，但**现有 5 个的真值会变**，
+   它们的分数会因为跟 agent 毫无关系的原因移动；而且会作废本项目一直在跟踪的
+   0.80 → 0.733 这条对比，并改写设计文档 §9 钉死的真值。
+3. **从 mmCIF 坐标按距离阈值自己算接触**：又是第三种方法，这个仓库从来没用过。
+
+**只有第 2 条能让 25 个 case 内部自洽，而它恰恰也是会改写已提交真值的那一条。** 这是你的决定。
+
+### 另一个阻塞：余额只够三分之一
+
+按 `results/benchmark.json` 里实测的单次成本（agent $0.00722、baseline $0.000059）估：
+**475 次 agent + 100 次 baseline = $3.437**，约 75 分钟。
+`GET api.deepseek.com/user/balance` 当时返回 **CNY 8.29**（≈$1.15），**约为所需的三分之一**。
+按本轮"余额不够就先停"的规定，没有启动任何 LLM 步骤；只做了不花钱的 S1 和 S2 脚本。
+
+明细见 `results/blocked.md`。`pytest -q`：**689 passed, 5 skipped**。
+复现：`python scripts/select_benchmark_cases.py --n 20`
