@@ -10,6 +10,7 @@ from .cases import Case, default_case, find_case, reset_active_case, set_active_
 from . import events, leakage
 
 from .tools import TOOLS, DISPATCH, tools_for, check_predicted_regions
+from . import debate as debate_mod
 from .skills import load_skill
 from .runlog import RunRecorder
 
@@ -39,7 +40,8 @@ PAIR_PROMPT = load_skill("pair_investigator",
 
 
 def run(user_goal: str, model: str = MODEL, max_steps: int = 16, verbose: bool = True,
-        case: Case | None = None, adaptive: bool | None = None):
+        case: Case | None = None, adaptive: bool | None = None,
+        debate_on_conflict: bool = True):
     """`adaptive=False` restores the scripted flow: no evidence state fed back, no
     self-chosen stop, no repeat guard. Default comes from $AGENT_ADAPTIVE."""
     case = case or default_case()
@@ -47,7 +49,8 @@ def run(user_goal: str, model: str = MODEL, max_steps: int = 16, verbose: bool =
     leakage.clear_cache()                       # the leak filter's live PDBe lookups are per run
     try:
         return _loop(user_goal, model, max_steps, verbose, case,
-                     ADAPTIVE_DEFAULT if adaptive is None else adaptive)
+                     ADAPTIVE_DEFAULT if adaptive is None else adaptive,
+                     debate_on_conflict=debate_on_conflict)
     finally:
         reset_active_case(token)
 
@@ -189,7 +192,7 @@ def _md_seen(transcript: list) -> bool:
 
 
 def _loop(user_goal: str, model: str, max_steps: int, verbose: bool, case: Case,
-          adaptive: bool = False):
+          adaptive: bool = False, debate_on_conflict: bool = True):
     tools = tools_for(case)
     client = make_client()
     messages = [
@@ -365,6 +368,38 @@ def _loop(user_goal: str, model: str, max_steps: int, verbose: bool, case: Case,
         transcript.append(entry)
         if done:
             break
+
+    # The loop convenes the debate itself. It used to be only a line in the system prompt
+    # ("call convene_debate if the evidence conflicts"), which left it to the model to notice a
+    # conflict and choose the tool - on the benchmark pairs it never did. Now the collected
+    # evidence is checked for two sources whose claimed regions share no residue, and when one
+    # is found the debate is called in code. No new evidence is fetched: detect_conflict reads
+    # the transcript that already exists.
+    debates = []
+    if debate_on_conflict:
+        for accession in [a for a in (case.uniprot_a, case.uniprot_b) if a]:
+            try:
+                conflict = debate_mod.detect_conflict(transcript, accession)
+            except Exception as exc:                      # a detector bug must not lose the run
+                events.emit("debate_skipped", uniprot=accession, reason=type(exc).__name__)
+                continue
+            if not conflict:
+                continue
+            events.emit("conflict_detected", uniprot=accession, summary=conflict["summary"],
+                        sides=[s["source_kind"] for s in conflict["sides"]])
+            try:
+                verdict = debate_mod.run(conflict)
+            except Exception as exc:
+                # An unreachable judge degrades to a recorded pending, like any other source.
+                verdict = {"status": "pending", "real": False,
+                           "note": f"the debate could not be held: {type(exc).__name__}"}
+            debates.append({"uniprot": accession, "conflict": conflict, "verdict": verdict})
+    if debates:
+        transcript.append({"step": "debate", "actions": [
+            {"tool": "convene_debate", "args": {"uniprot": d["uniprot"]}, "result": d["verdict"]}
+            for d in debates]})
+        if isinstance(result, dict):
+            result["debate"] = debates
 
     final = evidence_state(transcript, case)
     rec.stop_reason("adaptive" if adaptive else "scripted",

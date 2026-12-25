@@ -177,13 +177,15 @@ def run(conflict: dict | None = None):
     """
     from . import events
     conflict = conflict or fat10_conflict()
-    client = make_client()
     facts = evidence_bundle(conflict)
     sides = facts["sides"]
     if len(sides) < 2:
+        # Checked before the client is built: one side is a statement, not a debate, and
+        # there is nothing for a judge to weigh.
         return {"status": "pending", "real": False,
                 "note": "a debate needs two conflicting sides; "
                         f"{len(sides)} was supplied"}
+    client = make_client()
     rec = RunRecorder("debate", MODEL, DEBATE_GOAL)
 
     arguments = []
