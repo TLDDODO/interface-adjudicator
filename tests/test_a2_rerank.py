@@ -32,7 +32,7 @@ def _chunks(n):
 def test_the_highest_scoring_candidate_comes_first(monkeypatch):
     """Ascending order is the classic sign error: it puts the worst candidate at rank 1."""
     fake = _FakeCrossEncoder([0.1, 9.0, 0.5])
-    monkeypatch.setattr(rag, "_reranker", lambda: fake)
+    monkeypatch.setattr(rag, "_reranker", lambda name=None: fake)
     out = rag.rerank("q", _chunks(3), k=3)
     assert [c["id"] for c, _ in out] == ["p1", "p2", "p0"]
     assert [s for _, s in out] == [9.0, 0.5, 0.1], "scores must come back descending"
@@ -42,13 +42,13 @@ def test_negative_scores_are_ordered_the_same_way(monkeypatch):
     """ms-marco cross-encoders emit logits, which are often negative. Sorting must not depend
     on the sign."""
     fake = _FakeCrossEncoder([-8.0, -1.0, -4.0])
-    monkeypatch.setattr(rag, "_reranker", lambda: fake)
+    monkeypatch.setattr(rag, "_reranker", lambda name=None: fake)
     assert [c["id"] for c, _ in rag.rerank("q", _chunks(3), k=3)] == ["p1", "p2", "p0"]
 
 
 def test_the_query_is_passed_as_the_query_and_documents_as_documents(monkeypatch):
     fake = _FakeCrossEncoder([1.0, 2.0])
-    monkeypatch.setattr(rag, "_reranker", lambda: fake)
+    monkeypatch.setattr(rag, "_reranker", lambda name=None: fake)
     rag.rerank("the question", _chunks(2), k=2)
     assert fake.calls[0]["query"] == "the question"
     assert fake.calls[0]["documents"] == ["passage 0", "passage 1"]
@@ -56,7 +56,7 @@ def test_the_query_is_passed_as_the_query_and_documents_as_documents(monkeypatch
 
 def test_only_k_candidates_are_returned_and_they_are_the_top_k(monkeypatch):
     fake = _FakeCrossEncoder([1.0, 5.0, 3.0, 2.0])
-    monkeypatch.setattr(rag, "_reranker", lambda: fake)
+    monkeypatch.setattr(rag, "_reranker", lambda name=None: fake)
     out = rag.rerank("q", _chunks(4), k=2)
     assert [c["id"] for c, _ in out] == ["p1", "p2"]
 
@@ -71,7 +71,8 @@ def test_the_configured_model_is_a_cross_encoder_reranker():
 
 def test_an_empty_candidate_list_is_not_sent_to_the_model(monkeypatch):
     monkeypatch.setattr(rag, "_reranker",
-                        lambda: (_ for _ in ()).throw(AssertionError("must not be called")))
+                        lambda name=None: (_ for _ in ()).throw(
+                            AssertionError("must not be called")))
     assert rag.rerank("q", [], k=5) == []
 
 
@@ -90,3 +91,81 @@ def test_the_real_cross_encoder_promotes_the_passage_that_answers_the_question()
                      others + [answering], k=4)
     assert out[0][0]["id"] == "gold", [(c["id"], s) for c, s in out]
     assert out[0][1] > out[1][1]
+
+
+# --- the rerank score cache -------------------------------------------------------------
+def _cached_fake(calls):
+    class F:
+        def rerank(self, query, texts):
+            calls.append((query, tuple(texts)))
+            return [float(len(t)) for t in texts]
+    return F()
+
+
+def _cache_chunks(n=3):
+    return [{"id": f"p#{i}", "text": "x" * (i + 1)} for i in range(n)]
+
+
+def test_scores_are_cached_and_the_model_is_not_called_twice(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(rag, "RERANK_CACHE_DIR", str(tmp_path))
+    monkeypatch.setattr(rag, "_reranker", lambda name=None: _cached_fake(calls))
+    first = rag.rerank("q", _cache_chunks(), k=2)
+    second = rag.rerank("q", _cache_chunks(), k=2)
+    assert len(calls) == 1, "the second call should have been served from the cache"
+    assert [c["id"] for c, _ in first] == [c["id"] for c, _ in second]
+
+
+def test_the_cache_key_covers_the_rerank_model_name(monkeypatch, tmp_path):
+    """The point of the key: scores from one reranker must never be served for another."""
+    monkeypatch.setattr(rag, "RERANK_CACHE_DIR", str(tmp_path))
+    a = rag._rerank_cache_path("Xenova/ms-marco-MiniLM-L-6-v2", "q", ["one", "two"])
+    b = rag._rerank_cache_path("some/other-reranker", "q", ["one", "two"])
+    assert a != b
+
+
+def test_the_cache_key_covers_the_query_and_the_texts(monkeypatch, tmp_path):
+    """A cross-encoder scores (query, passage) pairs, so unlike an embedding batch the query
+    is part of what was computed."""
+    monkeypatch.setattr(rag, "RERANK_CACHE_DIR", str(tmp_path))
+    m = rag.RERANK_MODEL
+    base = rag._rerank_cache_path(m, "q", ["one", "two"])
+    assert base != rag._rerank_cache_path(m, "other question", ["one", "two"])
+    assert base != rag._rerank_cache_path(m, "q", ["one", "three"])
+    assert base != rag._rerank_cache_path(m, "q", ["two", "one"]), "order is part of the batch"
+
+
+def test_caching_is_off_unless_a_directory_is_set(monkeypatch):
+    monkeypatch.setattr(rag, "RERANK_CACHE_DIR", None)
+    assert rag._rerank_cache_path(rag.RERANK_MODEL, "q", ["one"]) is None
+
+
+def test_a_corrupt_cache_entry_falls_back_to_the_model(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(rag, "RERANK_CACHE_DIR", str(tmp_path))
+    monkeypatch.setattr(rag, "_reranker", lambda name=None: _cached_fake(calls))
+    path = rag._rerank_cache_path(rag.RERANK_MODEL, "q", [c["text"] for c in _cache_chunks()])
+    path.write_bytes(b"not a numpy file")
+    assert len(rag.rerank("q", _cache_chunks(), k=3)) == 3
+    assert len(calls) == 1, "a corrupt entry must be recomputed, not raised on"
+
+
+def test_a_cache_entry_of_the_wrong_length_is_not_used(monkeypatch, tmp_path):
+    """A short write or a hash collision must not silently pair the wrong scores."""
+    import numpy as np
+    calls = []
+    monkeypatch.setattr(rag, "RERANK_CACHE_DIR", str(tmp_path))
+    monkeypatch.setattr(rag, "_reranker", lambda name=None: _cached_fake(calls))
+    path = rag._rerank_cache_path(rag.RERANK_MODEL, "q", [c["text"] for c in _cache_chunks()])
+    np.save(path, np.asarray([1.0], dtype="float32"))
+    assert len(rag.rerank("q", _cache_chunks(), k=3)) == 3
+    assert len(calls) == 1
+
+
+def test_the_candidate_pool_default_is_recorded_as_measured(monkeypatch):
+    """Enlarging the pool was tried and gave nothing (results/retrieval_depth.md). The default
+    stays at 20 and the reason is in the source, so it is not re-tried as if it were untested."""
+    monkeypatch.delenv("RAG_CANDIDATES", raising=False)
+    assert rag.RagConfig().candidates == 20
+    src = Path(rag.__file__).read_text(encoding="utf-8")
+    assert "retrieval_depth.md" in src

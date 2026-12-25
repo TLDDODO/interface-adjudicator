@@ -1,0 +1,226 @@
+{
+  "corpus_cache_built_at": "2026-12-24T20:21:19Z",
+  "embed_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "rerank_model": "Xenova/ms-marco-MiniLM-L-6-v2",
+  "top_k": 5,
+  "config_candidates": 50,
+  "n_cases_scored": 4,
+  "n_cases_total": 6,
+  "skipped": [
+    {
+      "case": "fat10_mad2",
+      "n_chunks": 3,
+      "why": "no passage in this corpus states a span overlapping the reference"
+    },
+    {
+      "case": "b2cl1_bak",
+      "n_chunks": 15,
+      "why": "no passage in this corpus states a span overlapping the reference"
+    }
+  ],
+  "cases": [
+    {
+      "case": "cdk2_ccna2",
+      "n_chunks": 79,
+      "n_relevant": 1,
+      "ranks_of_relevant": [
+        11
+      ],
+      "dense": {
+        "r@5": 0.0,
+        "r@10": 0.0,
+        "r@20": 1.0,
+        "r@50": 1.0,
+        "r@100": 1.0
+      },
+      "reranked": {
+        "20": {
+          "pool_requested": 20,
+          "pool_used": 20,
+          "recall_in_pool": 1.0,
+          "recall@5_after_rerank": 0.0,
+          "recall@5_pool_unreranked": 0.0,
+          "changed_top_k": true
+        },
+        "50": {
+          "pool_requested": 50,
+          "pool_used": 50,
+          "recall_in_pool": 1.0,
+          "recall@5_after_rerank": 0.0,
+          "recall@5_pool_unreranked": 0.0,
+          "changed_top_k": true
+        },
+        "100": {
+          "pool_requested": 100,
+          "pool_used": 79,
+          "recall_in_pool": 1.0,
+          "recall@5_after_rerank": 0.0,
+          "recall@5_pool_unreranked": 0.0,
+          "changed_top_k": true
+        }
+      }
+    },
+    {
+      "case": "mdm2_p53",
+      "n_chunks": 77,
+      "n_relevant": 6,
+      "ranks_of_relevant": [
+        1,
+        4,
+        8,
+        26,
+        50,
+        51
+      ],
+      "dense": {
+        "r@5": 0.3333,
+        "r@10": 0.5,
+        "r@20": 0.5,
+        "r@50": 0.8333,
+        "r@100": 1.0
+      },
+      "reranked": {
+        "20": {
+          "pool_requested": 20,
+          "pool_used": 20,
+          "recall_in_pool": 0.5,
+          "recall@5_after_rerank": 0.1667,
+          "recall@5_pool_unreranked": 0.3333,
+          "changed_top_k": true
+        },
+        "50": {
+          "pool_requested": 50,
+          "pool_used": 50,
+          "recall_in_pool": 0.8333,
+          "recall@5_after_rerank": 0.3333,
+          "recall@5_pool_unreranked": 0.3333,
+          "changed_top_k": true
+        },
+        "100": {
+          "pool_requested": 100,
+          "pool_used": 77,
+          "recall_in_pool": 1.0,
+          "recall@5_after_rerank": 0.3333,
+          "recall@5_pool_unreranked": 0.3333,
+          "changed_top_k": true
+        }
+      }
+    },
+    {
+      "case": "pcna_cdn1a",
+      "n_chunks": 89,
+      "n_relevant": 6,
+      "ranks_of_relevant": [
+        1,
+        36,
+        38,
+        45,
+        47,
+        64
+      ],
+      "dense": {
+        "r@5": 0.1667,
+        "r@10": 0.1667,
+        "r@20": 0.1667,
+        "r@50": 0.8333,
+        "r@100": 1.0
+      },
+      "reranked": {
+        "20": {
+          "pool_requested": 20,
+          "pool_used": 20,
+          "recall_in_pool": 0.1667,
+          "recall@5_after_rerank": 0.1667,
+          "recall@5_pool_unreranked": 0.1667,
+          "changed_top_k": true
+        },
+        "50": {
+          "pool_requested": 50,
+          "pool_used": 50,
+          "recall_in_pool": 0.8333,
+          "recall@5_after_rerank": 0.0,
+          "recall@5_pool_unreranked": 0.1667,
+          "changed_top_k": true
+        },
+        "100": {
+          "pool_requested": 100,
+          "pool_used": 89,
+          "recall_in_pool": 1.0,
+          "recall@5_after_rerank": 0.0,
+          "recall@5_pool_unreranked": 0.1667,
+          "changed_top_k": true
+        }
+      }
+    },
+    {
+      "case": "rash_raf1",
+      "n_chunks": 78,
+      "n_relevant": 2,
+      "ranks_of_relevant": [
+        4,
+        9
+      ],
+      "dense": {
+        "r@5": 0.5,
+        "r@10": 1.0,
+        "r@20": 1.0,
+        "r@50": 1.0,
+        "r@100": 1.0
+      },
+      "reranked": {
+        "20": {
+          "pool_requested": 20,
+          "pool_used": 20,
+          "recall_in_pool": 1.0,
+          "recall@5_after_rerank": 0.5,
+          "recall@5_pool_unreranked": 0.5,
+          "changed_top_k": true
+        },
+        "50": {
+          "pool_requested": 50,
+          "pool_used": 50,
+          "recall_in_pool": 1.0,
+          "recall@5_after_rerank": 0.5,
+          "recall@5_pool_unreranked": 0.5,
+          "changed_top_k": true
+        },
+        "100": {
+          "pool_requested": 100,
+          "pool_used": 78,
+          "recall_in_pool": 1.0,
+          "recall@5_after_rerank": 0.5,
+          "recall@5_pool_unreranked": 0.5,
+          "changed_top_k": true
+        }
+      }
+    }
+  ],
+  "ceiling_recall_at_k": 0.9167,
+  "dense_mean": {
+    "r@5": 0.25,
+    "r@10": 0.4167,
+    "r@20": 0.6667,
+    "r@50": 0.9166,
+    "r@100": 1.0
+  },
+  "reranked_mean": {
+    "20": {
+      "recall_in_pool": 0.6667,
+      "after_rerank": 0.2083,
+      "pool_unreranked": 0.25,
+      "changed_top_k": 4
+    },
+    "50": {
+      "recall_in_pool": 0.9166,
+      "after_rerank": 0.2083,
+      "pool_unreranked": 0.25,
+      "changed_top_k": 4
+    },
+    "100": {
+      "recall_in_pool": 1.0,
+      "after_rerank": 0.2083,
+      "pool_unreranked": 0.25,
+      "changed_top_k": 4
+    }
+  }
+}

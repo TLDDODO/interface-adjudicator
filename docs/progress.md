@@ -1297,3 +1297,75 @@ commit `0d79680`，message：
 `test_s8_docs` 的"结果不可用时必须哑掉"守卫把新块也纳入了。
 
 `pytest -q`：**707 passed, 5 skipped**；`generate_docs.py --check`：up to date。
+
+## dense recall 攻关（本轮，没跑 LLM，没跑 benchmark）
+
+### [x] 1 — 查 rerank 到底接没接上：**接了，而且在跑**（只报告，没改代码）
+commit `ccbbd09`，完整代码路径在 `results/rerank_wiring.md`：
+
+| 环节 | 位置 |
+|---|---|
+| 模型加载 | `rag.py:450` `_reranker()` → `TextCrossEncoder`（本地，不调 LLM） |
+| 模型名 | `rag.py:53` `Xenova/ms-marco-MiniLM-L-6-v2` |
+| 打分 | `rag.py:457` `rerank()` |
+| 开关 | `rag.py:90` `use_rerank` 默认 **True** |
+| 调用点 | `rag.py:669` `retrieve()` 内 |
+| 消费 | `rag.py:674` |
+| 生产路径 | `literature.py:279` 用默认 config，所以 rerank 开着 |
+
+**没有被绕过。** 唯一的跳过路径是 fastembed 缺失或调用抛错，两者都会写进 `notes`，
+本环境 `available()` 全 True。而且 `rag_metrics.md` 里 `full` 配置
+"top-k changed by rerank = **5/6**"、`no_rerank` = 0/6 ——没接上的 stage 改不动 5 个 top-k。
+
+**真正的瓶颈（离线实测，`corpus_cache.json`，无 PubMed 无 LLM）**：
+
+| | r@5 | r@10 | r@20 | r@50 | r@100 |
+|---|---|---|---|---|---|
+| dense 平均 | **0.250** | 0.417 | 0.667 | **0.917** | 1.000 |
+
+`r@5 = 0.250` 和已发布的 0.25 完全对上，所以这一行其余的数可信。
+相关段落**不是检索不到**，而是排在第 8–64 位。候选池默认 20，
+所以重排器拿到手的池子只含 0.667 的相关段落。
+
+**两条上限先说清楚**：top-5 装不下 6 个相关段落，本集合 recall@5 的天花板是 **0.917**；
+另有 2/6 的 case 语料里**一个相关段落都没有**（fat10_mad2 0/3、b2cl1_bak 0/15），
+recall 无定义、被排除——这就是表里的 "4/6 scored"，任何检索改动都够不着。
+
+### [x] 2 — 放大候选池 + 重排缓存
+- `rerank()` 加磁盘缓存，**key 覆盖重排模型名**（和 embedding 缓存同一套做法），
+  另含 query 和候选文本——cross-encoder 打的是 (query, passage) 对，query 是算出来的东西的一部分。
+  `RAG_RERANK_CACHE` 未设则不缓存。`_reranker(name)` 按名字缓存模型，便于比较两个重排器。
+- 新增 `RAG_RERANK_MODEL` / `config.rerank_model`。
+
+### [x] 3 — 三档离线实测：**放大没有提升，重排反而略降**
+
+`python scripts/measure_retrieval_depth.py`（`results/retrieval_depth.{json,md}`）：
+
+| 候选池 | 池内相关段落 | recall@5 未重排 | **recall@5 重排后** | top-5 被改 |
+|---|---|---|---|---|
+| top-20 | 0.667 | 0.250 | **0.208** | 4/4 |
+| top-50 | 0.917 | 0.250 | **0.208** | 4/4 |
+| top-100 | 1.000 | 0.250 | **0.208** | 4/4 |
+
+**池子从 20 放到 100，重排后的 recall 一动不动，而且 0.208 低于不重排的 0.250。**
+没有调参去凑。
+
+重排器本身是对的，验证过：对一条含 MDM2 25-109 / p53 17-29 的段落打 **+8.47**，
+对两条无关段落打 −11.28 / −11.35，高分 = 更相关、排序方向正确。
+
+**为什么放大没用**（诊断，不是调参）：标注里的"相关"是
+*"段落陈述了与参考界面重叠的残基区间"*，而 cross-encoder 排的是**主题相关度**。
+pcna_cdn1a 的 89 个 chunk 里只有 **8 个**含残基区间模式，6 个被标为相关；
+重排后的 top-5 里含区间的只有 1 个、标注相关的 **0 个**。
+两个目标不是一回事——它把"在谈 PCNA–p21"的段落排上来，不管它有没有给数字。
+
+**按项目自己的规矩（T10："没提升就删掉代码，记下 tried, no gain"），
+候选池默认改回 20**：放大后 recall 完全没动，却要多付 2.5 倍 cross-encoder 开销。
+旋钮保留（`RAG_CANDIDATES`），理由写进了源码注释，免得当成没试过的事再试一遍。
+缓存保留——那是纯基建，不改行为。
+
+`pytest -q`：**714 passed, 5 skipped**（新增 7 条：缓存命中、key 覆盖模型名/query/文本顺序、
+未设目录则不缓存、损坏条目回退、长度不符不采用、默认值 20 有据可查）。
+
+**仍未解决**：recall@5 = 0.250，天花板 0.917。数据说瓶颈不在池子大小、也不在重排是否接上，
+而在**重排目标与标注定义不一致**。下一步该动的是那里，不是池子。

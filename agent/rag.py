@@ -93,7 +93,14 @@ class RagConfig:
                              or EMBED_MODEL)
     query_prefix: bool = field(default_factory=lambda: _flag("RAG_QUERY_PREFIX", True))
     top_k: int = field(default_factory=lambda: _int("RAG_TOP_K", 5))
+    # Stays 20. Enlarging the pool was tried and measured: top-20/50/100 put 0.667/0.917/1.000
+    # of the relevant passages into the reranker's hands and recall@5 after reranking was
+    # 0.208 at all three (results/retrieval_depth.md). The reranker cannot convert a larger
+    # pool, so a larger default would buy nothing and cost 2.5x the cross-encoder work. The
+    # knob is kept so the measurement can be rerun: RAG_CANDIDATES.
     candidates: int = field(default_factory=lambda: _int("RAG_CANDIDATES", 20))
+    rerank_model: str = field(default_factory=lambda: os.environ.get("RAG_RERANK_MODEL")
+                              or RERANK_MODEL)
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -447,17 +454,67 @@ def fuse(*ranked_lists, k: int = 60) -> list[tuple[dict, float]]:
 
 
 # --- stage 5: rerank ---------------------------------------------------------------------------
-def _reranker():
-    if "rerank" not in _MODELS:
+def _reranker(name: str | None = None):
+    name = name or RERANK_MODEL
+    key = f"rerank:{name}"                     # keyed by name: a comparison loads two of them
+    if key not in _MODELS:
         from fastembed.rerank.cross_encoder import TextCrossEncoder
-        _MODELS["rerank"] = TextCrossEncoder(RERANK_MODEL)
-    return _MODELS["rerank"]
+        _MODELS[key] = TextCrossEncoder(name)
+    return _MODELS[key]
 
 
-def rerank(query: str, candidates: list[dict], k: int) -> list[tuple[dict, float]]:
+RERANK_CACHE_DIR = os.environ.get("RAG_RERANK_CACHE")      # unset = no caching
+
+
+def _rerank_cache_path(model: str, query: str, texts: list[str]):
+    """Where a batch of cross-encoder scores is cached, or None when caching is off.
+
+    Keyed the same way as the embedding cache, and for the same reason: the key covers the
+    **reranker's model name** as well as the query and the exact candidate texts, so scores
+    from one reranker are never served for another. A cross-encoder scores (query, passage)
+    pairs, so the query is part of the key in a way it is not for an embedding batch.
+    """
+    if not RERANK_CACHE_DIR:
+        return None
+    h = hashlib.sha256(model.encode())
+    h.update(b"\x00?")
+    h.update(query.encode())
+    for t in texts:
+        h.update(b"\x00")
+        h.update(t.encode())
+    d = Path(RERANK_CACHE_DIR)
+    d.mkdir(parents=True, exist_ok=True)
+    return d / f"{h.hexdigest()[:32]}.npy"
+
+
+def rerank(query: str, candidates: list[dict], k: int, *, model: str | None = None
+           ) -> list[tuple[dict, float]]:
+    """Reorder `candidates` by a cross-encoder and return the best `k`.
+
+    The pool handed in is deliberately larger than `k`: a passage the dense arm ranked 30th
+    can only reach the top-k if it is in the pool at all (results/rerank_wiring.md).
+    """
+    import numpy as np
     if not candidates:
         return []
-    scores = list(_reranker().rerank(query, [c["text"] for c in candidates]))
+    name = model or RERANK_MODEL
+    texts = [c["text"] for c in candidates]
+    path = _rerank_cache_path(name, query, texts)
+    scores = None
+    if path is not None and path.exists():
+        try:
+            scores = np.load(path).tolist()
+            if len(scores) != len(texts):                  # a hash collision, or a short write
+                scores = None
+        except Exception:
+            scores = None
+    if scores is None:
+        scores = list(_reranker(name).rerank(query, texts))
+        if path is not None:
+            try:
+                np.save(path, np.asarray(scores, dtype="float32"))
+            except Exception:
+                pass                                        # a cache that cannot be written
     paired = sorted(zip(candidates, scores), key=lambda x: -x[1])
     return [(c, float(s)) for c, s in paired[:k]]
 
@@ -666,7 +723,8 @@ def retrieve(chunks: list[dict], question: str, config: RagConfig) -> dict:
         notes.append("rerank off: fastembed not installed")
     if use_rerank:
         try:
-            reranked = rerank(question, candidates, config.top_k)
+            reranked = rerank(question, candidates, config.top_k,
+                              model=config.rerank_model)
         except Exception as exc:
             reranked = []
             notes.append(f"rerank failed, fused order kept: {type(exc).__name__}")
