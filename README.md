@@ -44,6 +44,12 @@ debate recommends an experiment — it does not pronounce the MD "right" or the 
 "wrong." The agent reports the **contradiction as a fact without declaring a winner**,
 because no experimental FAT10–MAD2 complex exists to serve as ground truth.
 
+That MD is a one-off: it ran on an HPC node in June 2026 and **the trajectory and raw outputs
+no longer exist**, so the occupancy numbers cannot be re-derived from this repository, and two
+limits on how to read them are now permanent. What survives, how the simulated system's
+identity was checked against UniProt, and both limits are in
+[`docs/status.md`](docs/status.md#md-provenance).
+
 ## Quick Start
 
 ```bash

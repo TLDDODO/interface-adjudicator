@@ -38,3 +38,36 @@
 - The file name `interface_occupancy.cpptraj` was inherited from a template; the system is FAT10–MAD2.
 - The "AlphaFold docked the flexible C-terminal tail" explanation is a **hypothesis**,
   not proven; confirming it needs AF3's own ipTM/PAE at that interface.
+
+#### Two limits of the occupancy numbers that can no longer be resolved
+
+The MD cannot be re-run (the GPU node is gone), so these are permanent properties of the
+committed scores rather than open to-dos. Both are read off the committed files themselves.
+
+1. **`nativecontacts` fixes the contact set from the reference/first frame.** The run used
+   cpptraj's `nativecontacts` (see `analysis/interface_occupancy.cpptraj`), which decides what
+   counts as a contact from the reference frame and then tracks those. A contact that only
+   forms later in the 100 ns is therefore undercounted or missed. `analysis/md_to_scores.py`
+   has said so since it was written - "this is a first real pass" - but the limitation never
+   reached this page, so it is recorded here.
+
+2. **The committed score is a per-residue MAXIMUM over atom pairs, not the residue's own
+   occupancy.** The two files disagree on the definition, and the disagreement is worth
+   writing down because it can no longer be settled by re-deriving anything:
+   - `interface_occupancy.cpptraj` describes occupancy in prose as "the fraction of frames in
+     which a FAT10 residue has at least one heavy-atom contact (<= 4.5 A) with any MAD2 heavy
+     atom", and writes that quantity with `resout` to `fat10_mad2_byres.dat`.
+   - `md_to_scores.py` reads a different output - `fat10_mad2_pairs.dat`, from
+     `writecontacts` - and takes, per FAT10 residue, the MAX fraction-of-frames over that
+     residue's atom-atom contacts.
+
+   A single atom pair's best fraction is at most the fraction of frames in which any of the
+   residue's pairs is in contact, so the committed numbers are a **lower bound** on the
+   residue occupancy the prose describes. This does not affect the finding that every
+   persistent contact lies outside UBL1 6-81 - a lower bound that is high is still high - but
+   any absolute reading of a score should carry it.
+
+Neither limit is a reason to discard the MD evidence, and neither changes the conclusion the
+project reports. They are written here because this project's own standard is to say how hard
+each piece of evidence is, and the MD - the one piece that cannot be regenerated - was the
+piece whose limits were least visible.
