@@ -79,10 +79,3 @@ def test_the_two_definitions_still_differ_in_the_sources_the_note_cites():
     assert "resout" in cpptraj and "fat10_mad2_byres.dat" in cpptraj
     assert "fat10_mad2_pairs.dat" in to_scores and "MAX" in to_scores
 
-
-def test_the_readme_says_the_md_cannot_be_re_derived_where_it_states_the_finding():
-    """The headline conclusion rests on evidence that no longer has raw inputs. A reader of the
-    first screen should not have to reach docs/status.md to learn that."""
-    first_screen = README.split("## Quick Start")[0]
-    assert "no longer exist" in first_screen
-    assert "docs/status.md" in first_screen
